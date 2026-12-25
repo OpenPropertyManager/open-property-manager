@@ -1,0 +1,23 @@
+node_modules/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+THIRD_PARTY_NOTICES.txt
+next-env.d.ts
+*.tsbuildinfo
+*.log
+.DS_Store
+.vercel
+
+# settings and secrets
+.env*
+!.env.example
+*.pem
+*.key
+
+# lists of real people
+*.csv
+*.xlsx
+/data/

@@ -1,0 +1,80 @@
+# Installing
+
+There are two versions of the same app:
+
+- **Demo:** no settings needed. Everything stays in the visitor's browser.
+- **Live:** accounts and a PostgreSQL database. Setting `DATABASE_URL` turns it on.
+
+All settings are explained in [`.env.example`](../.env.example).
+
+## Live, with Docker
+
+This includes a database. You need Docker with Compose.
+
+1. Copy `.env.example` to `.env` and fill in `BETTER_AUTH_SECRET` and `DB_PASSWORD`.
+2. Start it and create your organisation:
+
+   ```bash
+   docker compose up -d --build
+   docker compose exec app node setup.cjs --org "Canal Homes" --email you@example.com
+   ```
+
+3. Open the invitation link it prints and choose a password.
+4. Go to **Residents** and import your renters from a CSV file.
+
+For other people to use it, set `APP_URL` to your address and put a proxy with HTTPS in front of port 3000. The proxy must overwrite the `X-Forwarded-For` header, because the sign-in limit uses it.
+
+## Live, with a hosted database
+
+You need PostgreSQL 14 or newer (tested on 14 and 17). Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and `APP_URL` in your shell and at your host. Then run:
+
+```bash
+npm install
+npm run setup -- --org "Canal Homes" --email you@example.com
+```
+
+Deploy the app or the Docker image.
+
+| Service | What to use |
+|---|---|
+| Supabase | The connection string of the direct connection or session pooler. The tables have their own schema, outside Supabase's public API |
+| AWS | RDS for PostgreSQL, with the image on ECS or a server |
+| Azure | Azure Database for PostgreSQL, with the image on Container Apps |
+| Google Cloud | Cloud SQL for PostgreSQL, with the image on Cloud Run |
+
+These hosted services have not been tested one by one. Tell us how it went. The setup needs a database user that may create roles, and the app must connect as the user that ran the setup.
+
+## Updating
+
+Get the new version and run `npm run setup` again. The Docker image does this when it starts. Make a backup first.
+
+More options: `--org-id` for an extra manager, `--reset` for a lost password, `--help`.
+
+## Email
+
+Set `SMTP_URL` and `MAIL_FROM` to use any mail service with SMTP. Then the app emails:
+
+- managers about emergencies, new repairs, questions and declined jobs
+- contractors about job offers and cancelled visits
+- renters about visits, messages, invoices and reminders, in their own language
+
+An emergency email is repeated every 10 minutes, for at most 2 hours, until someone takes over. If the mail server is down, messages wait and are sent later.
+
+**On a serverless host** such as Vercel, nothing runs between requests. Set `CRON_SECRET` and call `/api/cron` every minute with the header `Authorization: Bearer <CRON_SECRET>`. Without that, repeats and retries wait for the next action in the app.
+
+Email is not a guaranteed alarm. Keep a phone number for emergencies.
+
+## AI model
+
+Without a key, a scripted agent answers. Set `ANTHROPIC_API_KEY` to use a language model.
+
+- The default is `claude-opus-5-6`. Set `AI_MODEL=claude-haiku-5-5` for a much lower price.
+- Set a spending limit at the provider. The limits in this app (`AI_DAILY_LIMIT`, `AI_VISITOR_LIMIT`) are kept in memory: they count per server and reset on a restart.
+- Chat messages, photos, the renter's first name, address, home details and invoices go to the provider. Check its data retention terms first.
+- `npm run eval` runs the test messages in `evals/cases.ts` against the real model. It costs up to one request per message.
+
+To use another provider, replace the function `ask` in `src/server/model-agent.ts`.
+
+## Your own demo website
+
+The demo also builds as plain files: `npm run build:pages` writes them to `out/`. In a fork, turn on GitHub Pages with **GitHub Actions** as the source, and the Website workflow publishes it.

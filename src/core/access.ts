@@ -1,0 +1,87 @@
+import type { Actor, Command, Role, State, Ticket } from "./types";
+
+/**
+ * Who may do what, and who may see what. The browser demo and the server use
+ * the same two functions, so the rules are tested once and hold in both.
+ */
+
+const ALLOWED: Record<Command["type"], Role> = {
+  "ticket.start": "tenant", "ticket.say": "tenant", "ticket.submit": "tenant", "ticket.discard": "tenant", "ticket.verify": "tenant",
+  "profile.save": "tenant", "onboarding.complete": "tenant", "request.send": "tenant",
+  "ticket.acknowledge": "manager", "ticket.offer": "manager", "ticket.withdraw": "manager", "ticket.urgency": "manager",
+  "ticket.reply": "manager", "ticket.handback": "manager", "ticket.close": "manager",
+  "residents.import": "manager", "resident.invite": "manager", "resident.moveOut": "manager",
+  "home.save": "manager", "home.plan": "manager", "asset.save": "manager", "asset.remove": "manager",
+  "contractor.save": "manager", "contractor.archive": "manager",
+  "invoice.create": "manager", "lease.save": "manager", "rent.run": "manager", "payments.record": "manager", "payment.remove": "manager", "invoice.remind": "manager", "invoice.paid": "manager", "invoice.resolve": "manager", "bill.decide": "manager",
+  "entry.save": "manager", "entry.remove": "manager", "request.resolve": "manager", "settings.save": "manager",
+  "slots.save": "contractor", "job.accept": "contractor", "job.decline": "contractor", "job.complete": "contractor",
+};
+
+export function mayRun(state: State, actor: Actor, command: Command): boolean {
+  if (!Object.hasOwn(ALLOWED, command.type) || ALLOWED[command.type] !== actor.role) return false;
+  if (actor.role === "manager") return true;
+
+  if (actor.role === "tenant") {
+    const me = state.residents.find((r) => r.id === actor.id);
+    if (!me) return false;
+    if (command.type === "onboarding.complete") return me.status === "invited";
+    if (me.status !== "active") return false;
+    if (command.type === "ticket.start" && command.invoiceId)
+      return state.invoices.some((i) => i.id === command.invoiceId && i.residentId === actor.id);
+    if ("ticketId" in command) return state.tickets.some((t) => t.id === command.ticketId && t.residentId === actor.id);
+    return true;
+  }
+
+  if (command.type === "slots.save") return state.contractors.some((c) => c.id === actor.id);
+  return "ticketId" in command && state.tickets.some((t) => t.id === command.ticketId && t.contractorId === actor.id);
+}
+
+function ticketForContractor(t: Ticket): Ticket {
+  // The job itself, without the private conversation. Photos of the problem may come along.
+  return {
+    ...t,
+    messages: t.messages.filter((m) => m.photo).map((m) => ({ ...m, text: "" })),
+    quickReplies: [], draft: null, why: undefined, declinedBy: [], invoiceId: undefined, estimate: undefined,
+    events: t.events.filter((e) => e.by === "contractor"),
+  };
+}
+
+export function viewFor(state: State, actor: Actor): State {
+  if (actor.role === "manager") return state;
+  const empty: State = { ...state, homes: [], residents: [], contractors: [], tickets: [], leases: [], invoices: [], bills: [], entries: [], requests: [] };
+
+  if (actor.role === "tenant") {
+    const me = state.residents.find((r) => r.id === actor.id);
+    if (!me || me.status === "moved_out" || me.status === "imported") return empty;
+    const tickets = state.tickets.filter((t) => t.residentId === me.id).map((t) => ({ ...t, declinedBy: [], estimate: undefined }));
+    const names = new Set(tickets.map((t) => t.contractorId));
+    return {
+      ...empty,
+      homes: state.homes.filter((h) => h.id === me.homeId),
+      residents: [me],
+      // Only the name of whoever is coming: no rates, planning or scores.
+      contractors: state.contractors
+        .filter((c) => names.has(c.id))
+        .map((c) => ({ ...c, base: { x: 0, y: 0 }, hourlyRate: 0, planned: [], freeSlots: [], visits: 0, firstTimeFixes: 0, ratingSum: 0, ratingCount: 0 })),
+      tickets,
+      leases: state.leases.filter((l) => l.residentId === me.id),
+      invoices: state.invoices.filter((i) => i.residentId === me.id),
+      entries: state.entries,
+      requests: state.requests.filter((r) => r.residentId === me.id),
+    };
+  }
+
+  const jobs = state.tickets.filter((t) => t.contractorId === actor.id);
+  const homes = new Set(jobs.map((t) => t.homeId));
+  // Contact details only while there is a booked visit.
+  const booked = new Set(jobs.filter((t) => t.status === "accepted" || t.status === "awaiting_tenant").map((t) => t.residentId));
+  return {
+    ...empty,
+    contractors: state.contractors.filter((c) => c.id === actor.id),
+    tickets: jobs.map(ticketForContractor),
+    homes: state.homes.filter((h) => homes.has(h.id)),
+    residents: state.residents.filter((r) => booked.has(r.id)).map((r) => ({ ...r, email: "", leaseStart: "" })),
+    bills: state.bills.filter((b) => b.contractorId === actor.id),
+  };
+}

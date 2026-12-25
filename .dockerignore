@@ -1,0 +1,12 @@
+.git
+.next
+node_modules
+.env*
+*.local.md
+test-results
+playwright-report
+coverage
+docs
+out
+.github
+THIRD_PARTY_NOTICES.txt

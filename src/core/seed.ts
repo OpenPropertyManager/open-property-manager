@@ -1,0 +1,161 @@
+import { STARTERS } from "./agent";
+import { nextVisit } from "./text";
+import type { Bill, Contractor, Home, Invoice, Lease, Resident, Room, State, Text, Ticket } from "./types";
+
+/** Everything here is fictional: city, people and companies. */
+
+export const STATE_VERSION = 4;
+
+export const defaultRooms = (): Room[] => [
+  { id: "living", name: { k: "room.living" }, x: 2, y: 2, w: 54, h: 36 },
+  { id: "kitchen", name: { k: "room.kitchen" }, x: 56, y: 2, w: 42, h: 24 },
+  { id: "hallway", name: { k: "room.hallway" }, x: 56, y: 26, w: 16, h: 42 },
+  { id: "bathroom", name: { k: "room.bathroom" }, x: 72, y: 26, w: 26, h: 42 },
+  { id: "bedroom", name: { k: "room.bedroom" }, x: 2, y: 38, w: 54, h: 30 },
+];
+
+const defaultAssets = (): Home["assets"] => [
+  { id: "boiler", name: { k: "asset.boiler" }, detail: { k: "asset.boilerDetail" }, roomId: "kitchen" },
+  { id: "valve", name: { k: "asset.valve" }, detail: { k: "asset.meterCupboard" }, roomId: "hallway" },
+  { id: "fuses", name: { k: "asset.fuses" }, detail: { k: "asset.meterCupboard" }, roomId: "hallway" },
+];
+
+const home = (id: string, street: string, number: string, postalCode: string, x: number, y: number): Home => ({
+  id, street, number, postalCode, city: "Waterstad", at: { x, y }, rooms: defaultRooms(), assets: defaultAssets(),
+});
+
+const contractors: Contractor[] = [
+  {
+    id: "c1", name: "De Vries Plumbing", trades: ["plumbing"], gasCertified: false, roundTheClock: false, archived: false,
+    base: { x: 7.2, y: 0.9 }, hourlyRate: 62, visits: 48, firstTimeFixes: 43, ratingSum: 188, ratingCount: 41,
+    planned: [{ day: 1, at: { x: 4.9, y: 2.5 }, label: { k: "visit.tap" } }, { day: 3, at: { x: 7, y: 1.5 }, label: { k: "visit.inspection" } }],
+    freeSlots: ["1-pm", "2-am", "4-am"],
+  },
+  {
+    id: "c2", name: "Waterstad Installations", trades: ["plumbing", "heating"], gasCertified: true, roundTheClock: true, archived: false,
+    base: { x: 3.1, y: 3.4 }, hourlyRate: 84, visits: 112, firstTimeFixes: 101, ratingSum: 410, ratingCount: 93,
+    planned: [{ day: 0, at: { x: 1.2, y: 4.2 }, label: { k: "visit.boiler" } }, { day: 2, at: { x: 5, y: 1.8 }, label: { k: "visit.radiator" } }],
+    freeSlots: ["0-pm", "2-pm", "3-am"],
+  },
+  {
+    id: "c3", name: "Yilmaz Electric", trades: ["electrical"], gasCertified: false, roundTheClock: true, archived: false,
+    base: { x: 5.6, y: 3.9 }, hourlyRate: 68, visits: 64, firstTimeFixes: 58, ratingSum: 262, ratingCount: 55,
+    planned: [{ day: 2, at: { x: 4.2, y: 2.6 }, label: { k: "visit.smoke" } }],
+    freeSlots: ["0-am", "2-pm", "3-pm"],
+  },
+  {
+    id: "c4", name: "Klus & Co", trades: ["general", "locks", "plumbing"], gasCertified: false, roundTheClock: false, archived: false,
+    base: { x: 2.2, y: 1.2 }, hourlyRate: 48, visits: 3, firstTimeFixes: 3, ratingSum: 15, ratingCount: 3,
+    planned: [], freeSlots: ["0-pm", "1-am", "3-am", "4-pm"],
+  },
+  {
+    id: "c5", name: "Slotwacht 24", trades: ["locks"], gasCertified: false, roundTheClock: true, archived: false,
+    base: { x: 6.4, y: 2.6 }, hourlyRate: 79, visits: 37, firstTimeFixes: 35, ratingSum: 146, ratingCount: 32,
+    planned: [{ day: 3, at: { x: 6, y: 3 }, label: { k: "visit.lock" } }],
+    freeSlots: ["0-am", "1-pm", "4-pm"],
+  },
+  {
+    id: "c6", name: "Bakker Climate", trades: ["heating"], gasCertified: true, roundTheClock: false, archived: false,
+    base: { x: 5.1, y: 0.8 }, hourlyRate: 71, visits: 29, firstTimeFixes: 23, ratingSum: 99, ratingCount: 26,
+    planned: [{ day: 1, at: { x: 4.6, y: 1.7 }, label: { k: "visit.thermostat" } }],
+    freeSlots: ["1-pm", "3-pm", "4-am"],
+  },
+];
+
+const entry = (n: 1 | 2 | 3 | 4 | 5 | 6, category: Text, keywords: string[]) => ({
+  id: `k${n}`, category, question: { k: `faq.${n}.q` } as const, answer: { k: `faq.${n}.a` } as const, keywords,
+});
+
+export const NOOR = "r1";
+
+export function initialState(now: Date = new Date()): State {
+  const at = (days: number, hours = 0) => new Date(now.getTime() + days * 864e5 + hours * 36e5).toISOString();
+  const day = (days: number) => at(days).slice(0, 10);
+  const month = (offset: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString().slice(0, 7);
+
+  const homes = [
+    home("h1", "Lindengracht", "42B", "1015 KH", 4.4, 2.2),
+    home("h2", "Lindengracht", "44", "1015 KJ", 4.5, 2.3),
+    home("h3", "Molenpad", "7", "1016 GL", 3.4, 2.9),
+    home("h4", "Havenkade", "18", "1019 AB", 6.3, 1.7),
+    home("h5", "Havenkade", "20", "1019 AB", 6.4, 1.8),
+    home("h6", "Stationsplein", "3C", "1012 AB", 2.6, 3.8),
+  ];
+
+  const resident = (id: string, name: string, homeId: string, status: Resident["status"], leaseDays: number, lang: Resident["lang"] = "en"): Resident => ({
+    id, name, homeId, status, lang, leaseStart: day(leaseDays), contactBy: "email",
+    email: `${name.split(" ")[0].toLowerCase()}@example.com`, phone: `06 5555 010${id.slice(1)}`,
+  });
+  const residents = [
+    resident(NOOR, "Noor Jansen", "h1", "active", -640),
+    resident("r2", "Daan Visser", "h2", "active", -410, "nl"),
+    resident("r3", "Elif Kaya", "h3", "active", -220, "tr"),
+    resident("r4", "Marcus Reed", "h4", "active", -95),
+    resident("r5", "Sofia Marino", "h5", "invited", -3),
+    resident("r6", "Tim Bos", "h6", "imported", 12, "nl"),
+  ];
+
+  const ticket = (t: Pick<Ticket, "id" | "residentId" | "homeId" | "title" | "description" | "status"> & Partial<Ticket>, days: number): Ticket => ({
+    urgency: "routine", needsGasCertificate: false, acknowledged: true, human: false, declinedBy: [], reopened: 0, quickReplies: [], draft: null,
+    createdAt: at(days), updatedAt: at(days),
+    messages: [
+      { id: 1, at: at(days), from: "tenant", text: t.description },
+      { id: 2, at: at(days, 0.05), from: "agent", tone: "update", text: { k: "agent.sent", p: { id: t.id } } },
+    ],
+    events: [{ at: at(days), by: "tenant", text: { k: "event.sent" } }],
+    ...t,
+  });
+
+  const tickets: Ticket[] = [
+    ticket({ id: "T-104", residentId: "r3", homeId: "h3", title: { k: "topic.lock" }, description: { k: "seed.lock" }, roomId: "hallway", trade: "locks", urgency: "urgent", why: { k: "seed.lockWhy" }, estimate: [75, 170], status: "awaiting_approval" }, -0.15),
+    ticket({ id: "T-103", residentId: "r4", homeId: "h4", title: { k: "topic.power" }, description: { k: "seed.power" }, roomId: "living", trade: "electrical", why: { k: "seed.powerWhy" }, estimate: [85, 190], status: "accepted", contractorId: "c3", slotId: "3-am", visitOn: nextVisit("3-am", at(-1)) }, -2),
+    ticket({ id: "T-102", residentId: "r2", homeId: "h2", title: { k: "topic.heating" }, description: { k: "seed.heating" }, roomId: "living", trade: "heating", needsGasCertificate: true, urgency: "urgent", estimate: [95, 220], status: "closed", contractorId: "c6", completionNote: { k: "seed.heatingDone" }, rating: 4 }, -19),
+    ticket({ id: "T-101", residentId: NOOR, homeId: "h1", title: { k: "topic.leak" }, description: { k: "seed.leak" }, roomId: "bathroom", trade: "plumbing", estimate: [90, 180], status: "closed", contractorId: "c1", completionNote: { k: "seed.leakDone" }, rating: 5 }, -47),
+  ];
+
+  const rent = (id: string, residentId: string, offset: number, due: number, service: number, status: Invoice["status"], extra: Partial<Invoice> = {}): Invoice => ({
+    id, residentId, leaseId: `L-${residentId.slice(1)}`, month: month(offset), due: day(due), status, remindedAt: [],
+    lines: [
+      { label: { k: "line.rent" }, cents: 98500 },
+      { label: { k: "line.service" }, cents: service },
+      { label: { k: "line.heating" }, cents: 7200 },
+    ],
+    ...(status === "paid" && { payments: [{ id: `p-${id}`, cents: 98500 + service + 7200, on: day(Math.min(due, 0) - 1), reference: id }] }),
+    ...extra,
+  });
+  const lease = (residentId: string, homeId: string, startDays: number, serviceCents: number, endDays?: number): Lease => ({
+    id: `L-${residentId.slice(1)}`, residentId, homeId, start: day(startDays), end: endDays ? day(endDays) : "", rentCents: 98500, serviceCents, depositCents: 197000, dueDay: 1,
+  });
+  // One renter still needs a lease and one contract ends soon, so there is something to do.
+  const leases = [lease(NOOR, "h1", -640, 15850), lease("r2", "h2", -410, 13600), lease("r3", "h3", -220, 13600), lease("r4", "h4", -95, 15850, 52), lease("r5", "h5", -3, 13600)];
+  const invoices = [
+    rent("F-2001", NOOR, 0, 9, 8650, "open"),
+    rent("F-1901", NOOR, -1, -21, 6400, "paid"),
+    rent("F-2002", "r2", 0, 9, 6400, "paid"),
+    rent("F-2003", "r3", 0, -4, 6400, "open", { payments: [{ id: "p-F-2003", cents: 50000, on: day(-5), reference: "Elif Kaya" }] }),
+    rent("F-2004", "r4", 0, 9, 8650, "disputed", { dispute: { reason: { k: "seed.dispute" }, at: at(-1) } }),
+  ];
+
+  const bills: Bill[] = [
+    { id: "b1", contractorId: "c1", ticketId: "T-101", reference: "DV-2201", cents: 14850, status: "approved", at: at(-44) },
+    { id: "b2", contractorId: "c6", ticketId: "T-102", reference: "BC-0418", cents: 26900, status: "review", at: at(-16) },
+  ];
+
+  return structuredClone({
+    version: STATE_VERSION,
+    seq: 100,
+    settings: { orgName: "Waterstad Homes", email: "office@example.com", phone: "020 555 0100", address: "Stationsplein 1, Waterstad" },
+    homes, residents, contractors, tickets, leases, invoices, bills,
+    entries: [
+      entry(1, { k: "category.power" }, ["tripped fuse", "reset a fuse", "breaker", "zekering", "stop omgeslagen", "sigorta att", "sigorta"]),
+      entry(2, { k: "category.heating" }, ["bleed", "ontlucht", "havasini al", "hava alma"]),
+      entry(3, { k: "category.water" }, ["shut-off", "shut off", "main valve", "turn off the water", "hoofdkraan", "water afsluiten", "ana vana"]),
+      entry(4, { k: "category.home" }, ["light bulb", "lamp vervangen", "ampul"]),
+      entry(5, { k: "category.home" }, ["mould", "mold", "ventilat", "schimmel", "kuf"]),
+      entry(6, { k: "category.moving" }, ["move out", "end my lease", "cancel my lease", "huur opzeggen", "verhuiz", "tasin", "kira sozlesme"]),
+    ],
+    requests: [{ id: "q1", residentId: "r4", message: { k: "seed.request" }, at: at(-1, 3), resolved: false }],
+  });
+}
+
+export { STARTERS };

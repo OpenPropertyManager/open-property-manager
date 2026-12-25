@@ -1,0 +1,54 @@
+# How it is built
+
+Next.js, React, TypeScript and PostgreSQL. One idea explains most of the code: **every change is a command, and one pure function applies it.**
+
+```
+who + command + data  →  apply()  →  new data
+```
+
+The demo runs that function in the browser. With a database, the server runs the same one inside a transaction. The rules are written and tested once.
+
+| Path | Purpose |
+|---|---|
+| `src/core/workflow.ts` | `apply(state, command, who and when)`: makes every change or refuses it |
+| `src/core/access.ts` | Who may do what, and who may see what |
+| `src/core/safety.ts` | Fixed rules for gas, fire, carbon monoxide, electricity and flooding |
+| `src/core/dispatch.ts` | Contractor matching |
+| `src/core/rent.ts` | Leases, monthly charges, balances and bank matching |
+| `src/core/notices.ts` | Who should hear about a change |
+| `src/core/agent.ts` | The agent interface and the scripted agent |
+| `src/server/model-agent.ts` | The language model |
+| `src/server/db` | PostgreSQL schema and storage |
+| `src/server/mail.ts` | Email queue |
+| `src/client`, `src/app`, `src/components` | The screens |
+| `src/i18n` | All texts |
+
+`src/core` knows nothing about React, databases, cloud providers or AI models, so you can put another interface on top of it.
+
+## The agent proposes, people decide
+
+1. The safety rules check every message first. If one matches, the renter gets fixed instructions and the managers an alarm. No model is involved.
+2. Otherwise the model, or the scripted agent, proposes an answer or a draft request.
+3. Code checks the proposal: the room and invoice must exist, and amounts and cost ranges come from the data.
+4. The renter confirms the request. A manager approves it and chooses the contractor.
+
+If the model is slow, fails, refuses or is over its limit, the scripted agent answers.
+
+## Contractor matching
+
+First hard rules: the trade, the gas certificate, availability, and 24/7 service for an emergency. Then a score from travel time, planned visits nearby, first free moment, quality and price. Few ratings count less than many, so one bad review can't sink a newcomer. The manager sees the parts of the score and makes the choice.
+
+## Data
+
+One row per record (home, renter, ticket, lease, invoice) with its content as JSON. Each organisation has a version number, and one command at a time can change it, so two people can't overwrite each other.
+
+Requests run as a database role that can only reach the current organisation, through row-level security. A forgotten filter in a query returns nothing instead of someone else's data.
+
+This keeps the code small and suits organisations with up to some thousands of homes: a request loads the data of one organisation. Larger portfolios need separate tables for the busiest records.
+
+## Rent
+
+- A rent run makes one invoice per lease per month. Running it twice charges nobody twice.
+- Part of a month is charged per day.
+- An invoice is paid when its payments add up to its total. Payments can be undone.
+- A bank line is matched automatically only when it mentions the invoice number, or when both the payer's name and the exact amount fit. Everything else is a suggestion. Importing the same statement again changes nothing.

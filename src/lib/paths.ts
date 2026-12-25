@@ -1,0 +1,39 @@
+import type { Role } from "@/core/types";
+
+export const PATHS = {
+  tenant: "/dashboard",
+  chat: "/dashboard/chat",
+  tickets: "/dashboard/tickets",
+  myHome: "/dashboard/home",
+  invoices: "/dashboard/invoices",
+  profile: "/dashboard/profile",
+  faq: "/dashboard/faq",
+  contact: "/dashboard/contact",
+  about: "/dashboard/about",
+  jobs: "/dashboard/jobs",
+  onboarding: "/onboarding",
+  admin: {
+    tickets: "/dashboard/admin/tickets",
+    residents: "/dashboard/admin/residents",
+    homes: "/dashboard/admin/homes",
+    contractors: "/dashboard/admin/contractors",
+    leases: "/dashboard/admin/leases",
+    invoices: "/dashboard/admin/invoices",
+    requests: "/dashboard/admin/contact-requests",
+    knowledge: "/dashboard/admin/knowledge",
+    settings: "/dashboard/admin/settings",
+  },
+} as const;
+
+export const chatPath = (id: string) => `${PATHS.chat}?ticket=${encodeURIComponent(id)}`;
+export const adminTicketPath = (id: string) => `${PATHS.admin.tickets}/view?id=${encodeURIComponent(id)}`;
+export const adminHomePath = (id: string) => `${PATHS.admin.homes}/view?id=${encodeURIComponent(id)}`;
+export const HOME_OF: Record<Role, string> = { tenant: PATHS.tenant, manager: PATHS.admin.tickets, contractor: PATHS.jobs };
+
+/** Pages that belong to one role. Data access is enforced by the core, not here. */
+export function roleOf(path: string): Role | null {
+  if (path.startsWith("/dashboard/admin")) return "manager";
+  if (path.startsWith(PATHS.jobs)) return "contractor";
+  if (path === PATHS.about) return null;
+  return "tenant";
+}
