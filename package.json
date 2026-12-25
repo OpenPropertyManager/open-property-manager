@@ -19,7 +19,7 @@
     "build": "next build --turbopack",
     "build:pages": "STATIC_DEMO=1 next build --turbopack",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest --run",
     "e2e": "playwright test",
