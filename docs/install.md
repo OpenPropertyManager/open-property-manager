@@ -3,7 +3,7 @@
 There are two versions of the same app:
 
 - **Demo:** no settings needed. Everything stays in the visitor's browser.
-- **Live:** accounts and a PostgreSQL database. Setting `DATABASE_URL` turns it on.
+- **Live:** accounts and a PostgreSQL database. Setting `DATABASE_URL` turns it on. The first page is then the sign-in page, and the project website is switched off.
 
 All settings are explained in [`.env.example`](../.env.example).
 
@@ -20,7 +20,8 @@ This includes a database. You need Docker with Compose.
    ```
 
 3. Open the invitation link it prints and choose a password.
-4. Go to **Residents** and import your renters from a CSV file.
+4. In **Settings**, fill in your address and IBAN. They appear on invoices and statements. You can invite colleagues there too.
+5. Go to **Residents** and add your renters or import them from a CSV file. If you manage homes for others, add them under **Owners**.
 
 For other people to use it, set `APP_URL` to your address and put a proxy with HTTPS in front of port 3000. The proxy must overwrite the `X-Forwarded-For` header, because the sign-in limit uses it.
 
@@ -48,7 +49,7 @@ These hosted services have not been tested one by one. Tell us how it went. The 
 
 Get the new version and run `npm run setup` again. The Docker image does this when it starts. Make a backup first.
 
-More options: `--org-id` for an extra manager, `--reset` for a lost password, `--help`.
+More options: `--org-id` for an extra manager from the command line, `--reset` for a lost password, `--help`.
 
 ## Email
 
@@ -57,6 +58,7 @@ Set `SMTP_URL` and `MAIL_FROM` to use any mail service with SMTP. Then the app e
 - managers about emergencies, new repairs, questions and declined jobs
 - contractors about job offers and cancelled visits
 - renters about visits, messages, invoices and reminders, in their own language
+- owners about a new statement, without the amounts
 
 An emergency email is repeated every 10 minutes, for at most 2 hours, until someone takes over. If the mail server is down, messages wait and are sent later.
 
@@ -77,4 +79,4 @@ To use another provider, replace the function `ask` in `src/server/model-agent.t
 
 ## Your own demo website
 
-The demo also builds as plain files: `npm run build:pages` writes them to `out/`. In a fork, turn on GitHub Pages with **GitHub Actions** as the source, and the Website workflow publishes it.
+The website and the demo also build as plain files: `npm run build:pages` writes them to `out/`. In a fork, turn on GitHub Pages with **GitHub Actions** as the source, and the Website workflow publishes it.

@@ -21,7 +21,7 @@ Read [How it is built](docs/architecture.md) first. In short:
 - **`src/core` stays independent**: no React, database, cloud provider or AI model.
 - **Safety rules never depend on a model.** A model may raise an alarm, never cancel one.
 - **Amounts, permissions and scores come from code**, not from a model.
-- **All texts live in `src/i18n`** in English, Dutch and Turkish. A test fails when one is missing.
+- **All texts of the app live in `src/i18n`** in English, Dutch and Turkish. A test fails when one is missing. The texts of the website are in `src/site/content.ts`, and must be true for the current version.
 
 ## Check
 
@@ -38,6 +38,17 @@ export TEST_DATABASE_URL=postgres://postgres:test@localhost:54321/postgres
 ```
 
 To include the static website, run this **before** `npm run build`: `PAGES_BASE_PATH=/open-property-manager npm run build:pages`.
+
+## Pictures
+
+The pictures of the website and this repository are taken from the demo itself. After a visible change, make them again with `cwebp` installed:
+
+```bash
+npm run build && npx next start -p 43390
+npx tsx scripts/screenshots.ts            # in another terminal
+```
+
+For the banner, build and start again with the new pictures, and add `--banner`.
 
 ## Dependencies
 

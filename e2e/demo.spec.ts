@@ -12,8 +12,9 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
-async function as(page: Page, role: "tenant" | "manager" | "contractor") {
-  await page.goto("/");
+type Role = "tenant" | "manager" | "contractor" | "owner";
+async function as(page: Page, role: Role) {
+  await page.goto("/demo");
   await page.getByTestId(`role-${role}`).click();
 }
 const next = (page: Page) => page.getByTestId("demo-bar").getByRole("button", { name: "Take me there" }).click();
@@ -55,7 +56,7 @@ test("a repair goes from report to confirmed", async ({ page }) => {
   await page.reload();
   await expect(page.getByText("Great, T-105 is closed")).toBeVisible();
   await as(page, "manager");
-  await page.getByRole("link", { name: "Invoices" }).click();
+  await page.getByRole("link", { name: "Invoices", exact: true }).click();
   await page.getByRole("tab", { name: /Contractor bills/ }).click();
   await expect(page.getByText("€124.50")).toBeVisible();
 });
@@ -110,14 +111,14 @@ test("an invoice question is answered by a person", async ({ page }) => {
 
 test("rent goes from lease to invoice to a matched bank payment", async ({ page }) => {
   await as(page, "manager");
-  await page.getByRole("link", { name: "Leases" }).click();
+  await page.getByRole("link", { name: "Leases", exact: true }).click();
   await page.getByRole("button", { name: "Tim Bos" }).click();
   await page.getByLabel("Rent per month").fill("1050");
   await page.getByLabel("Last day").fill("");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("row", { name: /Tim Bos/ })).toContainText("€1,050.00");
   await shot(page, "manager-leases");
-  await page.getByRole("link", { name: "Invoices" }).click();
+  await page.getByRole("link", { name: "Invoices", exact: true }).click();
   await page.getByRole("button", { name: "Import bank statement" }).click();
   await page.getByRole("button", { name: "Use sample data" }).click();
   await expect(page.getByText("Incoming payments: 3. Matched: 1.")).toBeVisible();
@@ -146,7 +147,7 @@ test("rent goes from lease to invoice to a matched bank payment", async ({ page 
 
 test("renters are imported, invited and onboarded", async ({ page }) => {
   await as(page, "manager");
-  await page.getByRole("link", { name: "Residents" }).click();
+  await page.getByRole("link", { name: "Residents", exact: true }).click();
   await page.getByRole("button", { name: "Import residents" }).click();
   await page.getByRole("button", { name: "Use sample data" }).click();
   await expect(page.getByText("2 ready, 1 with a problem")).toBeVisible();
@@ -167,7 +168,7 @@ test("a manager uploads a floor plan and adds knowledge the agent uses", async (
   await page.getByRole("link", { name: "Lindengracht 42B" }).click();
   await page.getByTestId("plan-file").setInputFiles({ name: "plan.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
   await expect(page.getByAltText("Uploaded floor plan of Lindengracht 42B")).toBeVisible();
-  await page.getByRole("link", { name: "Knowledge Base" }).click();
+  await page.getByRole("link", { name: "Knowledge Base", exact: true }).click();
   await page.getByRole("button", { name: "Add Entry" }).click();
   await page.getByLabel("Category").fill("Building");
   await page.getByLabel("Question", { exact: true }).fill("Where can I park my bike?");
@@ -181,8 +182,8 @@ test("a manager uploads a floor plan and adds knowledge the agent uses", async (
 });
 
 test("Dutch and Turkish work through the whole chat", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Nederlands" }).click();
+  await page.goto("/nl");
+  await page.getByRole("link", { name: "Open de demo" }).first().click();
   await page.getByTestId("role-tenant").click();
   await main(page).getByRole("button", { name: "Er druppelt water onder mijn gootsteen in de keuken" }).click();
   await page.getByRole("button", { name: "Ongeveer gelijk" }).click();
@@ -193,15 +194,16 @@ test("Dutch and Turkish work through the whole chat", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "tr");
 });
 
-const PAGES: ["tenant" | "manager" | "contractor", string][] = [
-  ["tenant", "/dashboard"], ["tenant", "/dashboard/chat"], ["tenant", "/dashboard/tickets"], ["tenant", "/dashboard/home"], ["tenant", "/dashboard/invoices"], ["tenant", "/dashboard/profile"], ["tenant", "/dashboard/faq"], ["tenant", "/dashboard/contact"], ["tenant", "/dashboard/about"],
-  ["manager", "/dashboard/admin/tickets"], ["manager", "/dashboard/admin/tickets/view?id=T-104"], ["manager", "/dashboard/admin/residents"], ["manager", "/dashboard/admin/homes"], ["manager", "/dashboard/admin/homes/view?id=h1"], ["manager", "/dashboard/admin/contractors"], ["manager", "/dashboard/admin/leases"], ["manager", "/dashboard/admin/invoices"], ["manager", "/dashboard/admin/contact-requests"], ["manager", "/dashboard/admin/knowledge"], ["manager", "/dashboard/admin/settings"],
+const PAGES: [Role, string][] = [
+  ["tenant", "/dashboard"], ["tenant", "/dashboard/chat"], ["tenant", "/dashboard/tickets"], ["tenant", "/dashboard/home"], ["tenant", "/dashboard/invoices"], ["tenant", "/dashboard/invoices/view?id=F-2001"], ["tenant", "/dashboard/profile"], ["tenant", "/dashboard/faq"], ["tenant", "/dashboard/contact"], ["tenant", "/dashboard/about"],
+  ["manager", "/dashboard/admin"], ["manager", "/dashboard/admin/tickets"], ["manager", "/dashboard/admin/tickets/view?id=T-104"], ["manager", "/dashboard/admin/residents"], ["manager", "/dashboard/admin/homes"], ["manager", "/dashboard/admin/homes/view?id=h1"], ["manager", "/dashboard/admin/contractors"], ["manager", "/dashboard/admin/leases"], ["manager", "/dashboard/admin/invoices"], ["manager", "/dashboard/admin/owners"], ["manager", "/dashboard/admin/owners/statement?id=S-90"], ["manager", "/dashboard/admin/tasks"], ["manager", "/dashboard/admin/contact-requests"], ["manager", "/dashboard/admin/knowledge"], ["manager", "/dashboard/admin/settings"],
   ["contractor", "/dashboard/jobs"],
+  ["owner", "/dashboard/owner"], ["owner", "/dashboard/owner/statement?id=S-90"],
 ];
 
 for (const theme of ["light", "dark"] as const)
   test(`every page is accessible and fits a phone (${theme})`, async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
     await page.goto("/");
     const report: string[] = [];
@@ -218,11 +220,70 @@ for (const theme of ["light", "dark"] as const)
         for (const v of violations) report.push(`${path} @${width}: ${v.id} ${v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")} ${n.any[0]?.message ?? ""}`).join(" | ")}`);
       }
     };
-    await visit("/");
-    const ids = { tenant: "r1", manager: "m1", contractor: "c3" };
+    if (theme === "light") for (const path of ["/", "/nl", "/tr"]) await visit(path);
+    await visit("/demo");
+    const ids = { tenant: "r1", manager: "m1", contractor: "c3", owner: "o1" };
     for (const [role, path] of PAGES) {
       await page.evaluate((a) => localStorage.setItem("property-manager-actor", JSON.stringify(a)), { role, id: ids[role] });
       await visit(path);
     }
     expect(report).toEqual([]);
   });
+
+test("a phoned-in repair is logged, and an invoice is cancelled with a reason", async ({ page }) => {
+  await as(page, "manager");
+  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Tickets", exact: true }).click();
+  await page.getByRole("button", { name: "Log a repair" }).click();
+  await page.getByLabel("Home", { exact: true }).selectOption({ label: "Lindengracht 42B" });
+  await page.getByLabel("What is wrong?").fill("The tap in the bathroom drips");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("The tap in the bathroom drips").first()).toBeVisible();
+  await expect(page.getByText("Best fit")).toBeVisible();
+  await page.getByRole("link", { name: "Invoices", exact: true }).click();
+  await page.getByRole("button", { name: "Change: F-2001" }).click();
+  await page.getByLabel("Change", { exact: true }).selectOption("cancel");
+  await page.getByLabel("Reason (the renter sees this)").fill("Sent twice");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Invoice cancelled")).toBeVisible();
+  await as(page, "tenant");
+  await page.getByRole("link", { name: "My Invoices", exact: true }).first().click();
+  await expect(page.getByText("Sent twice", { exact: false })).toBeVisible();
+});
+
+test("a bill is rejected with a reason and a move-out is planned", async ({ page }) => {
+  await as(page, "manager");
+  await page.getByRole("link", { name: "Invoices", exact: true }).click();
+  await page.getByRole("tab", { name: /Contractor bills/ }).click();
+  await page.getByRole("button", { name: "Reject" }).click();
+  await page.getByRole("dialog").getByLabel("Reason").fill("The amount is not what we agreed");
+  await page.getByRole("dialog").getByRole("button", { name: "Reject" }).click();
+  await expect(page.getByText("The amount is not what we agreed", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Residents", exact: true }).click();
+  await page.getByRole("row", { name: /Noor Jansen/ }).getByRole("button", { name: "Move out" }).click();
+  await page.getByLabel("Last day").fill("2031-03-31");
+  await page.getByRole("button", { name: "Plan move-out" }).click();
+  await expect(page.getByText("Move-out planned for", { exact: false })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Noor Jansen/ })).toContainText("Active");
+});
+
+test("an owner sees only their own homes and statements", async ({ page }) => {
+  await as(page, "owner");
+  await expect(page.locator("#content").getByText("Lindengracht 42B").first()).toBeVisible();
+  await expect(page.locator("#content")).not.toContainText("noor@");
+  await expect(page.locator("#content")).not.toContainText("Lindengracht 44A"); // nobody's home in this view
+  await page.goto("/dashboard/admin/invoices");
+  await expect(page.getByRole("heading", { name: "Invoices", level: 1 })).toHaveCount(0);
+});
+
+test("the website speaks three languages and every picture loads", async ({ page }) => {
+  for (const [path, lang] of [["/", "en"], ["/nl", "nl"], ["/tr", "tr"]]) {
+    await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    for (const img of await page.locator("main img").all()) {
+      if (!(await img.isVisible())) continue;
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+    }
+  }
+});

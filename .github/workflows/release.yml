@@ -1,4 +1,4 @@
-# A tag such as v0.2.0 publishes a Docker image and a release.
+# A tag such as v0.3.0 publishes a Docker image and a release.
 name: Release
 
 on:

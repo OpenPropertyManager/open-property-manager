@@ -24,11 +24,11 @@ test("a new organisation: manager, renter and contractor with their own accounts
 
   // The manager accepts the invitation from the setup command.
   await accept(page, linkIn(setup("--org", "Canal Homes", "--email", `boss-${run}@example.com`)));
-  await expect(page.getByRole("heading", { name: "Ticket Management" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
   expect(page.url()).not.toContain("#");
 
   // Import renters and invite one.
-  await page.getByRole("link", { name: "Residents" }).click();
+  await page.getByRole("link", { name: "Residents", exact: true }).click();
   await page.getByRole("button", { name: "Import residents" }).click();
   const csv = `name,email,phone,street,number,postal code,city,lease start\nLotte Vermeer,lotte-${run}@example.com,06 5555 0200,Lindengracht,44A,1015 KJ,Waterstad,2027-02-01`;
   await page.locator("input[type=file]").setInputFiles({ name: "renters.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
@@ -39,7 +39,7 @@ test("a new organisation: manager, renter and contractor with their own accounts
   const renterLink = await clipboard();
 
   // Add a contractor.
-  await page.getByRole("link", { name: "Contractors" }).click();
+  await page.getByRole("link", { name: "Contractors", exact: true }).click();
   await page.getByRole("button", { name: "Add Contractor" }).click();
   await page.getByLabel("Name").fill("Leak Fixers");
   await page.getByLabel(/rate/i).fill("60");
@@ -78,7 +78,7 @@ test("a new organisation: manager, renter and contractor with their own accounts
   await expect(renter.getByText("Leak Fixers is coming", { exact: false })).toBeVisible();
 
   // The manager creates an invoice, the renter sees it.
-  await page.getByRole("link", { name: "Invoices" }).click();
+  await page.getByRole("link", { name: "Invoices", exact: true }).click();
   await page.getByRole("button", { name: "New invoice" }).click();
   await page.getByLabel("Rent (€)").fill("985,50");
   await page.getByRole("dialog").getByRole("button", { name: "New invoice" }).click();
@@ -89,7 +89,7 @@ test("a new organisation: manager, renter and contractor with their own accounts
   // Another organisation starts empty and cannot open this ticket.
   const other = await (await browser.newContext(context)).newPage();
   await accept(other, linkIn(setup("--org", "Other Homes", "--email", `other-${run}@example.com`)));
-  await expect(other.getByRole("heading", { name: "Ticket Management" })).toBeVisible();
+  await expect(other.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
   await other.goto("/dashboard/admin/tickets/view?id=T-101");
   await expect(other.getByTestId("user-menu")).toContainText("Other Homes");
   await expect(other.getByText("Lotte Vermeer")).toHaveCount(0);
@@ -101,14 +101,15 @@ test("a new organisation: manager, renter and contractor with their own accounts
   await accessible(page);
   await page.goto(renterLink);
   await expect(page.getByText("This invitation has expired or was already used", { exact: false })).toBeVisible();
-  await page.goto("/");
+  await page.goto("/nl"); // the website is not part of an installation
+  await expect(page).toHaveURL(/\/$/);
   await page.getByLabel("Email").fill(`boss-${run}@example.com`);
   await page.getByLabel("Password").fill("not the password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByText("That email and password don't match.")).toBeVisible();
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Ticket Management" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
 });
 
 test("the server refuses strangers, other sites and unused login features", async ({ request }) => {

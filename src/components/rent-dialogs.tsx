@@ -159,7 +159,7 @@ export function BankDialog({ onClose }: { onClose: () => void }) {
         <DialogHeader><DialogTitle>{t("bank.title")}</DialogTitle><DialogDescription>{t("bank.text")}</DialogDescription></DialogHeader>
         <div className="flex flex-wrap gap-2">
           <input ref={file} type="file" accept=".csv,.xml,text/csv,text/xml,application/xml" className="hidden" tabIndex={-1} data-testid="bank-file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && f.size < 2_000_000) load(await f.text()); else if (f) toast.error(t("error.import")); }} />
-          <Button variant="outline" onClick={() => file.current?.click()}><FileSpreadsheet />{t("imp.file")}</Button>
+          <Button variant="outline" onClick={() => file.current?.click()}><FileSpreadsheet />{t("bank.file")}</Button>
           <Button variant="outline" onClick={() => load(sampleStatement(state, today()))}>{t("imp.sample")}</Button>
         </div>
         {read?.error && <p role="alert" className="text-sm text-destructive">{say(read.error)}</p>}

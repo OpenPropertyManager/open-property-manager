@@ -1,6 +1,8 @@
 import type { Role } from "@/core/types";
 
 export const PATHS = {
+  /** Choose a role in the demo, or sign in. */
+  start: "/demo",
   tenant: "/dashboard",
   chat: "/dashboard/chat",
   tickets: "/dashboard/tickets",

@@ -113,7 +113,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [put, putLive]);
 
   useEffect(() => {
-    const saved = localStorage.getItem(LANG);
+    // The website links to the demo in the language someone was reading.
+    const saved = new URLSearchParams(window.location.search).get("lang") ?? localStorage.getItem(LANG);
     const browser = navigator.language.slice(0, 2);
     setLang(isLang(saved) ? saved : isLang(browser) ? browser : "en");
     refresh().catch(() => toast.error(say({ k: "error.unknown" }, langRef.current)));

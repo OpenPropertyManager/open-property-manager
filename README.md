@@ -3,8 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="https://open-property-manager.github.io/open-property-manager/"><b>Live demo</b></a> ·
+  <a href="https://open-property-manager.github.io/open-property-manager/"><b>Website and live demo</b></a> ·
   <a href="docs/install.md">Install</a> ·
+  <a href="docs/comparison.md">Compare</a> ·
   <a href="docs/architecture.md">How it is built</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -17,45 +18,49 @@
 
 # Open Property Manager
 
-Property management for landlords, housing associations and property managers. Renters report repairs and ask about invoices in a chat with an AI service agent. You approve, the right contractor comes, and the renter confirms it is solved. Leases, rent invoices and payments are in the same place.
+Property management for landlords, housing associations and property managers. Renters report repairs and ask about invoices in a chat with an AI service agent. You approve, the right contractor comes, and the renter confirms it is solved. Rent, bank payments and owner statements are in the same place.
 
 In English, Dutch and Turkish. Free to copy, change and sell under the MIT licence.
 
-| A repair, with contractors compared | Rent invoices and payments |
+| What needs you today | Contractors compared for a repair |
 |---|---|
-| ![A manager compares contractors for a leak](docs/screenshots/manager-ticket.png) | ![Rent invoices with what is received, open and overdue](docs/screenshots/manager-invoices.png) |
-| **Safety steps that never wait for AI** | **Bank statement matched to invoices** |
-| ![Gas safety steps in the chat](docs/screenshots/tenant-gas.png) | ![Bank payments with the invoice each one pays](docs/screenshots/manager-bank.png) |
+| ![Overview for a manager: rent received, homes let and what needs attention](src/site/shots/en/overview.webp) | ![Contractors compared for a leak, with a map and a score for each](src/site/shots/en/assign.webp) |
+| **Safety steps that never wait for AI** | **Bank payments matched to invoices** |
+| ![Fixed gas safety steps in the renter's chat](src/site/shots/en/safety.webp) | ![Bank payments, each with the invoice it pays](src/site/shots/en/bank.webp) |
 
 ## Try it
 
-Open the [live demo](https://open-property-manager.github.io/open-property-manager/), or run it yourself with Node.js 20.19 or newer:
+Open the [live demo](https://open-property-manager.github.io/open-property-manager/demo/), or run it yourself with Node.js 20.19 or newer:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and choose a role. You need no database, account or API key. Everything is fictional and stays in your browser.
+Open http://localhost:3000/demo and choose a role: renter, manager, contractor or owner. You need no database, account or API key. Everything is fictional and stays in your browser.
 
 ## What it does
 
 **Repairs**
-- The agent asks for the room and how bad it is, and the renter confirms before anything is sent.
+- The agent asks for the room and how bad it is, and the renter confirms before anything is sent. You can also log a repair for someone who phones.
 - Contractors are ranked on expertise, distance, planned visits, price and ratings. You see every point and make the choice.
-- The contractor picks a date, does the work and sends a bill. The renter confirms and rates.
+- The contractor picks a time, and can move or cancel the visit. Afterwards they send a bill, which is checked against the job.
+- The renter confirms and rates, or opens the repair again.
 
 **Rent**
-- Leases with a start, end, service costs and deposit.
-- One click creates the month's invoices. Nobody is charged twice, and part of a month is charged per day.
-- Import your bank statement as CSV. Clear matches are selected, and you decide about the rest.
-- Part payments, overdue amounts and reminders.
+- Leases with a start, end, service costs and deposit, and rent increases announced ahead.
+- All invoices of a month in one go. Nobody is charged twice, and part of a month is charged per day.
+- Import your bank statement as CSV or CAMT.053. Clear matches are selected, and you decide about the rest.
+- Part payments, reminders, corrections and cancelled invoices with a reason.
+
+**Owners**
+- Each owner has a management fee, their own view of their homes, and monthly statements you publish.
 
 **Renters and homes**
-- Import renters, homes and leases from a CSV file, check the problems first, and invite people.
+- Add renters one by one, or import renters, homes and leases from a CSV file and check the problems first.
 - Floor plans with rooms and equipment. Renters tap a room to say where the problem is.
 - The agent explains each invoice and what changed. A question pauses reminders until a person answers.
-- A knowledge base that the agent answers from.
+- A knowledge base that the agent answers from, and tasks for checks and deadlines.
 
 **Safe by design**
 - Gas, fire, carbon monoxide, electricity and flooding follow fixed rules, before any AI.
@@ -82,7 +87,7 @@ This is a young project. Before you use it for real homes, arrange:
 - **A privacy review**: retention periods, and an agreement with your AI provider if you use one.
 - **Backups** of your database.
 
-It takes no online payments, amounts are in euros, and photos are stored in the database. The Turkish texts still need a native speaker's check.
+It takes no online payments and stores no documents such as signed leases, amounts are in euros, and photos are stored in the database. The Turkish texts still need a native speaker's check.
 
 ## Something else you need?
 
@@ -90,7 +95,7 @@ It takes no online payments, amounts are in euros, and photos are stored in the 
 - [OpenProperty](https://github.com/clawnify/OpenProperty): a compact rent ledger for landlords, without a renter portal.
 - [PropertyWebBuilder](https://github.com/etewiah/property_web_builder): websites for property listings.
 
-They inspired parts of this project. No code was copied.
+[The full comparison](docs/comparison.md) also covers what is still missing here. They inspired parts of this project. No code was copied.
 
 ## Contributing
 

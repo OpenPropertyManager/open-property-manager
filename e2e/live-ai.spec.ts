@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 test.use({ baseURL: `http://localhost:${Number(process.env.E2E_PORT ?? 43217) + 2}` });
 
 test("a model collects a repair, the renter still confirms it", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/demo");
   await page.getByTestId("role-tenant").click();
   const box = page.getByLabel("Describe a problem or ask a question...");
   await box.fill("My shower keeps dripping");
@@ -17,7 +17,7 @@ test("a model collects a repair, the renter still confirms it", async ({ page })
 });
 
 test("the scripted agent answers when the model fails, and safety never waits for it", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/demo");
   await page.getByTestId("role-tenant").click();
   await page.getByLabel("Describe a problem or ask a question...").fill("My radiators are cold, are you overloaded?");
   await page.keyboard.press("Enter");

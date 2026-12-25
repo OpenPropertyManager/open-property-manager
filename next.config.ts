@@ -18,6 +18,7 @@ const csp = [
 /** The demo as plain files, for GitHub Pages: `npm run build:pages`. */
 const pages: NextConfig = {
   output: "export",
+  experimental: { globalNotFound: true },
   basePath: process.env.PAGES_BASE_PATH || "",
   trailingSlash: true,
   // Pages are .tsx and server routes are .ts, so this leaves the server out.
@@ -27,6 +28,7 @@ const pages: NextConfig = {
 
 const server: NextConfig = {
   poweredByHeader: false,
+  experimental: { globalNotFound: true },
   // The app shows no optimised images. Leaving sharp out also keeps LGPL code out of the image.
   images: { unoptimized: true },
   outputFileTracingExcludes: { "*": ["node_modules/sharp/**", "node_modules/@img/**"] },

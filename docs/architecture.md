@@ -15,12 +15,15 @@ The demo runs that function in the browser. With a database, the server runs the
 | `src/core/safety.ts` | Fixed rules for gas, fire, carbon monoxide, electricity and flooding |
 | `src/core/dispatch.ts` | Contractor matching |
 | `src/core/rent.ts` | Leases, monthly charges, balances and bank matching |
+| `src/core/owners.ts` | Statements for owners |
+| `src/core/overview.ts` | What needs a decision today |
 | `src/core/notices.ts` | Who should hear about a change |
 | `src/core/agent.ts` | The agent interface and the scripted agent |
 | `src/server/model-agent.ts` | The language model |
 | `src/server/db` | PostgreSQL schema and storage |
 | `src/server/mail.ts` | Email queue |
-| `src/client`, `src/app`, `src/components` | The screens |
+| `src/app/(app)`, `src/client`, `src/components` | The screens of the app |
+| `src/app/(site)`, `src/site` | The public website, as plain pages without the app's code |
 | `src/i18n` | All texts |
 
 `src/core` knows nothing about React, databases, cloud providers or AI models, so you can put another interface on top of it.
