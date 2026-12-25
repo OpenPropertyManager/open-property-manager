@@ -33,17 +33,26 @@ export function noticesFor(before: State, after: State): Notice[] {
         if (t.status === "awaiting_approval" && !t.acknowledged) notices.push({ ...admin, alarm: t.id, subject: { k: "mail.emergency", p }, body: { k: "mail.emergencyText", p } });
         else if (t.status === "awaiting_approval" && was?.status === "offered" && t.declinedBy.length > was.declinedBy.length) notices.push({ ...admin, subject: { k: "mail.declined", p }, body: { k: "mail.declinedText", p } });
         else if (t.status === "awaiting_approval" && was?.status === "awaiting_tenant") notices.push({ ...admin, subject: { k: "mail.reopened", p }, body: { k: "mail.reopenedText", p } });
-        else if (t.status === "awaiting_approval" && was?.status !== "offered") notices.push({ ...admin, subject: { k: t.trade ? "mail.newRepair" : "mail.newQuestion", p }, body: { k: "mail.newText", p } });
+        else if (t.status === "awaiting_approval" && was?.status === "accepted" && t.declinedBy.length > was.declinedBy.length) notices.push({ ...admin, subject: { k: "mail.declined", p }, body: { k: "mail.declinedText", p } });
+        else if (t.status === "awaiting_approval" && was?.status !== "offered" && was?.status !== "accepted" && t.events[0]?.by !== "manager") notices.push({ ...admin, subject: { k: t.trade ? "mail.newRepair" : "mail.newQuestion", p }, body: { k: "mail.newText", p } });
         else if (t.status === "offered") notices.push({ to: { role: "contractor", id: t.contractorId }, path: "/dashboard/jobs", subject: { k: "mail.offer", p }, body: { k: "mail.offerText", p } });
         else if (t.status === "accepted") {
           const when = { ...p, when: slotText(t.slotId, t.visitOn), name: after.contractors.find((c) => c.id === t.contractorId)?.name ?? "" };
           notices.push({ to: renter, path: chat, subject: { k: "mail.booked", p: when }, body: { k: "mail.bookedText", p: when } });
-        } else if (t.status === "awaiting_tenant") notices.push({ to: renter, path: chat, subject: { k: "mail.check", p }, body: { k: "mail.checkText", p } });
+        } else if (t.status === "awaiting_tenant" && !t.residentId) notices.push({ ...admin, subject: { k: "mail.check", p }, body: { k: "mail.checkText", p } });
+        else if (t.status === "awaiting_tenant") notices.push({ to: renter, path: chat, subject: { k: "mail.check", p }, body: { k: "mail.checkText", p } });
       }
       const fresh = t.messages.slice(was?.messages.length ?? 0);
       // Closing by a manager and answers to invoice questions arrive as an update in the chat.
       const closedByOffice = t.status === "closed" && was && was.status !== "closed" && t.events.at(-1)?.by === "manager";
       if (closedByOffice || fresh.some((m) => m.from === "manager")) notices.push({ to: renter, path: chat, subject: { k: "mail.message", p }, body: { k: "mail.messageText", p } });
+      // The visit moved, or is off while someone else is found.
+      if (was?.status === "accepted" && t.status === "accepted" && t.visitOn !== was.visitOn) {
+        const when = { ...p, when: slotText(t.slotId, t.visitOn), name: after.contractors.find((c) => c.id === t.contractorId)?.name ?? "" };
+        notices.push({ to: renter, path: chat, subject: { k: "mail.booked", p: when }, body: { k: "mail.bookedText", p: when } });
+      }
+      if (was?.status === "accepted" && t.status === "awaiting_approval") notices.push({ to: renter, path: chat, subject: { k: "mail.visitOff", p }, body: { k: "mail.visitOffText", p } });
+      if (t.status === "awaiting_approval" && was?.contractorId && (was.status === "offered" || was.status === "accepted") && t.declinedBy.length === was.declinedBy.length) notices.push({ to: { role: "contractor", id: was.contractorId }, path: "/dashboard/jobs", subject: { k: "mail.cancelled", p }, body: { k: "mail.cancelledText", p } });
       // Whoever was coming should not stand at the door.
       if (closedByOffice && t.contractorId && (was.status === "accepted" || was.status === "offered")) notices.push({ to: { role: "contractor", id: t.contractorId }, path: "/dashboard/jobs", subject: { k: "mail.cancelled", p }, body: { k: "mail.cancelledText", p } });
     }
@@ -58,10 +67,46 @@ export function noticesFor(before: State, after: State): Notice[] {
       const p = { id: i.id, due: `#date:${i.due}` };
       const path = "/dashboard/invoices";
       if (!was) notices.push({ to, path, subject: { k: "mail.invoice", p }, body: { k: "mail.invoiceText", p } });
+      else if (i.status === "cancelled" && was.status !== "cancelled") notices.push({ to, path, subject: { k: "mail.invoiceOff", p }, body: { k: "mail.invoiceOffText", p } });
       else if (i.remindedAt.length > was.remindedAt.length) notices.push({ to, path, subject: { k: "mail.reminder", p }, body: { k: "mail.reminderText", p } });
     }
   }
 
+  if (before.leases !== after.leases) {
+    const old = new Map(before.leases.map((l) => [l.id, l]));
+    for (const l of after.leases) {
+      const was = old.get(l.id);
+      if (!was || was === l) continue;
+      const last = l.increases?.at(-1);
+      const before = was.increases?.at(-1);
+      const to = { role: "tenant" as const, id: l.residentId };
+      const path = "/dashboard/invoices";
+      if (last && (l.increases!.length > (was.increases?.length ?? 0))) {
+        const p = { date: `#date:${last.from}`, rent: `#eur:${last.rentCents}`, old: `#eur:${l.increases!.at(-2)?.rentCents ?? l.rentCents}` };
+        notices.push({ to, path, subject: { k: "mail.raise", p }, body: { k: "mail.raiseText", p } });
+      } else if (before && (l.increases?.length ?? 0) < was.increases!.length && l.rentCents === was.rentCents) {
+        const p = { date: `#date:${before.from}` };
+        notices.push({ to, path, subject: { k: "mail.raiseOff", p }, body: { k: "mail.raiseOffText", p } });
+      }
+    }
+  }
+
+  if (after.statements.length > before.statements.length) for (const s of after.statements.slice(0, after.statements.length - before.statements.length)) {
+    const p = { month: `#month:${s.month}` };
+    notices.push({ to: { role: "owner", id: s.ownerId }, path: `/dashboard/owner/statement?id=${s.id}`, subject: { k: "mail.statement", p }, body: { k: "mail.statementText", p } });
+  }
+
+  if (before.bills !== after.bills) {
+    const old = new Map(before.bills.map((b) => [b.id, b.status]));
+    for (const b of after.bills) if (old.get(b.id) === "review" && b.status === "rejected") notices.push({ to: { role: "contractor", id: b.contractorId }, path: "/dashboard/jobs", subject: { k: "mail.billBack", p: { id: b.reference } }, body: { k: "mail.billBackText", p: { id: b.reference } } });
+  }
+
+  if (before.requests !== after.requests) {
+    const old = new Map(before.requests.map((r) => [r.id, r.answer]));
+    for (const r of after.requests) if (r.answer && old.has(r.id) && old.get(r.id) !== r.answer) notices.push({ to: { role: "tenant", id: r.residentId }, path: "/dashboard/contact", subject: { k: "mail.answer" }, body: { k: "mail.answerText" } });
+  }
+
   if (after.requests.length > before.requests.length) notices.push({ to: { role: "manager" }, path: "/dashboard/admin/contact-requests", subject: { k: "mail.contact" }, body: { k: "mail.contactText" } });
-  return notices;
+  // Nobody to tell when a home is empty.
+  return notices.filter((n) => n.to.id !== "");
 }

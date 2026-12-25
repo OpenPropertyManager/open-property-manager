@@ -7,11 +7,11 @@ import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Property Manager",
+  title: "Open Property Manager",
   description: "Open-source property management with an AI service agent: repairs, contractors, leases, rent and invoices in one place.",
   ...(process.env.SITE_URL && {
     metadataBase: new URL(process.env.SITE_URL),
-    openGraph: { type: "website", title: "Property Manager", description: "Open-source property management with an AI service agent", images: [`${process.env.SITE_URL.replace(/\/$/, "")}/social.png`] },
+    openGraph: { type: "website", title: "Open Property Manager", description: "Open-source property management with an AI service agent", images: [`${process.env.SITE_URL.replace(/\/$/, "")}/social.png`] },
     twitter: { card: "summary_large_image" },
   }),
 };

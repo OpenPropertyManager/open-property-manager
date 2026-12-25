@@ -9,18 +9,20 @@ const ALLOWED: Record<Command["type"], Role> = {
   "ticket.start": "tenant", "ticket.say": "tenant", "ticket.submit": "tenant", "ticket.discard": "tenant", "ticket.verify": "tenant",
   "profile.save": "tenant", "onboarding.complete": "tenant", "request.send": "tenant",
   "ticket.acknowledge": "manager", "ticket.offer": "manager", "ticket.withdraw": "manager", "ticket.urgency": "manager",
-  "ticket.reply": "manager", "ticket.handback": "manager", "ticket.close": "manager",
-  "residents.import": "manager", "resident.invite": "manager", "resident.moveOut": "manager",
-  "home.save": "manager", "home.plan": "manager", "asset.save": "manager", "asset.remove": "manager",
+  "ticket.reply": "manager", "ticket.handback": "manager", "ticket.close": "manager", "ticket.log": "manager", "ticket.confirm": "manager",
+  "residents.import": "manager", "resident.invite": "manager", "resident.moveOut": "manager", "resident.save": "manager", "resident.remove": "manager", "resident.restore": "manager",
+  "home.save": "manager", "home.remove": "manager", "home.rooms": "manager", "home.plan": "manager", "asset.save": "manager", "asset.remove": "manager",
   "contractor.save": "manager", "contractor.archive": "manager",
-  "invoice.create": "manager", "lease.save": "manager", "rent.run": "manager", "payments.record": "manager", "payment.remove": "manager", "invoice.remind": "manager", "invoice.paid": "manager", "invoice.resolve": "manager", "bill.decide": "manager",
-  "entry.save": "manager", "entry.remove": "manager", "request.resolve": "manager", "settings.save": "manager",
-  "slots.save": "contractor", "job.accept": "contractor", "job.decline": "contractor", "job.complete": "contractor",
+  "invoice.create": "manager", "lease.save": "manager", "lease.remove": "manager", "invoice.cancel": "manager", "invoice.lower": "manager", "bill.paid": "manager", "rent.run": "manager", "payments.record": "manager", "payment.remove": "manager", "rent.increase": "manager", "rent.increase.cancel": "manager", "invoice.remind": "manager", "invoices.remind": "manager", "invoice.paid": "manager", "invoice.resolve": "manager", "bill.decide": "manager",
+  "owner.save": "manager", "owner.archive": "manager", "statement.publish": "manager", "task.save": "manager", "task.done": "manager", "task.remove": "manager",
+  "entry.save": "manager", "entry.remove": "manager", "request.answer": "manager", "request.resolve": "manager", "settings.save": "manager",
+  "slots.save": "contractor", "job.accept": "contractor", "job.decline": "contractor", "job.reschedule": "contractor", "job.cancel": "contractor", "bill.correct": "contractor", "job.complete": "contractor",
 };
 
 export function mayRun(state: State, actor: Actor, command: Command): boolean {
   if (!Object.hasOwn(ALLOWED, command.type) || ALLOWED[command.type] !== actor.role) return false;
   if (actor.role === "manager") return true;
+  if (actor.role === "owner") return false; // owners look, they change nothing
 
   if (actor.role === "tenant") {
     const me = state.residents.find((r) => r.id === actor.id);
@@ -34,6 +36,7 @@ export function mayRun(state: State, actor: Actor, command: Command): boolean {
   }
 
   if (command.type === "slots.save") return state.contractors.some((c) => c.id === actor.id);
+  if (command.type === "bill.correct") return state.bills.some((b) => b.id === command.billId && b.contractorId === actor.id);
   return "ticketId" in command && state.tickets.some((t) => t.id === command.ticketId && t.contractorId === actor.id);
 }
 
@@ -49,7 +52,7 @@ function ticketForContractor(t: Ticket): Ticket {
 
 export function viewFor(state: State, actor: Actor): State {
   if (actor.role === "manager") return state;
-  const empty: State = { ...state, homes: [], residents: [], contractors: [], tickets: [], leases: [], invoices: [], bills: [], entries: [], requests: [] };
+  const empty: State = { ...state, homes: [], residents: [], contractors: [], tickets: [], leases: [], invoices: [], bills: [], entries: [], requests: [], owners: [], statements: [], tasks: [] };
 
   if (actor.role === "tenant") {
     const me = state.residents.find((r) => r.id === actor.id);
@@ -58,17 +61,38 @@ export function viewFor(state: State, actor: Actor): State {
     const names = new Set(tickets.map((t) => t.contractorId));
     return {
       ...empty,
-      homes: state.homes.filter((h) => h.id === me.homeId),
+      homes: state.homes.filter((h) => h.id === me.homeId).map((h) => ({ ...h, ownerId: undefined })),
       residents: [me],
       // Only the name of whoever is coming: no rates, planning or scores.
       contractors: state.contractors
         .filter((c) => names.has(c.id))
-        .map((c) => ({ ...c, base: { x: 0, y: 0 }, hourlyRate: 0, planned: [], freeSlots: [], visits: 0, firstTimeFixes: 0, ratingSum: 0, ratingCount: 0 })),
+        .map((c) => ({ ...c, base: undefined, email: undefined, phone: undefined, hourlyRate: 0, planned: [], freeSlots: [], visits: 0, firstTimeFixes: 0, ratingSum: 0, ratingCount: 0 })),
       tickets,
       leases: state.leases.filter((l) => l.residentId === me.id),
       invoices: state.invoices.filter((i) => i.residentId === me.id),
       entries: state.entries,
       requests: state.requests.filter((r) => r.residentId === me.id),
+    };
+  }
+
+  if (actor.role === "owner") {
+    const me = state.owners.find((o) => o.id === actor.id && !o.archived);
+    if (!me) return empty;
+    const homes = state.homes.filter((h) => h.ownerId === me.id);
+    const ids = new Set(homes.map((h) => h.id));
+    const leases = state.leases.filter((l) => ids.has(l.homeId));
+    const mine = new Set(leases.map((l) => l.id));
+    const renters = new Set([...leases.map((l) => l.residentId), ...state.residents.filter((r) => ids.has(r.homeId)).map((r) => r.id)]);
+    return {
+      ...empty,
+      owners: [me],
+      homes,
+      // Who rents and whether they paid. Not how to reach them, what they wrote or what went wrong with an invoice.
+      residents: state.residents.filter((r) => renters.has(r.id)).map((r) => ({ ...r, email: "", phone: "" })),
+      leases,
+      invoices: state.invoices.filter((i) => i.leaseId && mine.has(i.leaseId)).map((i) => ({ ...i, dispute: undefined, cancelled: undefined, remindedAt: [], payments: i.payments?.map((p) => ({ ...p, reference: "", bankId: undefined, iban: undefined })) })),
+      tickets: state.tickets.filter((t) => t.trade && ids.has(t.homeId)).map((t) => ({ ...t, description: "", messages: [], quickReplies: [], draft: null, why: undefined, declinedBy: [], contractorId: undefined, completionNote: undefined, invoiceId: undefined, rating: undefined, events: [] })),
+      statements: state.statements.filter((s) => s.ownerId === me.id),
     };
   }
 
@@ -80,7 +104,7 @@ export function viewFor(state: State, actor: Actor): State {
     ...empty,
     contractors: state.contractors.filter((c) => c.id === actor.id),
     tickets: jobs.map(ticketForContractor),
-    homes: state.homes.filter((h) => homes.has(h.id)),
+    homes: state.homes.filter((h) => homes.has(h.id)).map((h) => ({ ...h, ownerId: undefined })),
     residents: state.residents.filter((r) => booked.has(r.id)).map((r) => ({ ...r, email: "", leaseStart: "" })),
     bills: state.bills.filter((b) => b.contractorId === actor.id),
   };

@@ -6,7 +6,7 @@ import { WorkflowError } from "@/core/workflow";
 import { queue } from "../mail";
 import { inOrg } from "./pool";
 
-const KINDS = ["homes", "residents", "contractors", "tickets", "leases", "invoices", "bills", "entries", "requests"] as const;
+const KINDS = ["homes", "residents", "contractors", "tickets", "leases", "invoices", "bills", "entries", "requests", "owners", "statements", "tasks"] as const;
 type Loaded = { state: State; rev: number; pos: Map<string, number> };
 
 async function load(db: PoolClient, org: string, lock: boolean): Promise<Loaded> {

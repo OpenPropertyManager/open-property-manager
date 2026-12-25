@@ -2,7 +2,7 @@
 
 import { useApp } from "@/client/app";
 import type { Candidate } from "@/core/dispatch";
-import type { Home } from "@/core/types";
+import type { Home, Point } from "@/core/types";
 import { cn } from "@/lib/utils";
 
 const S = 50; // pixels per kilometre
@@ -10,6 +10,8 @@ const S = 50; // pixels per kilometre
 /** Abstract map of the fictional city: canals, the home and the suitable contractors. */
 export function CityMap({ home, candidates, selected }: { home: Home; candidates: Candidate[]; selected?: string }) {
   const { t } = useApp();
+  if (!home.at) return null;
+  const base = (c: Candidate): Point => c.contractor.base ?? home.at!;
   const h = { x: home.at.x * S, y: home.at.y * S };
   return (
     <svg viewBox="0 0 400 235" className="w-full rounded-lg border bg-background" role="img" aria-label={t("assign.map", { n: candidates.length })}>
@@ -20,8 +22,8 @@ export function CityMap({ home, candidates, selected }: { home: Home; candidates
       </g>
       {candidates.map((c) => {
         const active = c.contractor.id === selected;
-        const x = c.contractor.base.x * S;
-        const y = c.contractor.base.y * S;
+        const x = base(c).x * S;
+        const y = base(c).y * S;
         return (
           <g key={c.contractor.id}>
             <line x1={x} y1={y} x2={h.x} y2={h.y} className={active ? "stroke-primary" : "stroke-muted-foreground/60"} strokeWidth={active ? 3 : 1.5} strokeDasharray={active ? undefined : "4 5"} />

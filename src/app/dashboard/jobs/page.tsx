@@ -3,14 +3,16 @@
 import { MapPin, Phone, Star, Target } from "lucide-react";
 import { useState } from "react";
 import { useApp } from "@/client/app";
-import { Empty, Field, PageHeader, StatCard, StatusBadge, UrgencyBadge } from "@/components/bits";
+import { toCents, fromCents } from "@/client/money";
+import { Choice, Empty, Field, PageHeader, StatCard, StatusBadge, Tag, UrgencyBadge } from "@/components/bits";
+import { FormDialog, TextDialog } from "@/components/form-dialog";
 import { FloorPlan } from "@/components/floor-plan";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { addressOf, nextVisit, ratingOf, roomOf, SLOTS, slotText } from "@/core/text";
-import type { Contractor, Ticket } from "@/core/types";
+import type { Bill, Contractor, Ticket } from "@/core/types";
 import { bookableSlots } from "@/core/workflow";
 import { cn } from "@/lib/utils";
 
@@ -48,16 +50,60 @@ function FinishForm({ job }: { job: Ticket }) {
       onSubmit={async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
-        await send({ type: "job.complete", ticketId: job.id, note: String(f.get("note")), reference: String(f.get("reference")), cents: Math.round(Number(String(f.get("amount")).replace(",", ".")) * 100) || 0 });
+        await send({ type: "job.complete", ticketId: job.id, note: String(f.get("note")), reference: String(f.get("reference")), cents: toCents(f.get("amount")) });
       }}
     >
       <Field id={`note-${job.id}`} label={t("jobs.note")}><Textarea id={`note-${job.id}`} name="note" required rows={2} maxLength={280} placeholder={t("jobs.notePlaceholder")} /></Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field id={`amount-${job.id}`} label={t("jobs.amount")}><Input id={`amount-${job.id}`} name="amount" required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" /></Field>
+        <Field id={`amount-${job.id}`} label={t("jobs.amount")}><Input id={`amount-${job.id}`} name="amount" required inputMode="decimal" pattern="[0-9.,]+" /></Field>
         <Field id={`ref-${job.id}`} label={t("jobs.reference")}><Input id={`ref-${job.id}`} name="reference" required maxLength={40} /></Field>
       </div>
       <Button type="submit" disabled={busy}>{t("jobs.finish")}</Button>
     </form>
+  );
+}
+
+/** Another time, or not at all. The renter and the manager hear about both. */
+function ChangeVisit({ job, me }: { job: Ticket; me: Contractor }) {
+  const { t, say, send } = useApp();
+  const [dialog, setDialog] = useState<"move" | "cancel">();
+  const now = new Date().toISOString();
+  const slots = bookableSlots(job, me);
+  const close = () => setDialog(undefined);
+  return (
+    <div className="flex flex-wrap gap-2 border-t pt-4">
+      {job.urgency !== "emergency" && slots.length > 0 && <Button size="sm" variant="outline" onClick={() => setDialog("move")}>{t("jobs.move")}</Button>}
+      <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>{t("jobs.cant")}</Button>
+      {dialog === "move" && <FormDialog title={t("jobs.move")} text={t("jobs.moveText")} onClose={close} onSave={(v) => send({ type: "job.reschedule", ticketId: job.id, slotId: v("slot") })}><Field id="slot" label={t("jobs.when")}><Choice id="slot" options={slots.map((s) => [s.id, say(slotText(s.id, nextVisit(s.id, now)))])} /></Field></FormDialog>}
+      {dialog === "cancel" && <TextDialog title={t("jobs.cant")} text={t("jobs.cantText")} label={t("jobs.reason")} onClose={close} onSave={(reason) => send({ type: "job.cancel", ticketId: job.id, reason })} />}
+    </div>
+  );
+}
+
+function MyBills() {
+  const { t, state, money, date, send } = useApp();
+  const [fixing, setFixing] = useState<Bill>();
+  if (!state.bills.length) return null;
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-lg"><h2>{t("jobs.bills")}</h2></CardTitle></CardHeader>
+      <CardContent>
+        <ul className="divide-y">
+          {[...state.bills].sort((a, b) => b.at.localeCompare(a.at)).map((b) => (
+            <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+              <span><span className="font-medium">{b.reference}</span> · <span className="tabular-nums">{money(b.cents)}</span><span className="block text-muted-foreground">{b.ticketId} · {date(b.at)}</span>{b.reason && <span className="block">“{b.reason}”</span>}</span>
+              <span className="flex items-center gap-2"><Tag tone={b.status === "rejected" ? "red" : b.status === "paid" ? "green" : "blue"}>{t(`billStatus.${b.status}`)}</Tag>{(b.status === "rejected" || b.status === "review") && <Button size="sm" variant="outline" aria-label={`${t("jobs.correct")}: ${b.reference}`} onClick={() => setFixing(b)}>{t("jobs.correct")}</Button>}</span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+      {fixing && (
+        <FormDialog title={t("jobs.correct")} text={fixing.reason} onClose={() => setFixing(undefined)} onSave={(v) => send({ type: "bill.correct", billId: fixing.id, cents: toCents(v("cents")), reference: v("reference") })}>
+          <Field id="cents" label={t("jobs.amount")}><Input id="cents" name="cents" required inputMode="decimal" pattern="[0-9.,]+" defaultValue={fromCents(fixing.cents)} /></Field>
+          <Field id="reference" label={t("jobs.reference")}><Input id="reference" name="reference" required maxLength={40} defaultValue={fixing.reference} /></Field>
+        </FormDialog>
+      )}
+    </Card>
   );
 }
 
@@ -86,7 +132,7 @@ function JobCard({ job, me }: { job: Ticket; me: Contractor }) {
             </div></div>
           )}
           {job.status === "offered" && <OfferForm job={job} me={me} />}
-          {job.status === "accepted" && <FinishForm job={job} />}
+          {job.status === "accepted" && <><FinishForm job={job} /><ChangeVisit job={job} me={me} /></>}
           {job.status === "awaiting_tenant" && <p className="rounded-lg bg-accent p-3 text-accent-foreground">{t("jobs.waiting")}</p>}
           {job.status === "closed" && bill && <p className="text-sm text-muted-foreground">{t("jobs.closed", { status: t(`billStatus.${bill.status}`).toLowerCase() })}</p>}
         </div>
@@ -129,6 +175,7 @@ export default function JobsPage() {
       </div>
       {jobs.length === 0 && <Empty>{t("jobs.empty")}</Empty>}
       {jobs.map((j) => <JobCard key={`${j.id}-${j.status}-${j.reopened}`} job={j} me={me} />)}
+      <MyBills />
       <Availability me={me} />
     </div>
   );

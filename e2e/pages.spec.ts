@@ -7,7 +7,7 @@ test("the demo works as a static site under a base path", async ({ page }) => {
   const problems: string[] = [];
   page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
   page.on("response", (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
-  const site = `http://localhost:${Number(process.env.E2E_PORT ?? 43217) + 4}${process.env.PAGES_BASE_PATH ?? "/property-manager-ai"}/`;
+  const site = `http://localhost:${Number(process.env.E2E_PORT ?? 43217) + 4}${process.env.PAGES_BASE_PATH ?? "/open-property-manager"}/`;
   await page.goto(site);
   await expect(page.getByRole("link", { name: "View on GitHub" })).toBeVisible();
   await page.getByTestId("role-tenant").click();

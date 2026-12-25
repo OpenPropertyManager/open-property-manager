@@ -1,11 +1,13 @@
 "use client";
 
-import { Wrench } from "lucide-react";
+import { Plus, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "@/client/app";
-import { Empty, PageHeader, SearchInput, StatusBadge, UrgencyBadge } from "@/components/bits";
+import { Empty, PageHeader, SearchInput, StatusBadge, UrgencyBadge, useMore } from "@/components/bits";
+import { LogRepairDialog } from "@/components/log-repair";
 import { TicketStats } from "@/components/ticket-stats";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -21,6 +23,7 @@ export default function AdminTicketsPage() {
   const { t, say, state, ago } = useApp();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<(typeof TABS)[number]>("all");
+  const [logging, setLogging] = useState(false);
   const all = state.tickets;
   const urgent = (x: Ticket) => x.status !== "closed" && x.urgency !== "routine";
   const inTab = (x: Ticket, p: (typeof TABS)[number]) => p === "all" || (p === "urgent" ? urgent(x) : phaseOf(x) === p);
@@ -35,11 +38,12 @@ export default function AdminTicketsPage() {
     .map(row)
     .filter(({ x, resident, home, contractor }) => [x.id, say(x.title), say(x.description), resident?.name, home && addressOf(home), contractor?.name].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => waits(a.x) - waits(b.x) || URGENCY[a.x.urgency] - URGENCY[b.x.urgency] || b.x.updatedAt.localeCompare(a.x.updatedAt));
+  const { shown, more } = useMore(list);
   const closed = all.filter((x) => x.status === "closed").length;
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("admin.title")} subtitle={t("admin.subtitle")} />
+      <PageHeader title={t("admin.title")} subtitle={t("admin.subtitle")}><Button disabled={!state.homes.length} onClick={() => setLogging(true)}><Plus />{t("log.title")}</Button></PageHeader>
       <TicketStats
         tickets={all}
         subs={{
@@ -58,10 +62,10 @@ export default function AdminTicketsPage() {
         <CardContent className="px-3 md:px-6">
           <TabsContent value={tab}>
           {list.length === 0 ? <Empty>{t(query ? "common.noResults" : "admin.empty")}</Empty> : (
-            <Table>
-              <TableHeader><TableRow><TableHead>{t("col.ticket")}</TableHead><TableHead className="hidden md:table-cell">{t("col.resident")}</TableHead><TableHead>{t("common.status")}</TableHead><TableHead className="hidden sm:table-cell">{t("col.urgency")}</TableHead><TableHead className="hidden lg:table-cell">{t("col.contractor")}</TableHead><TableHead className="hidden xl:table-cell">{t("col.created")}</TableHead></TableRow></TableHeader>
+            <Table className="stack">
+              <TableHeader><TableRow><TableHead>{t("col.ticket")}</TableHead><TableHead className="hidden md:table-cell">{t("col.resident")}</TableHead><TableHead>{t("common.status")}</TableHead><TableHead>{t("col.urgency")}</TableHead><TableHead className="hidden lg:table-cell">{t("col.contractor")}</TableHead><TableHead className="hidden xl:table-cell">{t("col.created")}</TableHead></TableRow></TableHeader>
               <TableBody>
-                {list.map(({ x, resident, home, contractor }) => (
+                {shown.map(({ x, resident, home, contractor }) => (
                   <TableRow key={x.id} className="relative">
                     <TableCell className="whitespace-normal">
                       <Link href={adminTicketPath(x.id)} className="font-medium after:absolute after:inset-0">{say(x.title)}</Link>
@@ -69,7 +73,7 @@ export default function AdminTicketsPage() {
                     </TableCell>
                     <TableCell className="hidden md:table-cell">{resident?.name}</TableCell>
                     <TableCell><StatusBadge ticket={x} /></TableCell>
-                    <TableCell className="hidden sm:table-cell">{x.trade && <UrgencyBadge urgency={x.urgency} />}</TableCell>
+                    <TableCell>{x.trade && <UrgencyBadge urgency={x.urgency} />}</TableCell>
                     <TableCell className="hidden text-sm lg:table-cell">{contractor ? <span className="flex items-center gap-2"><Wrench className="h-4 w-4 text-muted-foreground" />{contractor.name}</span> : <span className="text-muted-foreground">{x.trade ? t("admin.unassigned") : ""}</span>}</TableCell>
                     <TableCell className="hidden text-sm xl:table-cell">{ago(x.createdAt)}</TableCell>
                   </TableRow>
@@ -77,10 +81,12 @@ export default function AdminTicketsPage() {
               </TableBody>
             </Table>
           )}
+          {more}
           </TabsContent>
         </CardContent>
       </Card>
       </Tabs>
+      {logging && <LogRepairDialog onClose={() => setLogging(false)} />}
     </div>
   );
 }

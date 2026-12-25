@@ -11,8 +11,12 @@ export const PATHS = {
   contact: "/dashboard/contact",
   about: "/dashboard/about",
   jobs: "/dashboard/jobs",
+  owner: "/dashboard/owner",
   onboarding: "/onboarding",
   admin: {
+    overview: "/dashboard/admin",
+    owners: "/dashboard/admin/owners",
+    tasks: "/dashboard/admin/tasks",
     tickets: "/dashboard/admin/tickets",
     residents: "/dashboard/admin/residents",
     homes: "/dashboard/admin/homes",
@@ -28,12 +32,15 @@ export const PATHS = {
 export const chatPath = (id: string) => `${PATHS.chat}?ticket=${encodeURIComponent(id)}`;
 export const adminTicketPath = (id: string) => `${PATHS.admin.tickets}/view?id=${encodeURIComponent(id)}`;
 export const adminHomePath = (id: string) => `${PATHS.admin.homes}/view?id=${encodeURIComponent(id)}`;
-export const HOME_OF: Record<Role, string> = { tenant: PATHS.tenant, manager: PATHS.admin.tickets, contractor: PATHS.jobs };
+export const invoicePath = (id: string) => `${PATHS.invoices}/view?id=${encodeURIComponent(id)}`;
+export const statementPath = (role: Role, id: string) => `${role === "owner" ? PATHS.owner : PATHS.admin.owners}/statement?id=${encodeURIComponent(id)}`;
+export const HOME_OF: Record<Role, string> = { tenant: PATHS.tenant, manager: PATHS.admin.overview, contractor: PATHS.jobs, owner: PATHS.owner };
 
 /** Pages that belong to one role. Data access is enforced by the core, not here. */
 export function roleOf(path: string): Role | null {
   if (path.startsWith("/dashboard/admin")) return "manager";
   if (path.startsWith(PATHS.jobs)) return "contractor";
+  if (path.startsWith(PATHS.owner)) return "owner";
   if (path === PATHS.about) return null;
   return "tenant";
 }

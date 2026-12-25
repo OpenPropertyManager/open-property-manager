@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Building2, CircleHelp, CircleUser, FileText, Home, Info, KeyRound, Mail, MapPin, Receipt, Settings, Ticket, Users, Wrench, type LucideIcon } from "lucide-react";
+import { BookOpen, Building2, CircleHelp, CircleUser, FileText, HandCoins, Home, Info, KeyRound, LayoutDashboard, ListChecks, Mail, MapPin, Receipt, Settings, Ticket, Users, Wrench, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/client/app";
 import { waitingFor } from "@/client/next-step";
@@ -30,16 +30,23 @@ const NAV: Record<Role, { label?: Key; items: Item[] }[]> = {
   ],
   manager: [
     { label: "nav.manage", items: [
+      { key: "nav.overview", url: PATHS.admin.overview, icon: LayoutDashboard },
       { key: "nav.adminTickets", url: PATHS.admin.tickets, icon: Ticket, count: true },
       { key: "nav.residents", url: PATHS.admin.residents, icon: Users },
       { key: "nav.homes", url: PATHS.admin.homes, icon: MapPin },
       { key: "nav.leases", url: PATHS.admin.leases, icon: KeyRound },
+      { key: "nav.owners", url: PATHS.admin.owners, icon: HandCoins },
       { key: "nav.contractors", url: PATHS.admin.contractors, icon: Wrench },
       { key: "nav.adminInvoices", url: PATHS.admin.invoices, icon: Receipt },
+      { key: "nav.tasks", url: PATHS.admin.tasks, icon: ListChecks },
       { key: "nav.requests", url: PATHS.admin.requests, icon: Mail },
       { key: "nav.knowledge", url: PATHS.admin.knowledge, icon: BookOpen },
       { key: "nav.settings", url: PATHS.admin.settings, icon: Settings },
     ] },
+    { label: "nav.information", items: [{ key: "nav.about", url: PATHS.about, icon: Info }] },
+  ],
+  owner: [
+    { items: [{ key: "nav.myHomes", url: PATHS.owner, icon: Home }] },
     { label: "nav.information", items: [{ key: "nav.about", url: PATHS.about, icon: Info }] },
   ],
   contractor: [
@@ -75,7 +82,7 @@ export function AppSidebar() {
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items.map(({ key, url, icon: Icon, count }) => {
-                  const active = url === PATHS.tenant ? pathname === url : pathname.startsWith(url) || (url === PATHS.tickets && pathname === PATHS.chat);
+                  const active = url === PATHS.tenant || url === PATHS.admin.overview ? pathname === url : pathname.startsWith(url) || (url === PATHS.tickets && pathname === PATHS.chat);
                   return (
                     <SidebarMenuItem key={url}>
                       <SidebarMenuButton asChild isActive={active}>

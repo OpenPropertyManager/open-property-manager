@@ -12,10 +12,12 @@ function stepFor(t: Ticket, state: State): Step | null {
   const contractor: Actor = { role: "contractor", id: t.contractorId ?? "" };
   switch (t.status) {
     case "intake": return t.draft?.ready ? { key: "demo.next.submit", params, actor: tenant, path: chatPath(t.id) } : null;
-    case "awaiting_approval": return { key: !t.acknowledged ? "demo.next.acknowledge" : t.trade ? "demo.next.offer" : "demo.next.invoice", params, actor: manager, path: t.trade ? adminTicketPath(t.id) : PATHS.admin.invoices };
+    case "awaiting_approval": if (!t.trade && !t.invoiceId) return { key: "demo.next.question", params, actor: manager, path: adminTicketPath(t.id) };
+      return { key: !t.acknowledged ? "demo.next.acknowledge" : t.trade ? "demo.next.offer" : "demo.next.invoice", params, actor: manager, path: t.trade ? adminTicketPath(t.id) : PATHS.admin.invoices };
     case "offered": return { key: "demo.next.accept", params, actor: contractor, path: `${PATHS.jobs}#${t.id}` };
     case "accepted": return { key: "demo.next.complete", params, actor: contractor, path: `${PATHS.jobs}#${t.id}` };
-    case "awaiting_tenant": return { key: "demo.next.verify", params, actor: tenant, path: chatPath(t.id) };
+    case "awaiting_tenant": if (!t.residentId) return { key: "demo.next.confirm", params, actor: manager, path: adminTicketPath(t.id) };
+      return { key: "demo.next.verify", params, actor: tenant, path: chatPath(t.id) };
     default: return null;
   }
 }
@@ -37,5 +39,6 @@ export function nextStep(state: State): Step | null {
 export function waitingFor(state: State, actor: Actor): number {
   if (actor.role === "manager") return state.tickets.filter((t) => t.status === "awaiting_approval").length;
   if (actor.role === "contractor") return state.tickets.filter((t) => t.contractorId === actor.id && t.status === "offered").length;
+  if (actor.role === "owner") return 0;
   return state.tickets.filter((t) => t.residentId === actor.id && (t.status === "awaiting_tenant" || Boolean(t.draft?.ready))).length;
 }

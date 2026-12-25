@@ -1,22 +1,23 @@
 "use client";
 
-import { CalendarClock, FileText, KeyRound, Pencil, Plus } from "lucide-react";
+import { CalendarClock, FileText, KeyRound, Pencil, Plus, TrendingUp, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/client/app";
 import { fromCents, toCents } from "@/client/money";
-import { Empty, Field, PageHeader, StatCard, Tag } from "@/components/bits";
+import { Empty, Field, PageHeader, StatCard, Tag, useMore } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { leaseStatus } from "@/core/rent";
+import { RaiseDialog } from "@/components/rent-dialogs";
+import { leaseStatus, rentAt } from "@/core/rent";
 import { addressOf } from "@/core/text";
 import type { Lease } from "@/core/types";
 
-const AMOUNT = "[0-9]+([.,][0-9]{1,2})?";
+const AMOUNT = "[0-9.,]+";
 
 function LeaseDialog({ lease, residentId: first, onClose }: { lease?: Lease; residentId?: string; onClose: () => void }) {
   const { t, state, send, busy } = useApp();
@@ -49,13 +50,13 @@ function LeaseDialog({ lease, residentId: first, onClose }: { lease?: Lease; res
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="start" label={t("lease.start")}><Input key={residentId} id="start" name="start" type="date" required defaultValue={lease?.start ?? resident?.leaseStart} /></Field>
             <Field id="end" label={`${t("lease.end")} (${t("common.optional")})`}><Input id="end" name="end" type="date" defaultValue={lease?.end} /></Field>
-            {money("rent", t("lease.rent"), lease?.rentCents, true)}
+            {money("rent", t("lease.rent"), lease && rentAt(lease, new Date().toISOString()), true)}
             {money("service", t("ainv.serviceLine"), lease?.serviceCents)}
             {money("deposit", t("lease.deposit"), lease?.depositCents)}
             <Field id="dueDay" label={t("lease.dueDay")}><Input id="dueDay" name="dueDay" type="number" min={1} max={28} required defaultValue={lease?.dueDay ?? 1} /></Field>
           </div>
           {lease && <p className="text-sm text-muted-foreground">{t("lease.editNote")}</p>}
-          <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button><Button type="submit" disabled={busy || !residentId}>{t("common.save")}</Button></DialogFooter>
+          <DialogFooter>{lease && !state.invoices.some((i) => i.leaseId === lease.id) && <Button type="button" variant="ghost" className="mr-auto text-destructive" disabled={busy} onClick={async () => { if (await send({ type: "lease.remove", leaseId: lease.id })) onClose(); }}>{t("common.remove")}</Button>}<Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button><Button type="submit" disabled={busy || !residentId}>{t("common.save")}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -63,21 +64,23 @@ function LeaseDialog({ lease, residentId: first, onClose }: { lease?: Lease; res
 }
 
 export default function LeasesPage() {
-  const { t, state, money, date } = useApp();
+  const { t, state, send, busy, money, date } = useApp();
+  const [raising, setRaising] = useState(false);
   const [open, setOpen] = useState<{ lease?: Lease; residentId?: string }>();
   const today = new Date().toISOString().slice(0, 10);
   const soon = new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10);
   const order = { active: 0, upcoming: 1, ended: 2 };
   const leases = state.leases.map((l) => ({ ...l, status: leaseStatus(l, today) })).sort((a, b) => order[a.status] - order[b.status] || (a.end || "9").localeCompare(b.end || "9"));
+  const { shown, more } = useMore(leases);
   const active = leases.filter((l) => l.status === "active");
   const ending = active.filter((l) => l.end && l.end <= soon);
   const without = state.residents.filter((r) => r.status !== "moved_out" && !leases.some((l) => l.residentId === r.id && l.status !== "ended"));
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("lease.title")} subtitle={t("lease.subtitle")}><Button onClick={() => setOpen({})}><Plus />{t("lease.new")}</Button></PageHeader>
+      <PageHeader title={t("lease.title")} subtitle={t("lease.subtitle")}><Button variant="outline" onClick={() => setRaising(true)}><TrendingUp />{t("raise.open")}</Button><Button onClick={() => setOpen({})}><Plus />{t("lease.new")}</Button></PageHeader>
       <div className="grid gap-4 @3xl/main:grid-cols-3">
-        <StatCard title={t("lease.monthly")} value={money(active.reduce((s, l) => s + l.rentCents + l.serviceCents, 0))} sub={t("lease.monthlySub", { n: active.length })} icon={KeyRound} />
+        <StatCard title={t("lease.monthly")} value={money(active.reduce((s, l) => s + rentAt(l, today) + l.serviceCents, 0))} sub={t("lease.monthlySub", { n: active.length })} icon={KeyRound} />
         <StatCard title={t("lease.ending")} value={ending.length} sub={t("lease.endingSub")} icon={CalendarClock} tone="text-yellow-500" />
         <StatCard title={t("lease.missing")} value={without.length} sub={t("lease.missingSub")} icon={FileText} tone="text-blue-500" />
       </div>
@@ -89,27 +92,30 @@ export default function LeasesPage() {
       )}
       <Card><CardContent className="px-3 md:px-6">
         {leases.length === 0 ? <Empty>{t("lease.empty")}</Empty> : (
-          <Table>
-            <TableHeader><TableRow><TableHead>{t("ainv.resident")}</TableHead><TableHead className="hidden md:table-cell">{t("lease.period")}</TableHead><TableHead>{t("lease.perMonth")}</TableHead><TableHead className="hidden lg:table-cell">{t("lease.deposit")}</TableHead><TableHead className="hidden sm:table-cell">{t("common.status")}</TableHead><TableHead className="text-right">{t("common.actions")}</TableHead></TableRow></TableHeader>
+          <Table className="stack">
+            <TableHeader><TableRow><TableHead>{t("ainv.resident")}</TableHead><TableHead className="hidden md:table-cell">{t("lease.period")}</TableHead><TableHead>{t("lease.perMonth")}</TableHead><TableHead className="hidden lg:table-cell">{t("lease.deposit")}</TableHead><TableHead>{t("common.status")}</TableHead><TableHead className="text-right">{t("common.actions")}</TableHead></TableRow></TableHeader>
             <TableBody>
-              {leases.map((l) => {
+              {shown.map((l) => {
                 const r = state.residents.find((x) => x.id === l.residentId);
                 const h = state.homes.find((x) => x.id === l.homeId);
+                const next = l.increases?.find((i) => i.from > today);
                 return (
                   <TableRow key={l.id}>
                     <TableCell className="whitespace-normal"><p className="font-medium">{r?.name}</p><p className="text-sm text-muted-foreground">{h && addressOf(h)}</p></TableCell>
                     <TableCell className="hidden md:table-cell">{date(l.start)} – {l.end ? date(l.end) : t("lease.open")}</TableCell>
-                    <TableCell className="tabular-nums">{money(l.rentCents + l.serviceCents)}</TableCell>
+                    <TableCell className="tabular-nums">{money(rentAt(l, today) + l.serviceCents)}{next && <span className="flex items-center gap-1 text-sm whitespace-normal text-muted-foreground">{t("raise.next", { rent: money(next.rentCents + l.serviceCents), date: date(next.from) })}{l.increases!.at(-1) === next && <Button size="icon" variant="ghost" className="size-7" disabled={busy} aria-label={`${t("raise.cancel")}: ${r?.name}`} onClick={async () => { if (await send({ type: "rent.increase.cancel", leaseId: l.id, from: next.from })) toast.success(t("raise.cancelled")); }}><X /></Button>}</span>}</TableCell>
                     <TableCell className="hidden tabular-nums lg:table-cell">{money(l.depositCents)}</TableCell>
-                    <TableCell className="hidden sm:table-cell"><Tag tone={l.status === "ended" ? "gray" : l.status === "upcoming" ? "blue" : l.end && l.end <= soon ? "yellow" : "green"}>{t(l.status === "active" && l.end && l.end <= soon ? "leaseStatus.ending" : `leaseStatus.${l.status}`)}</Tag></TableCell>
-                    <TableCell className="text-right"><Button size="sm" variant="outline" aria-label={`${t("common.edit")}: ${r?.name}`} onClick={() => setOpen({ lease: state.leases.find((x) => x.id === l.id) })}><Pencil /><span className="hidden sm:inline">{t("common.edit")}</span></Button></TableCell>
+                    <TableCell><Tag tone={l.status === "ended" ? "gray" : l.status === "upcoming" ? "blue" : l.end && l.end <= soon ? "yellow" : "green"}>{t(l.status === "active" && l.end && l.end <= soon ? "leaseStatus.ending" : `leaseStatus.${l.status}`)}</Tag></TableCell>
+                    <TableCell className="sm:text-right"><Button size="sm" variant="outline" aria-label={`${t("common.edit")}: ${r?.name}`} onClick={() => setOpen({ lease: state.leases.find((x) => x.id === l.id) })}><Pencil /><span className="hidden sm:inline">{t("common.edit")}</span></Button></TableCell>
                   </TableRow>
                 );
               })}
             </TableBody>
           </Table>
         )}
+        {more}
       </CardContent></Card>
+      {raising && <RaiseDialog onClose={() => setRaising(false)} />}
       {open && <LeaseDialog {...open} onClose={() => setOpen(undefined)} />}
     </div>
   );

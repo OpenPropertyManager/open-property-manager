@@ -100,6 +100,13 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
         </div>
       )}
       {ticket.status === "intake" && <p className="rounded-xl border bg-accent p-4 text-accent-foreground">{t("detail.intake")}</p>}
+      {!ticket.trade && !ticket.invoiceId && ticket.status === "awaiting_approval" && <p className="rounded-xl border bg-accent p-4 text-accent-foreground">{t("detail.question")}</p>}
+      {ticket.status === "awaiting_tenant" && (
+        <div className="flex flex-col gap-3 rounded-xl border bg-accent p-4 text-accent-foreground sm:flex-row sm:items-center sm:justify-between">
+          <p>{t(resident ? "detail.confirmText" : "detail.confirmEmpty")}</p>
+          <div className="flex shrink-0 flex-wrap gap-2"><Button size="sm" disabled={busy} onClick={() => send({ type: "ticket.confirm", ticketId: ticket.id, solved: true })}>{t("detail.solved")}</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => send({ type: "ticket.confirm", ticketId: ticket.id, solved: false })}>{t("detail.notSolved")}</Button></div>
+        </div>
+      )}
       {ticket.invoiceId && !ticket.trade && ticket.status === "awaiting_approval" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-accent p-4 text-accent-foreground"><p>{say(ticket.description)}</p><Button asChild><Link href={PATHS.admin.invoices}>{t("ainv.answer")}</Link></Button></div>}
 
       <div className="grid items-start gap-6 @4xl/main:grid-cols-[3fr_2fr]">
@@ -107,7 +114,7 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
           <CardHeader><CardTitle className="flex items-center gap-2"><User className="h-5 w-5" />{t("detail.overview")}</CardTitle></CardHeader>
           <CardContent className="space-y-5">
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              <Info label={t("col.resident")}>{resident?.name}{resident?.phone && <span className="block text-sm font-normal text-muted-foreground">{resident.phone}</span>}</Info>
+              <Info label={t("col.resident")}>{resident?.name ?? t("homes.vacant")}{resident?.phone && <span className="block text-sm font-normal text-muted-foreground">{resident.phone}</span>}</Info>
               <Info label={t("col.home")}><Link href={adminHomePath(home.id)} className="underline-offset-4 hover:underline">{addressOf(home)}</Link><span className="block text-sm font-normal text-muted-foreground">{home.postalCode} {home.city}</span></Info>
               {ticket.trade && <Info label={t("detail.issue")}>{t(`trade.${ticket.trade}`)}</Info>}
               {ticket.estimate && <Info label={t("detail.estimate")}>€{ticket.estimate[0]}–{ticket.estimate[1]}</Info>}
@@ -132,7 +139,7 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
       {ticket.trade && <ContractorAssignment key={`${ticket.id}-${ticket.reopened}-${ticket.declinedBy.length}`} ticket={ticket} home={home} />}
 
       <div className="grid items-start gap-6 @4xl/main:grid-cols-[3fr_2fr]">
-        <Conversation ticket={ticket} resident={resident?.name ?? ""} />
+        {resident && <Conversation ticket={ticket} resident={resident.name} />}
         <Card>
           <CardHeader><CardTitle>{t("detail.history")}</CardTitle></CardHeader>
           <CardContent>

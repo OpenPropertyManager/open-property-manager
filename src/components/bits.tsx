@@ -1,9 +1,10 @@
 "use client";
 
 import { Search, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useApp } from "@/client/app";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,6 +56,22 @@ export function Field({ id, label, help, children }: { id: string; label: string
       {help && <p className="text-xs text-muted-foreground">{help}</p>}
     </div>
   );
+}
+
+/** The browser's own list: works on every phone and stays usable with hundreds of options. */
+export function Choice({ id, options, value, initial, onChange, label }: { id: string; options: readonly (readonly [string, string])[]; value?: string; initial?: string; onChange?: (v: string) => void; label?: string }) {
+  return (
+    <select id={id} name={id} aria-label={label} className="h-9 w-full min-w-0 rounded-md border border-input bg-card px-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm" {...(onChange ? { value, onChange: (e) => onChange(e.target.value) } : { defaultValue: initial })}>
+      {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+    </select>
+  );
+}
+
+/** Long lists start short, so a page with hundreds of rows stays quick. */
+export function useMore<T>(list: T[], size = 40) {
+  const { t } = useApp();
+  const [n, setN] = useState(size);
+  return { shown: list.slice(0, n), more: list.length > n ? <div className="pt-4 text-center"><Button variant="outline" onClick={() => setN(n + size)}>{t("common.more", { n: list.length - n })}</Button></div> : null };
 }
 
 export const Empty = ({ children }: { children: ReactNode }) => <div className="py-10 text-center text-muted-foreground">{children}</div>;

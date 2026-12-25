@@ -1,0 +1,54 @@
+"use client";
+
+import { ChevronRight, CircleCheck, Clock, HandCoins, House, Wrench } from "lucide-react";
+import Link from "next/link";
+import { useApp } from "@/client/app";
+import { PageHeader, StatCard, Tag } from "@/components/bits";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { overview } from "@/core/overview";
+import type { Key } from "@/i18n/catalog";
+import { PATHS } from "@/lib/paths";
+
+export default function OverviewPage() {
+  const { t, state, money, month } = useApp();
+  const today = new Date().toISOString().slice(0, 10);
+  const o = overview(state, today);
+  const admin = PATHS.admin;
+  // Most urgent first. A line without anything waiting is left out.
+  const waiting: [Key, number, string][] = [
+    ["over.emergencies", o.emergencies, admin.tickets], ["over.approvals", o.approvals, admin.tickets], ["over.renterQuestions", o.questions, admin.tickets], ["over.questions", o.invoiceQuestions, admin.invoices], ["over.late", o.money.late, admin.invoices],
+    ["over.requests", o.requests, admin.requests], ["over.bills", o.bills, admin.invoices], ["over.unpaidBills", o.unpaidBills, admin.invoices], ["over.tasks", o.tasks, admin.tasks], ["over.statements", o.statements, admin.owners], ["over.withoutLease", o.withoutLease, admin.leases], ["over.ending", o.ending, admin.leases],
+  ];
+  const list = waiting.filter(([, n]) => n > 0);
+  const share = o.money.charged ? Math.round((o.money.received / o.money.charged) * 100) : 0;
+  return (
+    <div className="space-y-6">
+      <PageHeader title={t("over.title")} subtitle={t("over.subtitle")} />
+      <div className="grid grid-cols-2 gap-4 @4xl/main:grid-cols-4">
+        <StatCard title={t("ainv.received")} value={money(o.money.received)} sub={t("ainv.receivedSub", { amount: money(o.money.charged), month: month(today.slice(0, 7)) })} icon={HandCoins} tone="text-green-500" />
+        <StatCard title={t("ainv.overdue")} value={money(o.money.overdue)} sub={t("ainv.overdueSub", { n: o.money.late })} icon={Clock} tone="text-red-500" />
+        <StatCard title={t("over.let")} value={t("over.homesOf", { let: o.let, homes: o.homes })} sub={t("over.letSub", { n: o.homes - o.let })} icon={House} tone="text-blue-500" />
+        <StatCard title={t("over.repairs")} value={o.openRepairs} sub={t("over.repairsSub", { n: o.emergencies + o.approvals })} icon={Wrench} tone="text-yellow-500" />
+      </div>
+      <Card className="gap-3 py-5">
+        <CardHeader><CardTitle>{t("over.money")}</CardTitle></CardHeader>
+        <CardContent className="space-y-2">
+          <div className="h-2.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${share}%`}><div className="h-full rounded-full bg-success" style={{ width: `${share}%` }} /></div>
+          <p className="text-sm text-muted-foreground">{t("over.moneyText", { received: money(o.money.received), charged: money(o.money.charged) })}</p>
+        </CardContent>
+      </Card>
+      <Card className="gap-3 py-5">
+        <CardHeader><CardTitle>{t("over.attention")}</CardTitle></CardHeader>
+        <CardContent className="px-3 md:px-6">
+          {list.length === 0 ? <p className="flex items-center gap-2 text-muted-foreground"><CircleCheck className="size-5 text-success" />{t("over.nothing")}</p> : (
+            <ul className="divide-y">
+              {list.map(([key, n, href]) => (
+                <li key={key}><Link href={href} className="flex min-h-12 items-center gap-3 rounded-md px-2 py-2 hover:bg-accent"><Tag tone={key === "over.emergencies" || key === "over.late" ? "red" : "blue"}>{n}</Tag><span className="flex-1">{t(key)}</span><ChevronRight aria-hidden className="size-4 text-muted-foreground" /></Link></li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

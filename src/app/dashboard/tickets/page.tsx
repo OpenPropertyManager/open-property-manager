@@ -40,7 +40,7 @@ export default function TicketsPage() {
         <CardContent className="px-3 md:px-6">
           <TabsContent value={tab}>
           {list.length === 0 ? <Empty>{t(all.length ? "common.noResults" : "tickets.empty")}</Empty> : (
-            <Table>
+            <Table className="stack">
               <TableHeader><TableRow><TableHead>{t("col.ticket")}</TableHead><TableHead>{t("common.status")}</TableHead><TableHead className="hidden sm:table-cell">{t("col.urgency")}</TableHead><TableHead className="hidden md:table-cell">{t("col.created")}</TableHead></TableRow></TableHeader>
               <TableBody>
                 {list.map((x) => (

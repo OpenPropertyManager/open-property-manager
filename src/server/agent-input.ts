@@ -37,7 +37,7 @@ export const AgentInputSchema = z.object({
   }),
   entries: z.array(z.object({ id, category: text, question: text, answer: text, keywords: z.array(z.string().max(60)).max(30) })).max(60),
   invoices: z.array(z.object({
-    id, residentId: id, month: z.string().regex(/^\d{4}-\d{2}$/), due: z.string().regex(/^\d{4}-\d{2}-\d{2}/), status: z.enum(["open", "paid", "disputed"]),
+    id, residentId: id, month: z.string().regex(/^\d{4}-\d{2}$/), due: z.string().regex(/^\d{4}-\d{2}-\d{2}/), status: z.enum(["open", "paid", "disputed", "cancelled"]),
     lines: z.array(z.object({ label: text, cents: z.number().int() })).max(20), remindedAt: z.array(z.string().max(40)).max(50),
   })).max(24),
 }) satisfies z.ZodType<AgentInput>;

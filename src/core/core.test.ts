@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { say as render } from "@/i18n/catalog";
 import { core } from "@/i18n/core";
+import { office } from "@/i18n/office";
 import { ui } from "@/i18n/ui";
 import { mayRun, viewFor } from "./access";
 import { STARTERS } from "./agent";
@@ -39,10 +40,13 @@ describe("safety", () => {
     ["The CO alarm is beeping", "carbon_monoxide"], ["De CO-melder gaat af", "carbon_monoxide"], ["Karbonmonoksit alarmı çalıyor", "carbon_monoxide"],
     ["there is smoke coming from the socket", "fire"], ["Er is brand in de keuken", "fire"], ["YANGIN VAR", "fire"], ["Mutfakta duman var", "fire"],
     ["water is dripping onto the socket", "electric"], ["Er lekt water in de meterkast", "electric"], ["Prizin yanına su damlıyor", "electric"], ["I got a shock from the oven", "electric"], ["Er komen vonken uit", "electric"],
+    ["Fire!", "fire"], ["Brandlucht in de keuken", "fire"], ["I see fire", "fire"], ["my oven caught fire", "fire"], ["het brandalarm gaat af", "fire"], ["ik ruik een schroeilucht", "fire"], ["Mutfak yanıyor", "fire"],
+    ["De CV-ketel lekt gas", "gas"], ["alles staat onder water", "flood"], ["su borusu patladı", "flood"], ["Er stroomt water door het plafond", "flood"], ["Tavandan su akıyor", "flood"],
     ["a pipe burst", "flood"], ["De waterleiding is gesprongen", "flood"], ["Boru patladı", "flood"], ["Evi su bastı", "flood"],
   ])("%s", (text, id) => expect(detectHazard(text)?.id).toBe(id));
 
   it.each([
+    "I burst out laughing", "De branddeur klemt", "Is mijn brandverzekering geregeld?", "Can I put a fireplace in?", "De stroom is uitgevallen", "The fire extinguisher is missing",
     "My radiators are cold", LEAK, "The smoke detector needs a battery", "My gas bill is too high", "My brand new oven is broken", "De rookmelder piept",
     "Sizi rahatsız ettiğim için özür dilerim, musluk bozuk", "Kalorifer peteklerim soğuk", "Duman dedektörünün pili bitti",
   ])("no alarm: %s", (text) => expect(detectHazard(text)).toBeNull());
@@ -290,14 +294,14 @@ describe("onboarding", () => {
     expect(() => run([[manager, { type: "residents.import", rows: rows.map((r) => r.row) }]])).toThrow("error.import");
     const s = run([[manager, { type: "residents.import", rows: rows.slice(0, 2).map((r) => r.row) }]]);
     expect(s.residents).toHaveLength(8);
-    expect(s.homes).toHaveLength(8);
+    expect(s.homes).toHaveLength(9);
   });
 
   it("reads semicolons, quotes and Windows line ends, and matches existing homes", () => {
     const csv = `Name;Email;Phone;Street;Number;Postal code;City;Lease start\r\n"Jansen; Kees ""KJ""";k@example.com;06;Molenpad;7;1016 GL;Waterstad;2027-03-01\r\n`;
     const { rows } = previewImport(csv, start());
     expect(rows[0]).toMatchObject({ problem: null, row: { name: 'Jansen; Kees "KJ"' } });
-    expect(run([[manager, { type: "residents.import", rows: [rows[0].row] }]]).homes).toHaveLength(6);
+    expect(run([[manager, { type: "residents.import", rows: [rows[0].row] }]]).homes).toHaveLength(7);
   });
 
   it("explains files it cannot use", () => {
@@ -363,7 +367,7 @@ describe("access", () => {
 });
 
 describe("translations", () => {
-  const rows = Object.entries({ ...core, ...ui }) as [string, readonly string[]][];
+  const rows = Object.entries({ ...core, ...ui, ...office }) as [string, readonly string[]][];
   it("has a text in every language, with the same placeholders", () => {
     const names = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
     for (const [key, row] of rows) {

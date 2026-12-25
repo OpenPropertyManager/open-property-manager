@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { balanceOf, matchPayments, openCharges, paymentRows, readBankFile, sampleStatement, type Match } from "@/core/rent";
+import { balanceOf, increaseChecks, matchPayments, openCharges, paymentRows, readBankFile, sampleStatement, type Match } from "@/core/rent";
 import type { Invoice } from "@/core/types";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -51,6 +51,46 @@ export function RentRunDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Announces a rent increase. Leases with a warning are left out until someone picks them. */
+export function RaiseDialog({ onClose }: { onClose: () => void }) {
+  const { t, say, state, send, busy, money } = useApp();
+  const now = new Date();
+  const [month, setMonth] = useState(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 1)).toISOString().slice(0, 7));
+  const [percent, setPercent] = useState("");
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const bp = toCents(percent);
+  const from = `${month}-01`;
+  const checks = /^\d{4}-\d{2}$/.test(month) && from > today() ? increaseChecks(state, from, bp > 0 ? bp : 0) : [];
+  const chosen = checks.filter((c) => !c.blocked && (picked[c.lease.id] ?? !c.warning));
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>{t("raise.open")}</DialogTitle><DialogDescription>{t("raise.text")}</DialogDescription></DialogHeader>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="from" label={t("raise.from")}><Input id="from" type="month" required min={today().slice(0, 7)} value={month} onChange={(e) => { setMonth(e.target.value); setPicked({}); }} /></Field>
+          <Field id="percent" label={t("raise.percent")}><Input id="percent" inputMode="decimal" placeholder="2,5" value={percent} onChange={(e) => setPercent(e.target.value)} /></Field>
+        </div>
+        <p className="text-sm text-muted-foreground">{t("raise.law")}</p>
+        {checks.length === 0 ? <p className="rounded-lg bg-accent p-3 text-sm text-accent-foreground" role="status">{t("raise.none")}</p> : (
+          <ul className="divide-y rounded-lg border">
+            {checks.map((c) => (
+              <li key={c.lease.id}><label className="flex min-h-12 items-center gap-3 px-3 py-2 text-sm">
+                <input type="checkbox" className={box} disabled={Boolean(c.blocked)} checked={chosen.includes(c)} onChange={(e) => setPicked({ ...picked, [c.lease.id]: e.target.checked })} />
+                <span className="flex-1"><span className="font-medium">{state.residents.find((r) => r.id === c.lease.residentId)?.name}</span>{(c.blocked ?? c.warning) && <span className="block text-muted-foreground">{say(c.blocked ?? c.warning)}</span>}</span>
+                <span className="text-right tabular-nums">{money(c.from)}{bp > 0 && !c.blocked && <span className="block font-medium">{money(c.to)}</span>}</span>
+              </label></li>
+            ))}
+          </ul>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
+          <Button disabled={busy || !chosen.length || bp < 1} onClick={async () => { if (await send({ type: "rent.increase", from, bp, leaseIds: chosen.map((c) => c.lease.id) })) { toast.success(t("raise.done", { n: chosen.length })); onClose(); } }}>{t("raise.confirm", { n: chosen.length })}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function PaymentDialog({ invoiceId, onClose }: { invoiceId: string; onClose: () => void }) {
   const { t, state, send, busy, money, date } = useApp();
   const invoice = state.invoices.find((i) => i.id === invoiceId) as Invoice;
@@ -78,7 +118,7 @@ export function PaymentDialog({ invoiceId, onClose }: { invoiceId: string; onClo
             }}
           >
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="amount" label={`${t("inv.amount")} (€)`}><Input id="amount" name="amount" required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" defaultValue={fromCents(balance)} /></Field>
+              <Field id="amount" label={`${t("inv.amount")} (€)`}><Input id="amount" name="amount" required inputMode="decimal" pattern="[0-9.,]+" defaultValue={fromCents(balance)} /></Field>
               <Field id="on" label={t("pay.date")}><Input id="on" name="on" type="date" required max={today()} defaultValue={today()} /></Field>
             </div>
             <Field id="reference" label={`${t("pay.reference")} (${t("common.optional")})`}><Input id="reference" name="reference" maxLength={120} /></Field>
@@ -118,7 +158,7 @@ export function BankDialog({ onClose }: { onClose: () => void }) {
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl">
         <DialogHeader><DialogTitle>{t("bank.title")}</DialogTitle><DialogDescription>{t("bank.text")}</DialogDescription></DialogHeader>
         <div className="flex flex-wrap gap-2">
-          <input ref={file} type="file" accept=".csv,text/csv" className="hidden" tabIndex={-1} data-testid="bank-file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && f.size < 2_000_000) load(await f.text()); else if (f) toast.error(t("error.import")); }} />
+          <input ref={file} type="file" accept=".csv,.xml,text/csv,text/xml,application/xml" className="hidden" tabIndex={-1} data-testid="bank-file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && f.size < 2_000_000) load(await f.text()); else if (f) toast.error(t("error.import")); }} />
           <Button variant="outline" onClick={() => file.current?.click()}><FileSpreadsheet />{t("imp.file")}</Button>
           <Button variant="outline" onClick={() => load(sampleStatement(state, today()))}>{t("imp.sample")}</Button>
         </div>
@@ -139,7 +179,7 @@ export function BankDialog({ onClose }: { onClose: () => void }) {
                           <select aria-label={`${t("bank.pays")}: ${m.line.name}`} className="mb-1 h-9 w-full min-w-48 rounded-md border bg-card px-2 text-sm" value={chosen(m)} onChange={(e) => setChoice({ ...choice, [m.line.bankId]: e.target.value })}>
                             <option value="">{t("bank.ignore")}</option>
                             {m.parts.length > 0 && <option value={MATCH}>{m.parts.map((p) => p.invoiceId).join(" + ")} · {nameOf(open.find((i) => i.id === m.parts[0].invoiceId))}</option>}
-                            {open.filter((i) => balanceOf(i) >= m.line.cents && !(m.parts.length === 1 && m.parts[0].invoiceId === i.id)).map((i) => <option key={i.id} value={i.id}>{i.id} · {nameOf(i)} · {money(balanceOf(i))}</option>)}
+                            {open.filter((i) => !(m.parts.length === 1 && m.parts[0].invoiceId === i.id)).map((i) => <option key={i.id} value={i.id}>{i.id} · {nameOf(i)} · {money(balanceOf(i))}</option>)}
                           </select>
                         )}
                         <div><Tag tone={m.sure ? "green" : m.parts.length ? "yellow" : "gray"}>{say(m.why)}</Tag></div>
@@ -149,12 +189,12 @@ export function BankDialog({ onClose }: { onClose: () => void }) {
                 </TableBody>
               </Table>
             </div>
-            {over.length > 0 && <p role="alert" className="text-sm text-destructive">{over.map((i) => i.id).join(", ")}: {t("error.tooMuch")}</p>}
+            {over.length > 0 && <p role="status" className="text-sm">{over.map((i) => i.id).join(", ")}: {t("pay.moreThanOwed")}</p>}
           </div>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
-          <Button disabled={busy || !rows.length || over.length > 0 || rows.length > 500} onClick={async () => { if (await send({ type: "payments.record", rows })) { toast.success(t("bank.done", { n: count })); onClose(); } }}>{t("bank.confirm", { n: count })}</Button>
+          <Button disabled={busy || !rows.length || rows.length > 500} onClick={async () => { if (await send({ type: "payments.record", rows })) { toast.success(t("bank.done", { n: count })); onClose(); } }}>{t("bank.confirm", { n: count })}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

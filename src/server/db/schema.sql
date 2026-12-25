@@ -13,7 +13,7 @@ create table if not exists property_manager.orgs (
 -- One row per home, renter, ticket and so on. The shape is defined in src/core/types.ts.
 create table if not exists property_manager.records (
   org_id text not null references property_manager.orgs (id) on delete cascade,
-  kind text not null check (kind in ('homes', 'residents', 'contractors', 'tickets', 'leases', 'invoices', 'bills', 'entries', 'requests')),
+  kind text not null check (kind in ('homes', 'residents', 'contractors', 'tickets', 'leases', 'invoices', 'bills', 'entries', 'requests', 'owners', 'statements', 'tasks')),
   id text not null,
   pos bigint not null,
   data jsonb not null,
@@ -23,7 +23,7 @@ create table if not exists property_manager.records (
 -- Older databases know fewer kinds.
 alter table property_manager.records drop constraint if exists records_kind_check;
 alter table property_manager.records add constraint records_kind_check
-  check (kind in ('homes', 'residents', 'contractors', 'tickets', 'leases', 'invoices', 'bills', 'entries', 'requests'));
+  check (kind in ('homes', 'residents', 'contractors', 'tickets', 'leases', 'invoices', 'bills', 'entries', 'requests', 'owners', 'statements', 'tasks'));
 
 -- Who did what. Never contains what people wrote.
 create table if not exists property_manager.audit (
@@ -40,7 +40,7 @@ create index if not exists audit_org_at on property_manager.audit (org_id, at de
 create table if not exists property_manager.members (
   user_id text primary key,
   org_id text not null references property_manager.orgs (id) on delete cascade,
-  role text not null check (role in ('tenant', 'manager', 'contractor')),
+  role text not null check (role in ('tenant', 'manager', 'contractor', 'owner')),
   person_id text not null,
   unique (org_id, role, person_id)
 );
@@ -48,7 +48,7 @@ create table if not exists property_manager.members (
 create table if not exists property_manager.invitations (
   token_hash text primary key,
   org_id text not null references property_manager.orgs (id) on delete cascade,
-  role text not null check (role in ('tenant', 'manager', 'contractor')),
+  role text not null check (role in ('tenant', 'manager', 'contractor', 'owner')),
   person_id text not null,
   email text,
   expires_at timestamptz not null,
@@ -59,7 +59,7 @@ create table if not exists property_manager.invitations (
 create table if not exists property_manager.outbox (
   id bigint generated always as identity primary key,
   org_id text not null references property_manager.orgs (id) on delete cascade,
-  role text not null check (role in ('tenant', 'manager', 'contractor')),
+  role text not null check (role in ('tenant', 'manager', 'contractor', 'owner')),
   person_id text,
   notice jsonb not null,
   attempts integer not null default 0,
@@ -67,6 +67,14 @@ create table if not exists property_manager.outbox (
   next_at timestamptz not null default now()
 );
 create index if not exists outbox_next_at on property_manager.outbox (next_at);
+
+-- Older databases know fewer roles.
+alter table property_manager.members drop constraint if exists members_role_check;
+alter table property_manager.members add constraint members_role_check check (role in ('tenant', 'manager', 'contractor', 'owner'));
+alter table property_manager.invitations drop constraint if exists invitations_role_check;
+alter table property_manager.invitations add constraint invitations_role_check check (role in ('tenant', 'manager', 'contractor', 'owner'));
+alter table property_manager.outbox drop constraint if exists outbox_role_check;
+alter table property_manager.outbox add constraint outbox_role_check check (role in ('tenant', 'manager', 'contractor', 'owner'));
 
 -- Requests run as this role. It can only see the organisation set in app.org,
 -- also when a query forgets to ask for it.

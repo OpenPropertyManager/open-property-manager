@@ -40,10 +40,10 @@ export interface HomeAgent {
 
 type TopicId = "leak" | "drain" | "heating" | "power" | "lock" | "general";
 const TOPICS: { id: TopicId; match: RegExp; trade: Trade; gas: boolean }[] = [
-  { id: "leak", trade: "plumbing", gas: false, match: /\bleak|\bdrip|\blek|druppel|water stain|sizint|sizdir|siziyor|damla|damli|su kac/ },
+  { id: "leak", trade: "plumbing", gas: false, match: /\bleak|water.{0,30}(ceiling|plafond)|(ceiling|plafond).{0,30}water|tavan|\bdrip|\blek|druppel|water stain|sizint|sizdir|siziyor|damla|damli|su kac/ },
   { id: "drain", trade: "plumbing", gas: false, match: /\bdrain|clog|\bblock(ed|age)|verstop|toilet|\bwc\b|tikan|tuvalet|afvoer/ },
   { id: "heating", trade: "heating", gas: true, match: /radiator|heating|boiler|hot water|verwarming|\bketel|warm water|\bcold (house|home|flat|apartment)|kalorifer|kombi|sicak su|isinm/ },
-  { id: "power", trade: "electrical", gas: false, match: /\bpower\b|socket|outlet|lights? (is|are|does|do|won|not|flicker)|flicker|stroom|stopcontact|\blamp|elektrik|\bpriz/ },
+  { id: "power", trade: "electrical", gas: false, match: /\bpower\b|socket|outlet|lights? (is|are|does|do|won|not|flicker)|flicker|\bstroom(storing|uitval)?\b|stopcontact|\blamp|elektrik|\bpriz/ },
   { id: "lock", trade: "locks", gas: false, match: /\block|\bkey|\bdoor|\bslot|sleutel|\bdeur|\bkilit|anahtar|\bkapi/ },
   { id: "general", trade: "general", gas: false, match: /broken|crack|\bmou?ld|schimmel|window|\braam|\btile|\btegel|cupboard|handle|kapot|\bstuk\b|repair|\bfix\b|bozul|bozuk|kirik|kirildi|\bkuf\b|pencere/ },
 ];
@@ -165,7 +165,7 @@ export const scriptedAgent: HomeAgent = {
         home,
       );
 
-    return { text: { k: "agent.unsure" }, quickReplies: [{ k: "reply.broken" }, { k: "reply.invoice" }], draft: null };
+    return { text: { k: "agent.unsure" }, quickReplies: [{ k: "reply.toManager" }, { k: "reply.broken" }, { k: "reply.invoice" }], draft: null };
   },
 };
 

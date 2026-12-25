@@ -1,0 +1,44 @@
+import { statementsDue } from "./owners";
+import { leaseStatus, monthTotals } from "./rent";
+import type { Repeat, State } from "./types";
+
+/** When a repeating task comes back: the first time after today, on the same day of the month where possible. */
+export function nextDue(due: string, repeat: Exclude<Repeat, "none">, today: string): string {
+  const step = { month: 1, quarter: 3, year: 12 }[repeat];
+  const [y, m, d] = due.split("-").map(Number);
+  for (let n = 1; ; n++) {
+    const days = new Date(Date.UTC(y, m + n * step, 0)).getUTCDate();
+    const next = new Date(Date.UTC(y, m - 1 + n * step, Math.min(d, days))).toISOString().slice(0, 10);
+    if (next > today) return next;
+  }
+}
+
+/** Is someone living here, or about to? */
+export const isLet = (state: Pick<State, "leases" | "residents">, homeId: string, today: string) =>
+  state.leases.some((l) => l.homeId === homeId && leaseStatus(l, today) === "active") || state.residents.some((r) => r.homeId === homeId && r.status !== "moved_out");
+
+/** The numbers a manager starts the day with. */
+export function overview(state: State, today: string) {
+  const plus = (days: number) => new Date(Date.parse(today) + days * 864e5).toISOString().slice(0, 10);
+  const soon = plus(90);
+  const waiting = state.tickets.filter((t) => t.status === "awaiting_approval");
+  const repairs = state.tickets.filter((t) => t.trade && t.status !== "closed");
+  const active = state.leases.filter((l) => leaseStatus(l, today) === "active");
+  return {
+    homes: state.homes.length,
+    let: state.homes.filter((h) => isLet(state, h.id, today)).length,
+    money: monthTotals(state, today.slice(0, 7), today),
+    openRepairs: repairs.length,
+    emergencies: waiting.filter((t) => !t.acknowledged).length,
+    approvals: waiting.filter((t) => t.trade && t.acknowledged).length,
+    invoiceQuestions: state.invoices.filter((i) => i.status === "disputed").length,
+    questions: waiting.filter((t) => !t.trade && !t.invoiceId).length,
+    unpaidBills: state.bills.filter((b) => b.status === "approved").length,
+    bills: state.bills.filter((b) => b.status === "review").length,
+    ending: active.filter((l) => l.end && l.end <= soon).length,
+    withoutLease: state.residents.filter((r) => r.status !== "moved_out" && !state.leases.some((l) => l.residentId === r.id && leaseStatus(l, today) !== "ended")).length,
+    requests: state.requests.filter((r) => !r.resolved).length,
+    tasks: state.tasks.filter((t) => !t.done && t.due <= plus(7)).length,
+    statements: statementsDue(state, today).length,
+  };
+}

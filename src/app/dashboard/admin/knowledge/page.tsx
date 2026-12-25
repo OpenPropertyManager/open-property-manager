@@ -29,7 +29,7 @@ function EntryDialog({ entry, onClose }: { entry?: Entry; onClose: () => void })
             if (await send({ type: "entry.save", entry: { id: entry?.id, category: v("category"), question: v("question"), answer: v("answer"), keywords: v("keywords").split(",") } })) { toast.success(t("common.saved")); onClose(); }
           }}
         >
-          <DialogHeader><DialogTitle>{t(entry ? "kb.edit" : "kb.add")}</DialogTitle><DialogDescription>{t("kb.subtitle")}</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{t(entry ? "kb.edit" : "kb.add")}</DialogTitle><DialogDescription>{t(typeof entry?.question === "object" ? "kb.oneLanguage" : "kb.subtitle")}</DialogDescription></DialogHeader>
           <Field id="category" label={t("kb.category")}><Input id="category" name="category" required maxLength={40} defaultValue={say(entry?.category)} /></Field>
           <Field id="question" label={t("kb.question")}><Input id="question" name="question" required maxLength={200} defaultValue={say(entry?.question)} /></Field>
           <Field id="answer" label={t("kb.answer")}><Textarea id="answer" name="answer" required rows={5} maxLength={1500} defaultValue={say(entry?.answer)} /></Field>
@@ -54,7 +54,7 @@ export default function KnowledgePage() {
         <CardHeader><SearchInput value={query} onChange={setQuery} label={t("kb.search")} /></CardHeader>
         <CardContent className="px-3 md:px-6">
           {list.length === 0 ? <Empty>{t(query ? "common.noResults" : "faq.empty")}</Empty> : (
-            <Table>
+            <Table className="stack">
               <TableHeader><TableRow><TableHead className="hidden sm:table-cell">{t("kb.category")}</TableHead><TableHead>{t("kb.question")}</TableHead><TableHead className="hidden xl:table-cell">{t("kb.keywordsShort")}</TableHead><TableHead className="text-right">{t("common.actions")}</TableHead></TableRow></TableHeader>
               <TableBody>
                 {list.map((e) => (
@@ -62,7 +62,7 @@ export default function KnowledgePage() {
                     <TableCell className="hidden sm:table-cell"><Badge variant="secondary">{say(e.category)}</Badge></TableCell>
                     <TableCell className="whitespace-normal"><p className="font-medium">{say(e.question)}</p><p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{say(e.answer)}</p></TableCell>
                     <TableCell className="hidden max-w-56 xl:table-cell"><div className="flex flex-wrap gap-1">{e.keywords.slice(0, 3).map((k) => <Badge key={k} variant="outline">{k}</Badge>)}{e.keywords.length > 3 && <span className="text-xs text-muted-foreground">+{e.keywords.length - 3}</span>}</div></TableCell>
-                    <TableCell><div className="flex justify-end gap-2"><Button size="sm" variant="outline" aria-label={`${t("common.edit")}: ${say(e.question)}`} onClick={() => setEditing(e)}><Pencil /></Button><Button size="sm" variant="outline" aria-label={`${t("common.remove")}: ${say(e.question)}`} onClick={() => setRemoving(e)}><Trash2 className="text-destructive" /></Button></div></TableCell>
+                    <TableCell><div className="flex gap-2 sm:justify-end"><Button size="sm" variant="outline" aria-label={`${t("common.edit")}: ${say(e.question)}`} onClick={() => setEditing(e)}><Pencil /></Button><Button size="sm" variant="outline" aria-label={`${t("common.remove")}: ${say(e.question)}`} onClick={() => setRemoving(e)}><Trash2 className="text-destructive" /></Button></div></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -12,12 +12,37 @@ export function leaseStatus(l: Pick<Lease, "start" | "end">, today: string): Lea
 
 export const paidCents = (i: Pick<Invoice, "payments">) => (i.payments ?? []).reduce((sum, p) => sum + p.cents, 0);
 /** What is still owed. Below zero when a correction came after the payment. */
-export const balanceOf = (i: Invoice) => (i.status === "paid" && !i.payments ? 0 : invoiceTotal(i) - paidCents(i));
+export const balanceOf = (i: Invoice) => (i.status === "cancelled" ? 0 : i.status === "paid" && !i.payments ? 0 : invoiceTotal(i) - paidCents(i));
 export const isOverdue = (i: Invoice, today: string) => i.status === "open" && i.due < today;
 
 const daysIn = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
 
 export type Charge = { lease: Lease; month: string; due: string; days: number; of: number; lines: InvoiceLine[] };
+
+/** The rent of a lease in a month (YYYY-MM), or on a day. */
+export function rentAt(lease: Pick<Lease, "rentCents" | "increases">, when: string): number {
+  const month = when.slice(0, 7);
+  return (lease.increases ?? []).reduce((rent, i) => (i.from.slice(0, 7) <= month ? i.rentCents : rent), lease.rentCents);
+}
+export const raise = (cents: number, bp: number) => Math.round((cents * (10_000 + bp)) / 10_000);
+
+export type IncreaseCheck = { lease: Lease; from: number; to: number; blocked?: Msg; warning?: Msg };
+
+/** Leases that can get a rent increase from this month, with what a manager should know first. */
+export function increaseChecks(state: Pick<State, "leases" | "invoices">, from: string, bp: number): IncreaseCheck[] {
+  const month = from.slice(0, 7);
+  const yearBefore = `${Number(from.slice(0, 4)) - 1}${from.slice(4)}`;
+  return state.leases.filter((l) => l.start < from && (!l.end || l.end >= from)).map((lease) => {
+    const now = rentAt(lease, month);
+    const last = lease.increases?.at(-1);
+    const blocked: Msg | undefined = last && last.from >= from ? { k: "raise.planned", p: { date: `#date:${last.from}` } }
+      : state.invoices.some((i) => i.leaseId === lease.id && i.month >= month && i.status !== "cancelled") ? { k: "raise.charged" } : undefined;
+    // Raising the rent more than once a year is not allowed in many places, so nobody does it by accident.
+    const since = last?.from ?? lease.start;
+    const warning: Msg | undefined = since > yearBefore ? { k: last ? "raise.recent" : "raise.new", p: { date: `#date:${since}` } } : undefined;
+    return { lease, from: now, to: raise(now, bp), blocked, warning };
+  });
+}
 
 /** What one lease costs in one month. A month that is only partly rented is charged per day. */
 export function chargeFor(lease: Lease, month: string): Charge | null {
@@ -31,7 +56,7 @@ export function chargeFor(lease: Lease, month: string): Charge | null {
   const part = (cents: number) => Math.round((cents * days) / of);
   const label = (k: "line.rent" | "line.service"): Msg => (days === of ? { k } : { k: "line.days", p: { line: { k }, days, of } });
   const lines = [
-    { label: label("line.rent"), cents: part(lease.rentCents) },
+    { label: label("line.rent"), cents: part(rentAt(lease, month)) },
     { label: label("line.service"), cents: part(lease.serviceCents) },
   ].filter((l) => l.cents > 0);
   // Someone who moves in on the 20th cannot pay by the 1st.
@@ -42,12 +67,13 @@ export function chargeFor(lease: Lease, month: string): Charge | null {
 /** Charges that do not exist yet. Running a month twice never charges anyone twice. */
 export function openCharges(state: Pick<State, "leases" | "invoices">, month: string): Charge[] {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return [];
-  const charged = new Set(state.invoices.filter((i) => i.month === month && i.leaseId).map((i) => i.leaseId));
-  return state.leases.filter((l) => !charged.has(l.id)).flatMap((l) => chargeFor(l, month) ?? []);
+  const made = state.invoices.filter((i) => i.month === month && i.status !== "cancelled");
+  // Rent that was typed in by hand counts too, also from before there was a lease.
+  return state.leases.filter((l) => !made.some((i) => i.leaseId === l.id || (i.rent && !i.leaseId && i.residentId === l.residentId))).flatMap((l) => chargeFor(l, month) ?? []);
 }
 
 export function monthTotals(state: Pick<State, "invoices">, month: string, today: string) {
-  const invoices = state.invoices.filter((i) => i.month === month);
+  const invoices = state.invoices.filter((i) => i.month === month && i.status !== "cancelled");
   const charged = invoices.reduce((s, i) => s + invoiceTotal(i), 0);
   const outstanding = invoices.reduce((s, i) => s + Math.max(0, balanceOf(i)), 0);
   // Overdue counts every month: old debts do not disappear when a new month starts.
@@ -57,7 +83,16 @@ export function monthTotals(state: Pick<State, "invoices">, month: string, today
 
 // ---- bank statement
 
-export type BankLine = { bankId: string; on: string; cents: number; name: string; text: string };
+export const cleanIban = (s: string) => s.replace(/\s/g, "").toUpperCase();
+/** The check digits of an account number, so a typing mistake is noticed. */
+export function validIban(iban: string): boolean {
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+  let rest = 0;
+  for (const c of iban.slice(4) + iban.slice(0, 4)) rest = Number(`${rest}${parseInt(c, 36)}`) % 97;
+  return rest === 1;
+}
+
+export type BankLine = { bankId: string; on: string; cents: number; name: string; text: string; iban?: string };
 export type BankFile = { error?: Msg; lines: BankLine[]; skipped: number };
 
 const HEADERS = {
@@ -65,6 +100,7 @@ const HEADERS = {
   amount: ["amount", "bedrag", "bedrageur", "transactiebedrag", "tutar"],
   name: ["name", "payer", "counterparty", "description", "naam", "naamomschrijving", "naamtegenpartij", "tegenpartij", "ad", "gonderen"],
   text: ["reference", "description", "remittanceinformation", "details", "mededelingen", "omschrijving", "omschrijving1", "aciklama"],
+  iban: ["iban", "tegenrekening", "tegenrekeningibanbban", "ibantegenpartij", "tegenrekeningiban", "counterpartyiban", "payeriban"],
   sign: ["afbij", "debitcredit", "creditdebit", "dc"],
 };
 const plain = (s: string) => fold(s).replace(/[^a-z0-9]/g, "");
@@ -89,14 +125,59 @@ function hash(s: string) {
 
 export const MAX_BANK_ROWS = 2000;
 
-/** Money that came in, from the CSV download of a bank. Columns are recognised by their name. */
-export function readBankFile(text: string): BankFile {
+/** Money that came in, from a CAMT.053 statement or the CSV download of a bank. */
+export const readBankFile = (text: string): BankFile => (/^\s*(\uFEFF)?\s*</.test(text) ? readCamt(text) : readBankCsv(text));
+
+const tags = (xml: string, name: string) => [...xml.matchAll(new RegExp(`<(?:[\\w-]+:)?${name}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?${name}>`, "g"))].map((m) => m[1]);
+const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const words = (xml = "") => xml.replace(/<[^>]*>/g, " ").replace(/&(#x?[0-9a-f]+|\w+);/gi, (all, e: string) => {
+  const code = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : e[0] === "#" ? Number(e.slice(1)) : NaN;
+  return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : (ENTITY[e] ?? all);
+}).replace(/\s+/g, " ").trim();
+
+/** CAMT.053, the statement format every European bank can export. Reads what is booked, in euros. */
+function readCamt(xml: string): BankFile {
+  const entries = tags(xml, "Ntry");
+  if (!entries.length) return { error: { k: "import.camt" }, lines: [], skipped: 0 };
+  if (entries.length > MAX_BANK_ROWS) return { error: { k: "import.tooMany", p: { max: MAX_BANK_ROWS } }, lines: [], skipped: 0 };
+  const euros = (part: string) => { const m = part.match(/<(?:[\w-]+:)?Amt\s[^>]*Ccy="(\w+)"[^>]*>\s*(\d+(?:\.\d+)?)\s*</); return m && m[1] === "EUR" ? Math.round(Number(m[2]) * 100) : null; };
+  const lines: BankLine[] = [];
+  const seen = new Map<string, number>();
+  let skipped = 0;
+  for (const entry of entries) {
+    const details = tags(entry, "TxDtls");
+    const own = details.length ? entry.slice(0, entry.search(/<(?:[\w-]+:)?NtryDtls/)) : entry;
+    if (words(tags(own, "CdtDbtInd")[0]) !== "CRDT") continue;
+    if (words(tags(own, "Sts")[0]) === "PDNG") continue; // not final yet
+    const on = words(tags(own, "BookgDt")[0] ?? tags(own, "ValDt")[0]).slice(0, 10);
+    const total = euros(own);
+    if (!validDate(on) || !total) { skipped++; continue; }
+    // One booking can hold several payments, each with its own payer. Only split it when the parts add up.
+    const amounts = details.map(euros);
+    const split = details.length > 1 && amounts.reduce<number>((s, c) => s + (c ?? 0), 0) === total;
+    (split ? details : [details.length === 1 ? details[0] : entry]).forEach((tx, n) => {
+      const cents = split ? amounts[n]! : total;
+      const name = words(tags(tags(tx, "Dbtr")[0] ?? "", "Nm")[0]).slice(0, 120);
+      const id = words(tags(tx, "EndToEndId")[0]);
+      const text = [...tags(tx, "Ustrd"), ...tags(tags(tx, "Strd").join(""), "Ref"), ...(/^NOT ?PROVIDED$/i.test(id) ? [] : [id]), ...(details.length ? [] : tags(entry, "AddtlNtryInf"))].map(words).filter(Boolean).join(" ").slice(0, 200);
+      const bank = words(tags(tx, "AcctSvcrRef")[0] ?? tags(own, "AcctSvcrRef")[0]);
+      const key = `${bank}|${on}|${cents}|${plain(name)}|${plain(text)}`;
+      const count = (seen.get(key) ?? 0) + 1;
+      seen.set(key, count);
+      const iban = cleanIban(words(tags(tags(tx, "DbtrAcct")[0] ?? "", "IBAN")[0]));
+      lines.push({ bankId: hash(`${key}|${count}`), on, cents, name, text, ...(validIban(iban) && { iban }) });
+    });
+  }
+  return { lines, skipped };
+}
+
+function readBankCsv(text: string): BankFile {
   const [head, ...body] = parseCsv(text);
   if (!head || !body.length) return { error: { k: "import.empty" }, lines: [], skipped: 0 };
   if (body.length > MAX_BANK_ROWS) return { error: { k: "import.tooMany", p: { max: MAX_BANK_ROWS } }, lines: [], skipped: 0 };
   const names = head.map(plain);
   const col = (keys: string[], not = -1) => { for (const k of keys) { const i = names.findIndex((n, x) => n === k && x !== not); if (i >= 0) return i; } return -1; };
-  const at = { date: col(HEADERS.date), amount: col(HEADERS.amount), name: col(HEADERS.name), sign: col(HEADERS.sign), text: -1 };
+  const at = { date: col(HEADERS.date), amount: col(HEADERS.amount), name: col(HEADERS.name), sign: col(HEADERS.sign), iban: col(HEADERS.iban), text: -1 };
   at.text = col(HEADERS.text, at.name);
   const missing = (["date", "amount", "name"] as const).filter((k) => at[k] < 0);
   if (missing.length) return { error: { k: "import.columns", p: { columns: missing.join(", ") } }, lines: [], skipped: 0 };
@@ -118,20 +199,28 @@ export function readBankFile(text: string): BankFile {
     const key = `${on}|${cents}|${plain(name)}|${plain(note)}`;
     const n = (seen.get(key) ?? 0) + 1; // two identical payments on one day are two payments
     seen.set(key, n);
-    lines.push({ bankId: hash(`${key}|${n}`), on, cents, name, text: note });
+    const iban = at.iban >= 0 ? cleanIban(r[at.iban] ?? "") : "";
+    lines.push({ bankId: hash(`${key}|${n}`), on, cents, name, text: note, ...(validIban(iban) && { iban }) });
   }
   return { lines, skipped };
 }
+
+/** Everything after the first name. A single name is not specific enough, so it never matches. */
+const surname = (name: string) => { const parts = fold(name).split(/[^a-z0-9]+/).filter((w) => w.length > 1).slice(1); return parts.length ? parts : ["?"]; };
 
 export type Match = { line: BankLine; parts: { invoiceId: string; cents: number }[]; sure: boolean; why: Msg; known?: boolean };
 
 /**
  * Finds the invoice each payment belongs to. `sure` only when the invoice number
- * is mentioned, or both the payer and the exact amount fit. Everything else is a
+ * is mentioned, or both the payer (by full name, or an account that paid before)
+ * and the exact amount fit. Everything else is a
  * suggestion for a person to confirm.
  */
 export function matchPayments(state: Pick<State, "invoices" | "residents">, lines: BankLine[]): Match[] {
   const used = new Set(state.invoices.flatMap((i) => (i.payments ?? []).map((p) => p.bankId)));
+  /** Accounts that paid for exactly one renter before. */
+  const accounts = new Map<string, string | null>();
+  for (const i of state.invoices) for (const p of i.payments ?? []) if (p.iban) accounts.set(p.iban, (accounts.get(p.iban) ?? i.residentId) === i.residentId ? i.residentId : null);
   const left = new Map(state.invoices.filter((i) => i.status !== "paid" && balanceOf(i) > 0).map((i) => [i.id, balanceOf(i)]));
   const owed = state.invoices.filter((i) => left.has(i.id)).sort((a, b) => a.month.localeCompare(b.month) || a.due.localeCompare(b.due));
   const take = (parts: Match["parts"]) => parts.forEach((p) => left.set(p.invoiceId, left.get(p.invoiceId)! - p.cents));
@@ -146,14 +235,20 @@ export function matchPayments(state: Pick<State, "invoices" | "residents">, line
     const named = free.filter((i) => numbers.has(i.id));
     if (named.length === 1 && line.cents <= left.get(named[0].id)!) return found([{ invoiceId: named[0].id, cents: line.cents }], true, { k: "match.number" });
 
-    const payers = state.residents.filter((r) => { const parts = fold(r.name).split(/[^a-z0-9]+/).filter((w) => w.length > 1); return parts.length > 1 && parts.every((w) => words.has(w)); });
+    const known = line.iban && accounts.get(line.iban);
+    const payers = known ? state.residents.filter((r) => r.id === known) : state.residents.filter((r) => { const parts = fold(r.name).split(/[^a-z0-9]+/).filter((w) => w.length > 1); return parts.length > 1 && parts.every((w) => words.has(w)); });
     if (payers.length === 1) {
       const mine = free.filter((i) => i.residentId === payers[0].id);
       const exact = mine.filter((i) => left.get(i.id) === line.cents);
-      if (exact[0]) return found([{ invoiceId: exact[0].id, cents: line.cents }], true, { k: "match.nameAmount" });
+      if (exact[0]) return found([{ invoiceId: exact[0].id, cents: line.cents }], true, { k: known ? "match.account" : "match.nameAmount" });
       const all = mine.reduce((s, i) => s + left.get(i.id)!, 0);
       if (mine.length > 1 && all === line.cents) return found(mine.map((i) => ({ invoiceId: i.id, cents: left.get(i.id)! })), true, { k: "match.several", p: { n: mine.length } });
       if (mine[0] && line.cents < left.get(mine[0].id)!) return found([{ invoiceId: mine[0].id, cents: line.cents }], false, { k: "match.part" });
+    }
+    // "Hr P. de Vries e/o": the last name and the exact amount. Good enough to suggest.
+    if (!payers.length) {
+      const named = free.filter((i) => left.get(i.id) === line.cents && surname(state.residents.find((r) => r.id === i.residentId)?.name ?? "").every((w) => words.has(w)));
+      if (named[0] && new Set(named.map((i) => i.residentId)).size === 1) return found([{ invoiceId: named[0].id, cents: line.cents }], false, { k: "match.surname" });
     }
     const same = free.filter((i) => left.get(i.id) === line.cents);
     if (same.length === 1 && !payers.length) return found([{ invoiceId: same[0].id, cents: line.cents }], false, { k: "match.amountOnly" });
@@ -161,7 +256,7 @@ export function matchPayments(state: Pick<State, "invoices" | "residents">, line
   });
 }
 
-export const paymentRows = (m: Match): PaymentRow[] => m.parts.map((p) => ({ ...p, on: m.line.on, reference: `${m.line.name} ${m.line.text}`.trim().slice(0, 120), bankId: m.line.bankId }));
+export const paymentRows = (m: Match): PaymentRow[] => m.parts.map((p) => ({ ...p, on: m.line.on, reference: `${m.line.name} ${m.line.text}`.trim().slice(0, 120), bankId: m.line.bankId, ...(m.line.iban && { iban: m.line.iban }) }));
 
 /** A statement for the demo: one certain match, one part payment and one stranger. */
 export function sampleStatement(state: Pick<State, "invoices" | "residents">, today: string): string {

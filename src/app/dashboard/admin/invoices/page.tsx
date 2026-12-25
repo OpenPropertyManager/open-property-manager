@@ -1,23 +1,23 @@
 "use client";
 
-import { CalendarPlus, CircleCheck, CircleHelp, Clock, FileSpreadsheet, HandCoins, Plus, Receipt, TriangleAlert, Wrench } from "lucide-react";
+import { BellRing, CalendarPlus, CircleCheck, CircleHelp, Clock, FileSpreadsheet, HandCoins, Plus, Receipt, TriangleAlert, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/client/app";
-import { Empty, Field, PageHeader, StatCard, Tag } from "@/components/bits";
-import { toCents } from "@/client/money";
+import { Choice, Empty, Field, PageHeader, SearchInput, StatCard, Tag, useMore } from "@/components/bits";
+import { fromCents, toCents } from "@/client/money";
+import { FormDialog, TextDialog } from "@/components/form-dialog";
 import { InvoiceBadge } from "@/components/invoice-badge";
 import { BankDialog, PaymentDialog, RentRunDialog } from "@/components/rent-dialogs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { balanceOf, monthTotals, paidCents } from "@/core/rent";
+import { balanceOf, isOverdue, leaseStatus, monthTotals, paidCents, rentAt } from "@/core/rent";
 import { invoiceTotal } from "@/core/text";
 import type { Invoice } from "@/core/types";
 import { billChecks } from "@/core/workflow";
@@ -47,52 +47,85 @@ function AnswerDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => v
   );
 }
 
+const AMOUNT = "[0-9.,]+";
+
 function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
-  const { t, state, send, busy } = useApp();
-  const residents = state.residents.filter((r) => r.status !== "moved_out");
+  const { t, state, send } = useApp();
+  const residents = state.residents.filter((r) => r.status !== "moved_out").sort((a, b) => a.name.localeCompare(b.name));
   const [residentId, setResidentId] = useState(residents[0]?.id ?? "");
-  const today = new Date().toISOString();
+  const [kind, setKind] = useState("rent");
+  const today = new Date().toISOString().slice(0, 10);
+  const lease = state.leases.find((l) => l.residentId === residentId && leaseStatus(l, today) === "active");
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <form
-          className="space-y-4"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            const lines = [{ label: t("ainv.rentLine"), cents: toCents(f.get("rent")) }, { label: t("ainv.serviceLine"), cents: toCents(f.get("service")) }].filter((l) => l.cents);
-            if (await send({ type: "invoice.create", residentId, month: String(f.get("due")).slice(0, 7), due: String(f.get("due")), lines })) { toast.success(t("ainv.created")); onClose(); }
-          }}
-        >
-          <DialogHeader><DialogTitle>{t("ainv.new")}</DialogTitle><DialogDescription>{t("ainv.newText")}</DialogDescription></DialogHeader>
-          <Field id="resident" label={t("ainv.resident")}>
-            <Select value={residentId} onValueChange={setResidentId}><SelectTrigger id="resident" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{residents.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select>
-          </Field>
-          <Field id="due" label={t("inv.due")}><Input id="due" name="due" type="date" required defaultValue={today.slice(0, 10)} /></Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="rent" label={`${t("ainv.rentLine")} (€)`}><Input id="rent" name="rent" required inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" /></Field>
-            <Field id="service" label={`${t("ainv.serviceLine")} (€, ${t("common.optional")})`}><Input id="service" name="service" inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" /></Field>
-          </div>
-          <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button><Button type="submit" disabled={busy || !residentId}>{t("ainv.new")}</Button></DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      title={t("ainv.new")} text={t("ainv.newText")} confirm={t("ainv.new")} disabled={!residentId} onClose={onClose}
+      onSave={async (v) => {
+        const lines = kind === "rent" ? [{ label: t("ainv.rentLine"), cents: toCents(v("rent")) }, { label: t("ainv.serviceLine"), cents: toCents(v("service")) }].filter((l) => l.cents) : [{ label: v("what"), cents: toCents(v("amount")) }];
+        const saved = await send({ type: "invoice.create", residentId, rent: kind === "rent", month: v("month"), due: v("due"), lines });
+        if (saved) toast.success(t("ainv.created"));
+        return saved;
+      }}
+    >
+      <Field id="resident" label={t("ainv.resident")}><Choice id="resident" value={residentId} onChange={setResidentId} options={residents.map((r) => [r.id, r.name])} /></Field>
+      <Field id="kind" label={t("ainv.kind")}><Choice id="kind" value={kind} onChange={setKind} options={[["rent", t("ainv.kindRent")], ["other", t("ainv.kindOther")]]} /></Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="month" label={t("inv.month")}><Input id="month" name="month" type="month" required defaultValue={today.slice(0, 7)} /></Field>
+        <Field id="due" label={t("inv.due")}><Input id="due" name="due" type="date" required defaultValue={today} /></Field>
+        {kind === "rent" ? (
+          <><Field id="rent" label={`${t("ainv.rentLine")} (€)`}><Input key={residentId} id="rent" name="rent" required inputMode="decimal" pattern={AMOUNT} defaultValue={lease && fromCents(rentAt(lease, today))} /></Field>
+          <Field id="service" label={`${t("ainv.serviceLine")} (€, ${t("common.optional")})`}><Input key={residentId} id="service" name="service" inputMode="decimal" pattern={AMOUNT} defaultValue={lease?.serviceCents ? fromCents(lease.serviceCents) : ""} /></Field></>
+        ) : (
+          <><Field id="what" label={t("ainv.what")}><Input id="what" name="what" required maxLength={120} /></Field>
+          <Field id="amount" label={`${t("inv.amount")} (€)`}><Input id="amount" name="amount" required inputMode="decimal" pattern={AMOUNT} /></Field></>
+        )}
+      </div>
+    </FormDialog>
+  );
+}
+
+/** An invoice is never edited or deleted: it gets a correction line, or it is cancelled with a reason. */
+function ChangeDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
+  const { t, send, money } = useApp();
+  const mayCancel = invoice.status === "open" && !invoice.payments?.length;
+  const [kind, setKind] = useState("lower");
+  return (
+    <FormDialog
+      title={t("ainv.changeTitle", { id: invoice.id })} text={t("ainv.changeText")} onClose={onClose}
+      onSave={async (v) => {
+        const saved = await send(kind === "cancel" ? { type: "invoice.cancel", invoiceId: invoice.id, reason: v("reason") } : { type: "invoice.lower", invoiceId: invoice.id, cents: toCents(v("amount")), reason: v("reason") });
+        if (saved) toast.success(t(kind === "cancel" ? "ainv.cancelledOk" : "ainv.loweredOk"));
+        return saved;
+      }}
+    >
+      {mayCancel && <Field id="kind" label={t("ainv.change")}><Choice id="kind" value={kind} onChange={setKind} options={[["lower", t("ainv.lower")], ["cancel", t("ainv.cancelInvoice")]]} /></Field>}
+      {kind === "lower" && <Field id="amount" label={t("ainv.lowerBy")} help={`${t("inv.total")}: ${money(invoiceTotal(invoice))}`}><Input id="amount" name="amount" required inputMode="decimal" pattern={AMOUNT} /></Field>}
+      <Field id="reason" label={t("ainv.reasonSeen")}><Input id="reason" name="reason" required maxLength={120} /></Field>
+    </FormDialog>
   );
 }
 
 export default function AdminInvoicesPage() {
-  const { t, say, state, send, busy, money, date, month } = useApp();
+  const { t, say, state, send, busy, money, date, month, session } = useApp();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [changing, setChanging] = useState<Invoice>();
+  const [rejecting, setRejecting] = useState<string>();
   const [dialog, setDialog] = useState<"new" | "run" | "bank">();
   const [paying, setPaying] = useState<string>();
   const [answering, setAnswering] = useState<Invoice>();
-  const rank = { disputed: 0, open: 1, paid: 2 } as const;
+  const rank = { disputed: 0, open: 1, paid: 2, cancelled: 3 } as const;
   const invoices = [...state.invoices].sort((a, b) => rank[a.status] - rank[b.status] || a.due.localeCompare(b.due));
   const now = new Date().toISOString();
   const totals = monthTotals(state, now.slice(0, 7), now.slice(0, 10));
   const questions = invoices.filter((i) => i.status === "disputed").length;
   const review = state.bills.filter((b) => b.status === "review");
   const bills = [...state.bills].sort((a, b) => Number(a.status !== "review") - Number(b.status !== "review") || b.at.localeCompare(a.at));
+  const late = invoices.filter((i) => isOverdue(i, now.slice(0, 10)) && !(i.remindedAt.length && Date.parse(now) - Date.parse(i.remindedAt.at(-1)!) < 3 * 864e5));
   const nameOf = (id: string) => state.residents.find((r) => r.id === id)?.name ?? "";
+  const found = invoices.filter((i) =>
+    `${nameOf(i.residentId)} ${i.id} ${month(i.month)}`.toLowerCase().includes(query.trim().toLowerCase()) &&
+    (filter === "all" || (filter === "late" ? isOverdue(i, now.slice(0, 10)) : i.status === filter)));
+  const { shown, more } = useMore(found);
 
   return (
     <div className="space-y-6">
@@ -105,44 +138,51 @@ export default function AdminInvoicesPage() {
       </div>
       <Tabs defaultValue="rent">
         <TabsList className="h-auto flex-wrap"><TabsTrigger value="rent">{t("ainv.rent")} ({invoices.length})</TabsTrigger><TabsTrigger value="bills">{t("ainv.bills")} ({bills.length})</TabsTrigger></TabsList>
-        <TabsContent value="rent" className="mt-4">
+        <TabsContent value="rent" className="mt-4 space-y-4">
+          <div className="flex flex-wrap items-center gap-3"><SearchInput value={query} onChange={setQuery} label={t("ainv.search")} /><div className="w-44"><Choice id="filter" label={t("common.status")} value={filter} onChange={setFilter} options={[["all", t("phase.all")], ["late", t("invStatus.overdue")], ...(["open", "disputed", "paid", "cancelled"] as const).map((x) => [x, t(`invStatus.${x}`)] as const)]} /></div>
+          {late.length > 0 && <Button variant="outline" disabled={busy} onClick={async () => { if (await send({ type: "invoices.remind", invoiceIds: late.map((i) => i.id) })) toast.success(t("ainv.remindedAll")); }}><BellRing />{t("ainv.remindAll")} ({late.length})</Button>}</div>
           <Card><CardContent className="px-3 md:px-6">
-            {invoices.length === 0 ? <Empty>{t("inv.empty")}</Empty> : (
-              <Table>
-                <TableHeader><TableRow><TableHead>{t("inv.id")}</TableHead><TableHead className="hidden md:table-cell">{t("inv.month")}</TableHead><TableHead>{t("inv.amount")}</TableHead><TableHead className="hidden lg:table-cell">{t("inv.due")}</TableHead><TableHead className="hidden sm:table-cell">{t("common.status")}</TableHead><TableHead className="text-right">{t("common.actions")}</TableHead></TableRow></TableHeader>
+            {found.length === 0 ? <Empty>{t(invoices.length ? "common.noResults" : "inv.empty")}</Empty> : (
+              <Table className="stack">
+                <TableHeader><TableRow><TableHead>{t("inv.id")}</TableHead><TableHead className="hidden md:table-cell">{t("inv.month")}</TableHead><TableHead>{t("inv.amount")}</TableHead><TableHead className="hidden lg:table-cell">{t("inv.due")}</TableHead><TableHead>{t("common.status")}</TableHead><TableHead className="text-right">{t("common.actions")}</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {invoices.map((i) => (
+                  {shown.map((i) => (
                     <TableRow key={i.id}>
                       <TableCell className="whitespace-normal"><p className="font-medium">{nameOf(i.residentId)}</p><p className="text-sm text-muted-foreground">{i.id}{i.remindedAt.length > 0 && ` · ${t("inv.reminded", { date: date(i.remindedAt.at(-1)!) })}`}</p></TableCell>
                       <TableCell className="hidden md:table-cell">{month(i.month)}</TableCell>
-                      <TableCell className="tabular-nums">{money(invoiceTotal(i))}{i.status !== "paid" && paidCents(i) > 0 && <span className="block text-sm text-muted-foreground">{t("pay.left", { amount: money(balanceOf(i)) })}</span>}</TableCell>
+                      <TableCell className="tabular-nums">{money(invoiceTotal(i))}{i.status !== "paid" && i.status !== "cancelled" && paidCents(i) > 0 && <span className="block text-sm text-muted-foreground">{t("pay.left", { amount: money(balanceOf(i)) })}</span>}{balanceOf(i) < 0 && <span className="block text-sm text-muted-foreground">{t("pay.over", { amount: money(-balanceOf(i)) })}</span>}</TableCell>
                       <TableCell className="hidden lg:table-cell">{date(i.due)}</TableCell>
-                      <TableCell className="hidden sm:table-cell"><InvoiceBadge invoice={i} /></TableCell>
-                      <TableCell><div className="flex flex-wrap justify-end gap-2">
+                      <TableCell><InvoiceBadge invoice={i} /></TableCell>
+                      <TableCell><div className="flex flex-wrap gap-2 sm:justify-end">
                         {i.status === "disputed" && <Button size="sm" onClick={() => setAnswering(i)}>{t("ainv.answer")}</Button>}
-                        {i.status === "open" && <Button size="sm" variant="outline" disabled={busy} onClick={async () => { if (await send({ type: "invoice.remind", invoiceId: i.id })) toast.success(t("ainv.remindedOk")); }}>{t("ainv.remind")}</Button>}
+                        {i.status === "open" && <Button size="sm" variant="outline" disabled={busy} onClick={async () => { if (await send({ type: "invoice.remind", invoiceId: i.id })) toast.success(t(session?.mode === "live" ? "ainv.remindedAll" : "ainv.remindedOk")); }}>{t("ainv.remind")}</Button>}
                         {i.status === "open" && <Button size="sm" variant="outline" onClick={() => setPaying(i.id)}>{t("pay.record")}</Button>}
                         {i.status !== "open" && (i.payments?.length ?? 0) > 0 && <Button size="sm" variant="ghost" onClick={() => setPaying(i.id)}>{t("pay.view")}</Button>}
+                        {(i.status === "open" || i.status === "paid") && <Button size="sm" variant="ghost" aria-label={`${t("ainv.change")}: ${i.id}`} onClick={() => setChanging(i)}>{t("ainv.change")}</Button>}
                       </div></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             )}
+            {more}
           </CardContent></Card>
         </TabsContent>
         <TabsContent value="bills" className="mt-4 space-y-4">
+          {bills.length === 0 && <Empty>{t("ainv.noBills")}</Empty>}
           {bills.map((b) => (
             <Card key={b.id} className="gap-3 py-5"><CardContent className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
               <div>
                 <p className="font-medium">{state.contractors.find((c) => c.id === b.contractorId)?.name} · <span className="tabular-nums">{money(b.cents)}</span></p>
                 <p className="text-sm text-muted-foreground">{t("ainv.billNo")} {b.reference} · <Link className="text-primary underline underline-offset-4" href={adminTicketPath(b.ticketId)}>{b.ticketId}</Link> · {date(b.at)}</p>
+                {b.reason && <p className="mt-1 text-sm">“{b.reason}”</p>}
                 <ul className="mt-3 space-y-1 text-sm" aria-label={t("ainv.checks")}>{billChecks(state, b.id).map((c, i) => <li key={i} className="flex items-center gap-2">{c.ok ? <CircleCheck className="size-4 shrink-0 text-success" /> : <TriangleAlert className="size-4 shrink-0 text-destructive" />}{say(c.text)}</li>)}</ul>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {b.status === "review" ? (
-                  <><Button size="sm" disabled={busy} onClick={() => send({ type: "bill.decide", billId: b.id, approved: true })}>{t("ainv.approve")}</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => send({ type: "bill.decide", billId: b.id, approved: false })}>{t("ainv.reject")}</Button></>
-                ) : <Tag tone={b.status === "approved" ? "green" : "red"}>{t(`billStatus.${b.status}`)}</Tag>}
+                  <><Button size="sm" disabled={busy} onClick={() => send({ type: "bill.decide", billId: b.id, approved: true })}>{t("ainv.approve")}</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => setRejecting(b.id)}>{t("ainv.reject")}</Button></>
+                ) : <Tag tone={b.status === "rejected" ? "red" : b.status === "paid" ? "green" : "blue"}>{t(`billStatus.${b.status}`)}</Tag>}
+                {b.status === "approved" && <Button size="sm" variant="outline" disabled={busy} onClick={() => send({ type: "bill.paid", billId: b.id })}>{t("ainv.billPaid")}</Button>}
               </div>
             </CardContent></Card>
           ))}
@@ -152,6 +192,8 @@ export default function AdminInvoicesPage() {
       {dialog === "run" && <RentRunDialog onClose={() => setDialog(undefined)} />}
       {dialog === "bank" && <BankDialog onClose={() => setDialog(undefined)} />}
       {paying && <PaymentDialog invoiceId={paying} onClose={() => setPaying(undefined)} />}
+      {changing && <ChangeDialog invoice={changing} onClose={() => setChanging(undefined)} />}
+      {rejecting && <TextDialog title={t("ainv.rejectTitle")} text={t("ainv.rejectText")} label={t("ainv.rejectReason")} confirm={t("ainv.reject")} onClose={() => setRejecting(undefined)} onSave={(reason) => send({ type: "bill.decide", billId: rejecting, approved: false, reason })} />}
       {answering && <AnswerDialog invoice={answering} onClose={() => setAnswering(undefined)} />}
     </div>
   );

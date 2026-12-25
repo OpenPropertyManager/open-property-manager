@@ -25,6 +25,7 @@ const initials = (name: string) => name.split(/\s+/).map((p) => p[0]).slice(0, 2
 function personOf(state: State, actor: Actor) {
   if (actor.role === "tenant") return state.residents.find((r) => r.id === actor.id)?.name ?? "";
   if (actor.role === "contractor") return state.contractors.find((c) => c.id === actor.id)?.name ?? "";
+  if (actor.role === "owner") return state.owners.find((o) => o.id === actor.id)?.name ?? "";
   return state.settings.orgName;
 }
 
@@ -37,6 +38,7 @@ function RoleSwitcher() {
   const groups: { role: Actor["role"]; people: { id: string; name: string }[] }[] = [
     { role: "tenant", people: all.residents.filter((r) => r.status === "active") },
     { role: "manager", people: [{ id: "m1", name: all.settings.orgName }] },
+    { role: "owner", people: all.owners.filter((o) => !o.archived) },
     { role: "contractor", people: all.contractors.filter((c) => !c.archived) },
   ];
   return (
@@ -126,7 +128,7 @@ export function SiteHeader() {
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b">
+      <header className="flex print:hidden h-(--header-height) shrink-0 items-center gap-2 border-b">
         <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
           <SidebarTrigger className="-ml-1" aria-label={t("nav.menu")} />
           <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />

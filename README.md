@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="public/social.png" alt="Property Manager: open-source property management with an AI service agent" width="100%">
+  <img src="public/social.png" alt="Open Property Manager: open-source property management with an AI service agent" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://fcbruin.github.io/property-manager-ai/"><b>Live demo</b></a> ·
+  <a href="https://open-property-manager.github.io/open-property-manager/"><b>Live demo</b></a> ·
   <a href="docs/install.md">Install</a> ·
   <a href="docs/architecture.md">How it is built</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
@@ -11,11 +11,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/FCBruin/property-manager-ai/actions/workflows/ci.yml"><img src="https://github.com/FCBruin/property-manager-ai/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/open-property-manager/open-property-manager/actions/workflows/ci.yml"><img src="https://github.com/open-property-manager/open-property-manager/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="MIT licence"></a>
 </p>
 
-# Property Manager
+# Open Property Manager
 
 Property management for landlords, housing associations and property managers. Renters report repairs and ask about invoices in a chat with an AI service agent. You approve, the right contractor comes, and the renter confirms it is solved. Leases, rent invoices and payments are in the same place.
 
@@ -29,7 +29,7 @@ In English, Dutch and Turkish. Free to copy, change and sell under the MIT licen
 
 ## Try it
 
-Open the [live demo](https://fcbruin.github.io/property-manager-ai/), or run it yourself with Node.js 20.19 or newer:
+Open the [live demo](https://open-property-manager.github.io/open-property-manager/), or run it yourself with Node.js 20.19 or newer:
 
 ```bash
 npm install

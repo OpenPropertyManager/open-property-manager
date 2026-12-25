@@ -8,7 +8,7 @@ import type { Key } from "@/i18n/catalog";
 
 export type Session =
   | { mode: "demo"; model: string | null }
-  | { mode: "live"; model: string | null; actor: Actor | null };
+  | { mode: "live"; mail: boolean; model: string | null; actor: Actor | null };
 
 export class AppError extends Error {
   constructor(readonly key: Key) {

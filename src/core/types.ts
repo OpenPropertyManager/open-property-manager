@@ -12,14 +12,14 @@ export type Msg = { k: Key; p?: Record<string, Text | number> };
 /** Free text typed by a person (or a model), or a translatable message. */
 export type Text = string | Msg;
 
-export type Role = "tenant" | "manager" | "contractor";
+export type Role = "tenant" | "manager" | "contractor" | "owner";
 export type Actor = { role: Role; id: string };
 
 export type Trade = "plumbing" | "heating" | "electrical" | "locks" | "general";
 export type Urgency = "emergency" | "urgent" | "routine";
 export type Point = { x: number; y: number }; // kilometres on the city map
 
-export type Settings = { orgName: string; email: string; phone: string; address: string };
+export type Settings = { orgName: string; email: string; phone: string; address: string; /** Where renters pay to. */ iban?: string };
 
 /** Floor plan units: a plan is 100 wide and 70 high. */
 export type Room = { id: string; name: Text; x: number; y: number; w: number; h: number };
@@ -30,12 +30,34 @@ export type Home = {
   number: string;
   postalCode: string;
   city: string;
-  at: Point;
+  /** Where it is on the map. Unknown for homes that were imported or typed in. */
+  at?: Point;
   rooms: Room[];
   assets: Asset[];
   /** Uploaded floor plan, stored as a small JPEG, PNG or WebP data URL. */
   planImage?: string;
+  /** Whose home it is. Empty when the organisation owns it. */
+  ownerId?: string;
 };
+
+/** Someone whose homes are managed by this organisation. */
+export type Owner = {
+  id: string;
+  name: string;
+  email: string;
+  /** Management fee over the money received, in hundredths of a percent: 600 is 6%. */
+  feeBp: number;
+  /** Money that came in or went out before this day was settled elsewhere. */
+  since: string;
+  archived: boolean;
+};
+
+export type StatementLine = { kind: "rent" | "cost" | "correction" | "fee"; ref: string; homeId?: string; label: Text; on?: string; cents: number };
+/** What an owner receives over one month. Frozen when published; later changes go on the next one. */
+export type Statement = { id: string; ownerId: string; month: string; at: string; lines: StatementLine[] };
+
+export type Repeat = "none" | "month" | "quarter" | "year";
+export type Task = { id: string; title: Text; due: string; homeId?: string; repeat: Repeat; done: boolean; lastDone?: string };
 
 export type ResidentStatus = "imported" | "invited" | "active" | "moved_out";
 export type Resident = {
@@ -59,7 +81,10 @@ export type Contractor = {
   trades: Trade[];
   gasCertified: boolean;
   roundTheClock: boolean;
-  base: Point;
+  /** Unknown until a location is known; then distance does not count. */
+  base?: Point;
+  email?: string;
+  phone?: string;
   hourlyRate: number;
   planned: PlannedVisit[];
   freeSlots: string[];
@@ -113,6 +138,7 @@ export type Draft = RepairDraft | DisputeDraft;
 
 export type Ticket = {
   id: string;
+  /** Empty when nobody lives there and a manager logged it. */
   residentId: string;
   homeId: string;
   title: Text;
@@ -156,10 +182,14 @@ export type Lease = {
   depositCents: number;
   /** Rent is due on this day of the month, 1 to 28. */
   dueDay: number;
+  /** Announced rent changes, oldest first. `rentCents` is the rent before the first one. */
+  increases?: RentIncrease[];
 };
+/** `from` is the first day of a month; `bp` is the raise in hundredths of a percent. */
+export type RentIncrease = { from: string; bp: number; rentCents: number; at: string };
 
 /** Money that arrived. `bankId` marks a line of a bank statement, so importing it again changes nothing. */
-export type Payment = { id: string; cents: number; on: string; reference: string; bankId?: string };
+export type Payment = { id: string; cents: number; on: string; reference: string; bankId?: string; /** The account it came from, to recognise the next one. */ iban?: string };
 export type PaymentRow = Omit<Payment, "id"> & { invoiceId: string };
 
 export type InvoiceLine = { label: Text; cents: number };
@@ -169,7 +199,10 @@ export type Invoice = {
   month: string; // YYYY-MM
   due: string;
   lines: InvoiceLine[];
-  status: "open" | "paid" | "disputed";
+  status: "open" | "paid" | "disputed" | "cancelled";
+  cancelled?: { reason: string; at: string };
+  /** The rent for that month, so the monthly run leaves it out. */
+  rent?: boolean;
   dispute?: { reason: Text; at: string; answer?: string; outcome?: "corrected" | "upheld" };
   remindedAt: string[];
   /** Set when it came from the monthly rent run. */
@@ -183,12 +216,14 @@ export type Bill = {
   ticketId: string;
   reference: string;
   cents: number;
-  status: "review" | "approved" | "rejected";
+  status: "review" | "approved" | "rejected" | "paid";
   at: string;
+  /** Why it was rejected. */
+  reason?: string;
 };
 
 export type Entry = { id: string; category: Text; question: Text; answer: Text; keywords: string[] };
-export type ContactRequest = { id: string; residentId: string; message: Text; at: string; resolved: boolean };
+export type ContactRequest = { id: string; residentId: string; message: Text; at: string; resolved: boolean; answer?: string };
 
 export type State = {
   version: number;
@@ -203,6 +238,9 @@ export type State = {
   bills: Bill[];
   entries: Entry[];
   requests: ContactRequest[];
+  owners: Owner[];
+  statements: Statement[];
+  tasks: Task[];
 };
 
 export type ImportRow = {
@@ -217,6 +255,7 @@ export type ImportRow = {
   /** Optional: with a rent, the import also creates the lease. */
   rentCents?: number;
   serviceCents?: number;
+  lang?: Lang;
 };
 
 export type Said = { text: string; choice?: string; photo?: string };
@@ -239,30 +278,54 @@ export type Command =
   | { type: "ticket.reply"; ticketId: string; text: string }
   | { type: "ticket.handback"; ticketId: string }
   | { type: "ticket.close"; ticketId: string; reason: string }
+  | { type: "ticket.log"; homeId: string; description: string; trade: Trade; urgency: Urgency; roomId: string }
+  | { type: "ticket.confirm"; ticketId: string; solved: boolean }
   | { type: "residents.import"; rows: ImportRow[] }
   | { type: "resident.invite"; residentId: string }
-  | { type: "resident.moveOut"; residentId: string }
-  | { type: "home.save"; home: Pick<Home, "id" | "street" | "number" | "postalCode" | "city"> }
+  | { type: "resident.save"; resident: Pick<Resident, "name" | "email" | "phone" | "homeId" | "leaseStart" | "lang"> & { id?: string } }
+  | { type: "resident.remove"; residentId: string }
+  | { type: "resident.moveOut"; residentId: string; on?: string }
+  | { type: "resident.restore"; residentId: string }
+  | { type: "home.save"; home: Pick<Home, "street" | "number" | "postalCode" | "city"> & { id?: string } }
+  | { type: "home.remove"; homeId: string }
+  | { type: "home.rooms"; homeId: string; rooms: { id?: string; name: string }[] }
   | { type: "home.plan"; homeId: string; image: string | null }
   | { type: "asset.save"; homeId: string; asset: { id?: string; name: string; detail: string; roomId: string } }
   | { type: "asset.remove"; homeId: string; assetId: string }
-  | { type: "contractor.save"; contractor: Pick<Contractor, "name" | "trades" | "gasCertified" | "roundTheClock" | "hourlyRate"> & { id?: string } }
+  | { type: "contractor.save"; contractor: Pick<Contractor, "name" | "trades" | "gasCertified" | "roundTheClock" | "hourlyRate" | "email" | "phone"> & { id?: string } }
   | { type: "contractor.archive"; contractorId: string; archived: boolean }
-  | { type: "invoice.create"; residentId: string; month: string; due: string; lines: { label: string; cents: number }[] }
-  | { type: "lease.save"; lease: Omit<Lease, "id" | "homeId"> & { id?: string } }
+  | { type: "invoice.create"; residentId: string; rent?: boolean; month: string; due: string; lines: { label: string; cents: number }[] }
+  | { type: "lease.save"; lease: Omit<Lease, "id" | "homeId" | "increases"> & { id?: string } }
+  | { type: "lease.remove"; leaseId: string }
   | { type: "rent.run"; month: string; leaseIds: string[] }
   | { type: "payments.record"; rows: PaymentRow[] }
   | { type: "payment.remove"; invoiceId: string; paymentId: string }
+  | { type: "rent.increase"; from: string; bp: number; leaseIds: string[] }
+  | { type: "rent.increase.cancel"; leaseId: string; from: string }
   | { type: "invoice.remind"; invoiceId: string }
+  | { type: "invoices.remind"; invoiceIds: string[] }
+  | { type: "owner.save"; owner: Pick<Owner, "name" | "email" | "feeBp" | "since"> & { id?: string }; homeIds: string[] }
+  | { type: "owner.archive"; ownerId: string; archived: boolean }
+  | { type: "statement.publish"; ownerId: string; month: string; totalCents: number }
+  | { type: "task.save"; task: Pick<Task, "due" | "repeat" | "homeId"> & { id?: string; title: string } }
+  | { type: "task.done"; taskId: string }
+  | { type: "task.remove"; taskId: string }
   | { type: "invoice.paid"; invoiceId: string }
   | { type: "invoice.resolve"; invoiceId: string; outcome: "corrected" | "upheld"; answer: string; correctionCents?: number }
-  | { type: "bill.decide"; billId: string; approved: boolean }
+  | { type: "invoice.cancel"; invoiceId: string; reason: string }
+  | { type: "invoice.lower"; invoiceId: string; cents: number; reason: string }
+  | { type: "bill.decide"; billId: string; approved: boolean; reason?: string }
+  | { type: "bill.paid"; billId: string }
   | { type: "entry.save"; entry: { id?: string; category: string; question: string; answer: string; keywords: string[] } }
   | { type: "entry.remove"; entryId: string }
+  | { type: "request.answer"; requestId: string; answer: string }
   | { type: "request.resolve"; requestId: string; resolved: boolean }
   | { type: "settings.save"; settings: Settings }
   // contractor
   | { type: "slots.save"; slots: string[] }
   | { type: "job.accept"; ticketId: string; slotId: string }
   | { type: "job.decline"; ticketId: string }
+  | { type: "job.reschedule"; ticketId: string; slotId: string }
+  | { type: "job.cancel"; ticketId: string; reason: string }
+  | { type: "bill.correct"; billId: string; cents: number; reference: string }
   | { type: "job.complete"; ticketId: string; note: string; cents: number; reference: string };

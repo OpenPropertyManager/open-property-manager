@@ -25,7 +25,7 @@ const mailer = () => {
 };
 
 const link = (path: string) => `${process.env.APP_URL?.replace(/\/$/, "")}${path}`;
-const officeLang = (): Lang => (["en", "nl", "tr"] as const).find((l) => l === process.env.MAIL_LANG) ?? "en";
+export const officeLang = (): Lang => (["en", "nl", "tr"] as const).find((l) => l === process.env.MAIL_LANG) ?? "en";
 
 export async function queue(db: PoolClient, org: string, notices: Notice[]) {
   if (!mailOn() || !notices.length) return;
@@ -43,7 +43,7 @@ async function recipients(db: PoolClient, row: Row): Promise<{ to: string[]; lan
   if (row.role === "tenant") {
     const { rows } = await db.query<{ email: string; lang: Lang }>(
       `select data->>'email' as email, data->>'lang' as lang from property_manager.records
-       where org_id = $1 and kind = 'residents' and id = $2 and data->>'status' = 'active' and data->>'contactBy' = 'email'`, [row.org_id, row.person_id]);
+       where org_id = $1 and kind = 'residents' and id = $2 and data->>'status' = 'active'`, [row.org_id, row.person_id]);
     return { to: rows.map((r) => r.email), lang: rows[0]?.lang ?? "en" };
   }
   const { rows } = await db.query<{ email: string }>(

@@ -1,13 +1,14 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import type { PoolClient } from "pg";
-import type { Contractor, Resident, Role } from "@/core/types";
+import type { Contractor, Owner, Resident, Role } from "@/core/types";
 import { WorkflowError } from "@/core/workflow";
 import { auth, MIN_PASSWORD } from "./auth";
-import { mailInvitation } from "./mail";
+import { mailInvitation, officeLang } from "./mail";
 import { pool, transaction } from "./db/pool";
 
 const DAYS = 7;
+const KIND = { tenant: "residents", contractor: "contractors", owner: "owners" } as const;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const cleanEmail = (e: unknown) => {
@@ -33,18 +34,29 @@ export async function createInvitation(org: string, role: Role, personId: string
 
 /** A manager invites someone from their own organisation who has no account yet. */
 export async function invitePerson(org: string, role: unknown, personId: unknown) {
-  if ((role !== "tenant" && role !== "contractor") || typeof personId !== "string") throw new WorkflowError("error.required");
-  const { rows } = await pool().query<{ data: Resident | Contractor }>("select data from property_manager.records where org_id = $1 and kind = $2 and id = $3", [org, role === "tenant" ? "residents" : "contractors", personId]);
+  if ((role !== "tenant" && role !== "contractor" && role !== "owner") || typeof personId !== "string") throw new WorkflowError("error.required");
+  const { rows } = await pool().query<{ data: Resident | Contractor | Owner }>("select data from property_manager.records where org_id = $1 and kind = $2 and id = $3", [org, KIND[role], personId]);
   const person = rows[0]?.data;
   if (!person) throw new WorkflowError("error.notFound");
   if ("status" in person ? person.status !== "invited" : person.archived) throw new WorkflowError("error.status");
   const { rowCount } = await pool().query("select 1 from property_manager.members where org_id = $1 and role = $2 and person_id = $3", [org, role, personId]);
   if (rowCount) throw new WorkflowError("error.emailTaken");
-  if (!("email" in person)) return { url: await createInvitation(org, role, personId, null), mailed: false };
+  if (!person.email) return { url: await createInvitation(org, role, personId, null), mailed: false };
   const email = cleanEmail(person.email);
   const url = await createInvitation(org, role, personId, email);
   const { rows: orgs } = await pool().query<{ name: string }>("select settings->>'orgName' as name from property_manager.orgs where id = $1", [org]);
-  return { url, mailed: await mailInvitation(email, orgs[0].name, url, person.lang) };
+  return { url, mailed: await mailInvitation(email, orgs[0].name, url, "lang" in person ? person.lang : officeLang()) };
+}
+
+/** A colleague gets an own account with the rights of a manager. */
+export async function inviteColleague(org: string, address: unknown) {
+  const email = cleanEmail(address);
+  const { rowCount } = await pool().query(`select 1 from property_manager."user" where lower(email) = $1`, [email]);
+  if (rowCount) throw new WorkflowError("error.emailTaken");
+  const { rows } = await pool().query<{ name: string }>("select settings->>'orgName' as name from property_manager.orgs where id = $1", [org]);
+  if (!rows[0]) throw new WorkflowError("error.notFound");
+  const url = await createInvitation(org, "manager", `m-${randomUUID().slice(0, 8)}`, email);
+  return { url, mailed: await mailInvitation(email, rows[0].name, url, officeLang()) };
 }
 
 const FIND = "select org_id, role, person_id, email from property_manager.invitations where token_hash = $1 and expires_at > now()";

@@ -151,7 +151,7 @@ export function Chat({ ticketId }: { ticketId?: string }) {
           <div className="mx-auto w-full max-w-4xl">
             {!sending && quick.length > 0 && (
               <div className="mb-3 flex flex-wrap gap-2">
-                {quick.map((q, i) => <Button key={i} variant="outline" size="sm" className="h-auto min-h-9 rounded-full py-1.5 text-left whitespace-normal" disabled={busy} onClick={() => void reply(q)}>{say(q)}</Button>)}
+                {quick.map((q, i) => <Button key={i} variant="outline" size="sm" className="h-auto min-h-9 max-w-full shrink rounded-2xl py-1.5 text-left whitespace-normal" disabled={busy} onClick={() => void reply(q)}>{say(q)}</Button>)}
               </div>
             )}
             {photo && (

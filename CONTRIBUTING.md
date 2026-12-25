@@ -37,7 +37,7 @@ docker run --rm -d -p 127.0.0.1:54321:5432 -e POSTGRES_PASSWORD=test postgres:17
 export TEST_DATABASE_URL=postgres://postgres:test@localhost:54321/postgres
 ```
 
-To include the static website, run this **before** `npm run build`: `PAGES_BASE_PATH=/property-manager-ai npm run build:pages`.
+To include the static website, run this **before** `npm run build`: `PAGES_BASE_PATH=/open-property-manager npm run build:pages`.
 
 ## Dependencies
 

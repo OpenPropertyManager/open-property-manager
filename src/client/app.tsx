@@ -106,7 +106,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       putLive(await call<Live>("/api/state"));
       setActor(s.actor);
     } else {
-      put({ ...initialState(new Date(0)), homes: [], residents: [], contractors: [], tickets: [], leases: [], invoices: [], bills: [], entries: [], requests: [] });
+      put({ ...initialState(new Date(0)), homes: [], residents: [], contractors: [], tickets: [], leases: [], invoices: [], bills: [], entries: [], requests: [], owners: [], statements: [], tasks: [] });
       setActor(NOBODY);
     }
     setSession(s);

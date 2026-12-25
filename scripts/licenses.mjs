@@ -37,6 +37,6 @@ if (process.argv.includes("--write")) {
     const text = files.map((f) => readFileSync(join(p.path, f), "utf8").trim()).join("\n\n") || `Licence: ${p.license}`;
     texts.set(text, [...(texts.get(text) ?? []), `${p.name}${p.version && `@${p.version}`}`]);
   }
-  writeFileSync("THIRD_PARTY_NOTICES.txt", `Property Manager uses the software below. Thank you to everyone who made it.\n\n${[...texts].map(([text, names]) => `${"-".repeat(72)}\n${[...new Set(names)].sort().join("\n")}\n\n${text}\n`).join("\n")}`);
+  writeFileSync("THIRD_PARTY_NOTICES.txt", `Open Property Manager uses the software below. Thank you to everyone who made it.\n\n${[...texts].map(([text, names]) => `${"-".repeat(72)}\n${[...new Set(names)].sort().join("\n")}\n\n${text}\n`).join("\n")}`);
   console.log(`THIRD_PARTY_NOTICES.txt written for ${shipped.length} packages.`);
 }

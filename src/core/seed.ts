@@ -1,10 +1,11 @@
 import { STARTERS } from "./agent";
+import { draftStatement } from "./owners";
 import { nextVisit } from "./text";
-import type { Bill, Contractor, Home, Invoice, Lease, Resident, Room, State, Text, Ticket } from "./types";
+import type { Bill, Contractor, Home, Invoice, Lease, Owner, Resident, Room, State, Task, Text, Ticket } from "./types";
 
 /** Everything here is fictional: city, people and companies. */
 
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 
 export const defaultRooms = (): Room[] => [
   { id: "living", name: { k: "room.living" }, x: 2, y: 2, w: 54, h: 36 },
@@ -13,6 +14,18 @@ export const defaultRooms = (): Room[] => [
   { id: "bathroom", name: { k: "room.bathroom" }, x: 72, y: 26, w: 26, h: 42 },
   { id: "bedroom", name: { k: "room.bedroom" }, x: 2, y: 38, w: 54, h: 30 },
 ];
+
+/** A simple drawing for a list of rooms: rows of equal blocks. Real drawings can be uploaded. */
+export function layoutRooms(rooms: Pick<Room, "id" | "name">[]): Room[] {
+  const rows = rooms.length <= 3 ? 1 : rooms.length <= 8 ? 2 : 3;
+  const perRow = Math.ceil(rooms.length / rows);
+  return rooms.map((r, i) => {
+    const row = Math.floor(i / perRow);
+    const inRow = Math.min(perRow, rooms.length - row * perRow);
+    const w = 96 / inRow;
+    return { ...r, x: 2 + (i % perRow) * w, y: 2 + row * (66 / rows), w, h: 66 / rows };
+  });
+}
 
 const defaultAssets = (): Home["assets"] => [
   { id: "boiler", name: { k: "asset.boiler" }, detail: { k: "asset.boilerDetail" }, roomId: "kitchen" },
@@ -80,6 +93,11 @@ export function initialState(now: Date = new Date()): State {
     home("h4", "Havenkade", "18", "1019 AB", 6.3, 1.7),
     home("h5", "Havenkade", "20", "1019 AB", 6.4, 1.8),
     home("h6", "Stationsplein", "3C", "1012 AB", 2.6, 3.8),
+    home("h7", "Molenpad", "9", "1016 GL", 3.5, 3),
+  ].map((h) => ({ ...h, ownerId: ["h1", "h2", "h4", "h5"].includes(h.id) ? "o1" : h.id === "h3" ? "o2" : undefined }));
+  const owners: Owner[] = [
+    { id: "o1", name: "Van Dijk Family", email: "vandijk@example.com", feeBp: 600, since: day(-400), archived: false },
+    { id: "o2", name: "Harbour Invest", email: "harbour@example.com", feeBp: 550, since: day(-400), archived: false },
   ];
 
   const resident = (id: string, name: string, homeId: string, status: Resident["status"], leaseDays: number, lang: Resident["lang"] = "en"): Resident => ({
@@ -128,9 +146,10 @@ export function initialState(now: Date = new Date()): State {
   });
   // One renter still needs a lease and one contract ends soon, so there is something to do.
   const leases = [lease(NOOR, "h1", -640, 15850), lease("r2", "h2", -410, 13600), lease("r3", "h3", -220, 13600), lease("r4", "h4", -95, 15850, 52), lease("r5", "h5", -3, 13600)];
+  leases[0].increases = [{ from: `${month(2)}-01`, bp: 310, rentCents: 101554, at: at(-6) }];
   const invoices = [
     rent("F-2001", NOOR, 0, 9, 8650, "open"),
-    rent("F-1901", NOOR, -1, -21, 6400, "paid"),
+    rent("F-1901", NOOR, -1, -21, 6400, "paid", { payments: [{ id: "p-F-1901", cents: 112100, on: `${month(-1)}-02`, reference: "F-1901" }] }),
     rent("F-2002", "r2", 0, 9, 6400, "paid"),
     rent("F-2003", "r3", 0, -4, 6400, "open", { payments: [{ id: "p-F-2003", cents: 50000, on: day(-5), reference: "Elif Kaya" }] }),
     rent("F-2004", "r4", 0, 9, 8650, "disputed", { dispute: { reason: { k: "seed.dispute" }, at: at(-1) } }),
@@ -141,11 +160,17 @@ export function initialState(now: Date = new Date()): State {
     { id: "b2", contractorId: "c6", ticketId: "T-102", reference: "BC-0418", cents: 26900, status: "review", at: at(-16) },
   ];
 
-  return structuredClone({
+  const tasks: Task[] = [
+    { id: "t1", title: { k: "seed.task1" }, due: day(-1), homeId: "h3", repeat: "year", done: false },
+    { id: "t2", title: { k: "seed.task2" }, due: day(5), homeId: "h7", repeat: "none", done: false },
+    { id: "t3", title: { k: "seed.task3" }, due: day(41), repeat: "year", done: false },
+  ];
+
+  const state: State = structuredClone({
     version: STATE_VERSION,
     seq: 100,
-    settings: { orgName: "Waterstad Homes", email: "office@example.com", phone: "020 555 0100", address: "Stationsplein 1, Waterstad" },
-    homes, residents, contractors, tickets, leases, invoices, bills,
+    settings: { orgName: "Waterstad Homes", email: "office@example.com", phone: "020 555 0100", address: "Stationsplein 1, Waterstad", iban: "NL91ABNA0417164300" },
+    homes, residents, contractors, tickets, leases, invoices, bills, owners, statements: [], tasks,
     entries: [
       entry(1, { k: "category.power" }, ["tripped fuse", "reset a fuse", "breaker", "zekering", "stop omgeslagen", "sigorta att", "sigorta"]),
       entry(2, { k: "category.heating" }, ["bleed", "ontlucht", "havasini al", "hava alma"]),
@@ -156,6 +181,9 @@ export function initialState(now: Date = new Date()): State {
     ],
     requests: [{ id: "q1", residentId: "r4", message: { k: "seed.request" }, at: at(-1, 3), resolved: false }],
   });
+  // Last month is settled for one owner, so there is a statement to look at and one to make.
+  state.statements = [{ id: "S-90", ownerId: "o1", month: month(-1), at: `${month(0)}-01T09:00:00.000Z`, lines: draftStatement(state, "o1", month(-1)) }];
+  return state;
 }
 
 export { STARTERS };

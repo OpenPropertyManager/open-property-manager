@@ -39,7 +39,7 @@ jobs:
       - run: npm test
       # The static site first: both builds use the .next folder, and the server tests need the last one.
       - run: npm run build:pages
-        env: { PAGES_BASE_PATH: /property-manager-ai }
+        env: { PAGES_BASE_PATH: /open-property-manager }
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e

@@ -1,8 +1,9 @@
 import { core } from "./core";
+import { office } from "./office";
 import { ui } from "./ui";
 import type { Lang, Text } from "@/core/types";
 
-const catalog = { ...core, ...ui };
+const catalog = { ...core, ...ui, ...office };
 export type Key = keyof typeof catalog;
 export const isKey = (k: string): k is Key => Object.hasOwn(catalog, k);
 
@@ -34,6 +35,7 @@ function value(v: Text | number, lang: Lang): string {
   if (typeof v !== "string") return say(v, lang);
   if (/^#eur:-?\d+$/.test(v)) return formatMoney(Number(v.slice(5)), lang);
   if (/^#date:\d{4}-\d{2}-\d{2}/.test(v)) return formatDate(v.slice(6), lang);
+  if (/^#month:\d{4}-\d{2}$/.test(v)) return formatMonth(v.slice(7), lang);
   return v;
 }
 

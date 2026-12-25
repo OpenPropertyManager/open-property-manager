@@ -1,74 +1,78 @@
 "use client";
 
-import { ArrowLeft, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, LayoutGrid, Pencil, Plus, Trash2, Upload, Wrench } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/client/app";
 import { AppError } from "@/client/backends";
 import { shrinkImage } from "@/client/image";
-import { Empty, Field, PageHeader, StatusBadge } from "@/components/bits";
+import { AddressDialog } from "@/components/address-dialog";
+import { Choice, Empty, Field, PageHeader, StatusBadge } from "@/components/bits";
 import { AssetList, FloorPlan } from "@/components/floor-plan";
+import { ConfirmDialog, FormDialog } from "@/components/form-dialog";
+import { LogRepairDialog } from "@/components/log-repair";
 import { RecordPage } from "@/components/record-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { addressOf } from "@/core/text";
-import type { Home } from "@/core/types";
+import type { Asset, Home } from "@/core/types";
 import { adminTicketPath, PATHS } from "@/lib/paths";
 
-function AddressDialog({ home, onClose }: { home: Home; onClose: () => void }) {
-  const { t, send, busy } = useApp();
-  const fields = ["street", "number", "postalCode", "city"] as const;
+function AssetDialog({ home, asset, onClose }: { home: Home; asset?: Asset; onClose: () => void }) {
+  const { t, say, send } = useApp();
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const v = (k: string) => String(f.get(k) ?? ""); if (await send({ type: "home.save", home: { id: home.id, street: v("street"), number: v("number"), postalCode: v("postalCode"), city: v("city") } })) { toast.success(t("common.saved")); onClose(); } }}>
-          <DialogHeader><DialogTitle>{t("homes.editAddress")}</DialogTitle><DialogDescription>{addressOf(home)}</DialogDescription></DialogHeader>
-          {fields.map((k) => <Field key={k} id={k} label={t(`homes.${k}`)}><Input id={k} name={k} required maxLength={k === "street" ? 80 : k === "city" ? 60 : 12} defaultValue={home[k]} /></Field>)}
-          <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button><Button type="submit" disabled={busy}>{t("common.save")}</Button></DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog title={t(asset ? "plan.editAsset" : "plan.addAsset")} onClose={onClose} onSave={(v) => send({ type: "asset.save", homeId: home.id, asset: { id: asset?.id, name: v("name"), detail: v("detail"), roomId: v("roomId") } })}>
+      <Field id="name" label={t("plan.assetName")}><Input id="name" name="name" required maxLength={60} defaultValue={say(asset?.name)} /></Field>
+      <Field id="detail" label={t("plan.assetDetail")}><Input id="detail" name="detail" maxLength={160} defaultValue={say(asset?.detail)} /></Field>
+      <Field id="roomId" label={t("detail.room")}><Choice id="roomId" initial={asset?.roomId} options={home.rooms.map((r) => [r.id, say(r.name)])} /></Field>
+    </FormDialog>
   );
 }
 
-function AssetDialog({ home, onClose }: { home: Home; onClose: () => void }) {
-  const { t, say, send, busy } = useApp();
-  const [roomId, setRoomId] = useState(home.rooms[0].id);
+/** Which rooms there are. The drawing is made from the list. */
+function RoomsDialog({ home, onClose }: { home: Home; onClose: () => void }) {
+  const { t, say, send } = useApp();
+  const [rooms, setRooms] = useState(home.rooms.map((r) => ({ key: r.id, id: r.id as string | undefined, name: say(r.name) })));
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
-        <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); if (await send({ type: "asset.save", homeId: home.id, asset: { name: String(f.get("name")), detail: String(f.get("detail")), roomId } })) onClose(); }}>
-          <DialogHeader><DialogTitle>{t("plan.addAsset")}</DialogTitle><DialogDescription>{addressOf(home)}</DialogDescription></DialogHeader>
-          <Field id="name" label={t("plan.assetName")}><Input id="name" name="name" required maxLength={60} /></Field>
-          <Field id="detail" label={t("plan.assetDetail")}><Input id="detail" name="detail" maxLength={160} /></Field>
-          <Field id="room" label={t("detail.room")}>
-            <Select value={roomId} onValueChange={setRoomId}><SelectTrigger id="room" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{home.rooms.map((r) => <SelectItem key={r.id} value={r.id}>{say(r.name)}</SelectItem>)}</SelectContent></Select>
-          </Field>
-          <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button><Button type="submit" disabled={busy}>{t("common.save")}</Button></DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      title={t("rooms.title")} text={t("rooms.text")} onClose={onClose} disabled={!rooms.length}
+      // A name that was not changed is left empty, so it stays translated.
+      onSave={() => send({ type: "home.rooms", homeId: home.id, rooms: rooms.map((r) => ({ id: r.id, name: r.id && r.name === say(home.rooms.find((x) => x.id === r.id)?.name) ? "" : r.name })) })}
+    >
+      <ul className="space-y-2">
+        {rooms.map((r, i) => (
+          <li key={r.key} className="flex gap-2">
+            <Input aria-label={t("rooms.name", { n: i + 1 })} required maxLength={40} value={r.name} onChange={(e) => setRooms(rooms.map((x) => (x === r ? { ...r, name: e.target.value } : x)))} />
+            <Button type="button" size="icon" variant="ghost" aria-label={`${t("common.remove")}: ${r.name}`} onClick={() => setRooms(rooms.filter((x) => x !== r))}><Trash2 /></Button>
+          </li>
+        ))}
+      </ul>
+      {rooms.length < 12 && <Button type="button" size="sm" variant="outline" onClick={() => setRooms([...rooms, { key: crypto.randomUUID(), id: undefined, name: "" }])}><Plus />{t("rooms.add")}</Button>}
+    </FormDialog>
   );
 }
 
 function HomeDetails({ homeId }: { homeId: string }) {
   const { t, say, state, send, busy, date } = useApp();
-  const [dialog, setDialog] = useState<"address" | "asset">();
+  const [dialog, setDialog] = useState<"address" | "asset" | "rooms" | "repair" | "remove">();
+  const [asset, setAsset] = useState<Asset>();
+  const router = useRouter();
   const file = useRef<HTMLInputElement>(null);
   const home = state.homes.find((h) => h.id === homeId);
   if (!home) return <Empty>{t("error.notFound")}</Empty>;
   const people = state.residents.filter((r) => r.homeId === home.id && r.status !== "moved_out");
   const repairs = state.tickets.filter((x) => x.homeId === home.id && x.trade).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
+  const used = [state.residents, state.leases, state.tickets, state.tasks].some((list: { homeId?: string }[]) => list.some((x) => x.homeId === home.id));
+
   return (
     <div className="space-y-6">
       <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={PATHS.admin.homes}><ArrowLeft />{t("homes.back")}</Link></Button>
       <PageHeader title={addressOf(home)} subtitle={`${home.postalCode} ${home.city} · ${people.length ? people.map((p) => p.name).join(", ") : t("homes.vacant")}`}>
-        <Button variant="outline" onClick={() => setDialog("address")}><Pencil />{t("homes.editAddress")}</Button>
+        <Button onClick={() => setDialog("repair")}><Wrench />{t("log.title")}</Button><Button variant="outline" onClick={() => setDialog("address")}><Pencil />{t("homes.editAddress")}</Button>{!used && <Button variant="outline" onClick={() => setDialog("remove")}><Trash2 />{t("common.remove")}</Button>}
       </PageHeader>
       <div className="grid items-start gap-6 @4xl/main:grid-cols-[3fr_2fr]">
         <Card>
@@ -84,6 +88,7 @@ function HomeDetails({ homeId }: { homeId: string }) {
               }}
             />
             <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setDialog("rooms")}><LayoutGrid />{t("rooms.title")}</Button>
               <Button variant="outline" disabled={busy} onClick={() => file.current?.click()}><Upload />{t("plan.upload")}</Button>
               {home.planImage && <Button variant="outline" disabled={busy} onClick={() => send({ type: "home.plan", homeId: home.id, image: null })}><Trash2 />{t("plan.remove")}</Button>}
             </div>
@@ -96,8 +101,8 @@ function HomeDetails({ homeId }: { homeId: string }) {
           <Card>
             <CardHeader><CardTitle>{t("plan.assets")}</CardTitle></CardHeader>
             <CardContent className="space-y-4">
-              <AssetList home={home} action={(id) => <Button size="icon" variant="ghost" className="size-8" disabled={busy} aria-label={`${t("common.remove")}: ${say(home.assets.find((a) => a.id === id)?.name)}`} onClick={() => send({ type: "asset.remove", homeId: home.id, assetId: id })}><Trash2 /></Button>} />
-              <Button variant="outline" size="sm" onClick={() => setDialog("asset")}><Plus />{t("plan.addAsset")}</Button>
+              <AssetList home={home} action={(id) => <span className="flex"><Button size="icon" variant="ghost" className="size-8" aria-label={`${t("common.edit")}: ${say(home.assets.find((a) => a.id === id)?.name)}`} onClick={() => { setAsset(home.assets.find((a) => a.id === id)); setDialog("asset"); }}><Pencil /></Button><Button size="icon" variant="ghost" className="size-8" disabled={busy} aria-label={`${t("common.remove")}: ${say(home.assets.find((a) => a.id === id)?.name)}`} onClick={() => send({ type: "asset.remove", homeId: home.id, assetId: id })}><Trash2 /></Button></span>} />
+              <Button variant="outline" size="sm" onClick={() => { setAsset(undefined); setDialog("asset"); }}><Plus />{t("plan.addAsset")}</Button>
             </CardContent>
           </Card>
           <Card>
@@ -111,7 +116,10 @@ function HomeDetails({ homeId }: { homeId: string }) {
         </div>
       </div>
       {dialog === "address" && <AddressDialog home={home} onClose={() => setDialog(undefined)} />}
-      {dialog === "asset" && <AssetDialog home={home} onClose={() => setDialog(undefined)} />}
+      {dialog === "rooms" && <RoomsDialog home={home} onClose={() => setDialog(undefined)} />}
+      {dialog === "repair" && <LogRepairDialog homeId={home.id} onClose={() => setDialog(undefined)} />}
+      {dialog === "remove" && <ConfirmDialog title={t("homes.removeTitle", { address: addressOf(home) })} text={t("homes.removeText")} confirm={t("common.remove")} onClose={() => setDialog(undefined)} onConfirm={async () => { if (await send({ type: "home.remove", homeId: home.id })) router.push(PATHS.admin.homes); }} />}
+      {dialog === "asset" && <AssetDialog home={home} asset={asset} onClose={() => setDialog(undefined)} />}
     </div>
   );
 }

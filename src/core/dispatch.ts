@@ -1,5 +1,5 @@
 import { dayText, SLOTS } from "./text";
-import type { Contractor, Point, Text, Ticket } from "./types";
+import type { Contractor, Point, State, Text, Ticket } from "./types";
 
 /**
  * Dispatch in two steps: hard rules decide who MAY do the job, a transparent
@@ -14,7 +14,8 @@ export const FACTORS = Object.keys(WEIGHTS) as Factor[];
 export type Candidate = {
   contractor: Contractor;
   score: number;
-  minutes: number;
+  /** Only when both addresses are on the map. */
+  minutes?: number;
   parts: Record<Factor, number>;
   reasons: Text[];
 };
@@ -44,7 +45,25 @@ function exclusion(c: Contractor, job: Job): Text | null {
   return null;
 }
 
-export function rankContractors(job: Job, at: Point, contractors: Contractor[]) {
+/** Demo visits plus every booked job at a home we can place on the map. */
+export function visitsOf(state: Pick<State, "tickets" | "homes">, c: Contractor) {
+  const booked = state.tickets.filter((t) => t.contractorId === c.id && t.status === "accepted").flatMap((t) => {
+    const at = state.homes.find((h) => h.id === t.homeId)?.at;
+    const slot = SLOTS.find((s) => s.id === t.slotId);
+    return at && slot ? [{ day: slot.day, at, label: t.title }] : [];
+  });
+  return [...c.planned, ...booked];
+}
+
+/**
+ * Distance counts when the home and every suitable contractor have a location.
+ * Otherwise nobody gets points for it, and the other factors make up the score.
+ */
+export function rankContractors(job: Job, at: Point | undefined, contractors: Contractor[]) {
+  const located = Boolean(at) && contractors.every((c) => exclusion(c, job) || c.base);
+  const used = FACTORS.filter((f) => located || (f !== "travel" && f !== "nearby"));
+  const total = used.reduce((sum, f) => sum + WEIGHTS[f], 0);
+  const max = Object.fromEntries(FACTORS.map((f) => [f, used.includes(f) ? Math.round((WEIGHTS[f] / total) * 100) : 0])) as Record<Factor, number>;
   const excluded: Excluded[] = [];
   const candidates: Candidate[] = [];
 
@@ -57,18 +76,18 @@ export function rankContractors(job: Job, at: Point, contractors: Contractor[]) 
 
     const emergency = job.urgency === "emergency";
     const freeDays = new Set(SLOTS.filter((s) => c.freeSlots.includes(s.id)).map((s) => s.day));
-    const nearbyVisit = emergency ? undefined : c.planned.find((p) => freeDays.has(p.day) && km(p.at, at) <= 1);
-    const minutes = travelMinutes(nearbyVisit?.at ?? c.base, at);
+    const nearbyVisit = emergency || !located ? undefined : c.planned.find((p) => freeDays.has(p.day) && km(p.at, at!) <= 1);
+    const minutes = located ? travelMinutes(nearbyVisit?.at ?? c.base!, at!) : undefined;
     const firstDay = emergency ? 0 : Math.min(...freeDays);
 
     const share: Record<Factor, number> = {
-      travel: clamp(1 - (minutes - 4) / 26),
+      travel: minutes === undefined ? 0 : clamp(1 - (minutes - 4) / 26),
       nearby: nearbyVisit ? 1 : 0,
       availability: clamp(1 - firstDay / 5),
       quality: quality(c),
       price: clamp(1 - (c.hourlyRate - 45) / 50),
     };
-    const parts = Object.fromEntries(FACTORS.map((k) => [k, Math.round(share[k] * WEIGHTS[k])])) as Record<Factor, number>;
+    const parts = Object.fromEntries(FACTORS.map((k) => [k, Math.round(share[k] * max[k])])) as Record<Factor, number>;
 
     candidates.push({
       contractor: c,
@@ -76,7 +95,9 @@ export function rankContractors(job: Job, at: Point, contractors: Contractor[]) 
       parts,
       score: FACTORS.reduce((sum, k) => sum + parts[k], 0),
       reasons: [
-        nearbyVisit
+        minutes === undefined
+          ? emergency ? { k: "reason.nowPlain" } : { k: "reason.dayPlain", p: { day: dayText(firstDay) } }
+          : nearbyVisit
           ? { k: "reason.nearby", p: { day: dayText(nearbyVisit.day), min: minutes } }
           : emergency
             ? { k: "reason.now", p: { min: minutes } }
@@ -90,5 +111,5 @@ export function rankContractors(job: Job, at: Point, contractors: Contractor[]) 
   }
 
   candidates.sort((a, b) => b.score - a.score || a.contractor.id.localeCompare(b.contractor.id));
-  return { candidates, excluded };
+  return { candidates, excluded, used, max };
 }

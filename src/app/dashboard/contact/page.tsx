@@ -34,7 +34,7 @@ export default function ContactPage() {
       {state.requests.length > 0 && (
         <Card>
           <CardHeader><CardTitle>{t("contact.mine")}</CardTitle></CardHeader>
-          <CardContent><ul className="divide-y">{state.requests.map((r) => <li key={r.id} className="flex items-start justify-between gap-4 py-3"><span>{say(r.message)}<span className="block text-sm text-muted-foreground">{ago(r.at)}</span></span><Tag tone={r.resolved ? "green" : "blue"}>{t(r.resolved ? "contact.resolved" : "contact.waiting")}</Tag></li>)}</ul></CardContent>
+          <CardContent><ul className="divide-y">{state.requests.map((r) => <li key={r.id} className="flex items-start justify-between gap-4 py-3"><span>{say(r.message)}<span className="block text-sm text-muted-foreground">{ago(r.at)}</span>{r.answer && <span className="mt-2 block rounded-lg bg-accent p-3 whitespace-pre-wrap text-accent-foreground"><span className="font-medium">{s.orgName}:</span> {r.answer}</span>}</span><Tag tone={r.resolved ? "green" : "blue"}>{t(r.resolved ? "contact.resolved" : "contact.waiting")}</Tag></li>)}</ul></CardContent>
         </Card>
       )}
     </div>

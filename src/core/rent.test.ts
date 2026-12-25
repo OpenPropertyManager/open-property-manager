@@ -96,7 +96,9 @@ describe("payments", () => {
     const part = pay(start(), 40000);
     expect(invoice(part, "F-2001").status).toBe("open");
     expect(balanceOf(invoice(part, "F-2001"))).toBe(total - 40000);
-    expect(() => pay(part, total)).toThrow("error.tooMuch");
+    const over = pay(part, total);
+    expect(invoice(over, "F-2001").status).toBe("paid");
+    expect(balanceOf(invoice(over, "F-2001"))).toBe(-40000);
     const paid = pay(part, total - 40000);
     expect(invoice(paid, "F-2001").status).toBe("paid");
     expect(() => pay(paid, 1)).toThrow("error.status");

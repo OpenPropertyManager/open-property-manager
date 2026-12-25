@@ -1,13 +1,15 @@
 import { mayRun } from "./access";
 import { estimateFor, scriptedAgent, STARTERS, type HomeAgent } from "./agent";
 import { checkRow, MAX_ROWS, validDate } from "./csv";
-import { rankContractors } from "./dispatch";
-import { balanceOf, leaseStatus, openCharges } from "./rent";
+import { rankContractors, visitsOf } from "./dispatch";
+import { nextDue } from "./overview";
+import { draftStatement, statementTotal } from "./owners";
+import { balanceOf, increaseChecks, isOverdue, leaseStatus, openCharges, raise, rentAt, chargeFor, cleanIban, validIban } from "./rent";
 import { detectHazard, hazardOf, type Hazard } from "./safety";
-import { defaultRooms } from "./seed";
+import { defaultRooms, layoutRooms } from "./seed";
 import { fold, nextVisit, NOW, SLOTS, slotText } from "./text";
 import type { Key } from "@/i18n/catalog";
-import type { Actor, Command, Contractor, Home, Invoice, Lease, Message, Payment, Slot, State, Text, Ticket, TicketEvent, TicketStatus } from "./types";
+import type { Actor, Command, Contractor, Home, Invoice, Lease, Message, Payment, Slot, Resident, State, Statement, Task, Text, Ticket, TicketEvent, TicketStatus } from "./types";
 
 /**
  * One pure function owns every change: (state, command, who and when) -> state.
@@ -61,12 +63,8 @@ function pay(i: Invoice, payment: Payment): Partial<Invoice> {
   return { payments, ...(i.status === "open" && balanceOf({ ...i, payments }) <= 0 && { status: "paid" as const }) };
 }
 
-/** New homes from an import have no coordinates yet; give them a stable spot on the demo map. */
-function placeOnMap(address: string) {
-  let h = 7;
-  for (const c of address) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return { x: 1.5 + (h % 500) / 100, y: 1 + ((h >>> 9) % 280) / 100 };
-}
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const VISIT = { contractorId: undefined, slotId: undefined, visitOn: undefined };
 
 export function apply(state: State, command: Command, ctx: Context): State {
   const { actor, now } = ctx;
@@ -136,6 +134,9 @@ export function apply(state: State, command: Command, ctx: Context): State {
     if (said.choice === "reply.solved")
       return withTicket(change(t, { status: "closed", quickReplies: [], draft: null }, [event("tenant", { k: "event.answered" })], [from, update("agent.answered")]));
     if (t.human) return withTicket(change(t, { quickReplies: [] }, [], [from]));
+    // A question the agent cannot answer goes to a person, with what the renter asked first.
+    if (said.choice === "reply.toManager" && t.status === "intake")
+      return withTicket(change(t, { status: "awaiting_approval", human: true, description: t.description || text, title: { k: "ticket.questionTitle" }, draft: null, quickReplies: [] }, [event("tenant", { k: "event.sent" })], [from, update("agent.questionSent", { id: t.id })]));
 
     const turn = (ctx.agent ?? scriptedAgent).respond({
       text, choice: said.choice, photo, ticket: t, entries: state.entries,
@@ -200,9 +201,12 @@ export function apply(state: State, command: Command, ctx: Context): State {
       );
     }
 
+    // The renter says if it is solved. A manager can do it when nobody lives there or the renter stays silent.
+    case "ticket.confirm":
     case "ticket.verify": {
       const t = ticketIn(command.ticketId, ["awaiting_tenant"]);
-      const rating = command.rating;
+      const by = command.type === "ticket.verify" ? "tenant" : "manager";
+      const rating = command.type === "ticket.verify" ? command.rating : undefined;
       if (rating !== undefined && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) return refuse("error.rating");
       // One verified outcome per visit. A repair that already came back no longer counts as a first-time fix.
       const firstTime = command.solved && t.reopened === 0;
@@ -213,10 +217,10 @@ export function apply(state: State, command: Command, ctx: Context): State {
         },
       );
       if (command.solved)
-        return withTicket(change(t, { status: "closed", rating }, [event("tenant", { k: "event.solved" })], [update("agent.closed", { id: t.id })]), { contractors });
+        return withTicket(change(t, { status: "closed", rating }, [event(by, { k: "event.solved" })], [update("agent.closed", { id: t.id })]), { contractors });
       return withTicket(
-        change(t, { status: "awaiting_approval", contractorId: undefined, slotId: undefined, visitOn: undefined, completionNote: undefined, rating: undefined, reopened: t.reopened + 1 },
-          [event("tenant", { k: "event.reopened" })], [update("agent.reopened", { id: t.id })]),
+        change(t, { status: "awaiting_approval", ...VISIT, completionNote: undefined, rating: undefined, reopened: t.reopened + 1 },
+          [event(by, { k: "event.reopened" })], [update("agent.reopened", { id: t.id })]),
         { contractors },
       );
     }
@@ -241,14 +245,29 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const t = ticketIn(command.ticketId, ["awaiting_approval"]);
       if (!t.trade) return refuse("error.status");
       if (!t.acknowledged) return refuse("error.acknowledge");
-      const pick = rankContractors(t, find(state.homes, t.homeId).at, state.contractors).candidates.find((c) => c.contractor.id === command.contractorId);
+      const pick = rankContractors(t, find(state.homes, t.homeId).at, state.contractors.map((c) => ({ ...c, planned: visitsOf(state, c) }))).candidates.find((c) => c.contractor.id === command.contractorId);
       if (!pick) return refuse("error.notEligible");
       return withTicket(change(t, { status: "offered", contractorId: pick.contractor.id }, [event("manager", { k: "event.offered", p: { name: pick.contractor.name } })]));
     }
 
     case "ticket.withdraw": {
-      const t = ticketIn(command.ticketId, ["offered"]);
-      return withTicket(change(t, { status: "awaiting_approval", contractorId: undefined }, [event("manager", { k: "event.withdrawn" })]));
+      const t = ticketIn(command.ticketId, ["offered", "accepted"]);
+      const booked = t.status === "accepted";
+      return withTicket(change(t, { status: "awaiting_approval", ...VISIT }, [event("manager", { k: "event.withdrawn" })], booked ? [update("agent.visitOff", { id: t.id })] : []), booked ? { contractors: release(t) } : {});
+    }
+
+    // A renter who phones, or a home where nobody lives.
+    case "ticket.log": {
+      const h = find(state.homes, command.homeId);
+      if (!h.rooms.some((x) => x.id === command.roomId)) return refuse("error.notFound");
+      const description = need(command.description, 1000);
+      const renter = state.residents.find((x) => x.homeId === h.id && x.status === "active");
+      const t: Ticket = {
+        id: `T-${101 + state.tickets.length}`, residentId: renter?.id ?? "", homeId: h.id, title: { k: `trade.${command.trade}` }, description, roomId: command.roomId, trade: command.trade,
+        urgency: command.urgency, why: { k: "whyUrgency.manager" }, needsGasCertificate: command.trade === "heating", estimate: estimateFor(command.trade), status: "awaiting_approval", acknowledged: true, human: false,
+        declinedBy: [], reopened: 0, messages: [], quickReplies: [], draft: null, events: [event("manager", { k: "event.logged" })], createdAt: now, updatedAt: now,
+      };
+      return withTicket(change(t, {}, [], [{ from: "manager", text: description }]));
     }
 
     case "ticket.urgency": {
@@ -278,19 +297,19 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const homes = [...state.homes];
       const leases = [...state.leases];
       const residents = [...state.residents];
-      const taken = new Set(residents.map((r) => r.email.toLowerCase()));
+      const taken = new Set(residents.filter((r) => r.status !== "moved_out").map((r) => r.email.toLowerCase()));
       for (const row of command.rows) {
         if (checkRow(row, taken)) return refuse("error.import");
         taken.add(row.email.toLowerCase());
         const key = (h: Pick<Home, "street" | "number" | "city">) => fold(`${h.street}|${h.number}|${h.city}`);
         let home = homes.find((h) => key(h) === key(row));
         if (!home) {
-          home = { id: `h${nextId()}`, street: row.street, number: row.number, postalCode: row.postalCode, city: row.city, at: placeOnMap(key(row)), rooms: defaultRooms(), assets: [] };
+          home = { id: `h${nextId()}`, street: row.street, number: row.number, postalCode: row.postalCode, city: row.city, rooms: defaultRooms(), assets: [] };
           homes.push(home);
         }
         const id = `r${nextId()}`;
         if (row.rentCents) leases.push({ id: `L-${nextId()}`, residentId: id, homeId: home.id, start: row.leaseStart, end: "", rentCents: row.rentCents, serviceCents: row.serviceCents ?? 0, depositCents: 0, dueDay: 1 });
-        residents.push({ id, name: row.name, email: row.email, phone: row.phone, homeId: home.id, status: "imported", leaseStart: row.leaseStart, lang: "en", contactBy: "email" });
+        residents.push({ id, name: row.name, email: row.email, phone: row.phone, homeId: home.id, status: "imported", leaseStart: row.leaseStart, lang: row.lang ?? "en", contactBy: "email" });
       }
       return done({ homes, residents, leases });
     }
@@ -301,17 +320,77 @@ export function apply(state: State, command: Command, ctx: Context): State {
       return done({ residents: replace(state.residents, r.id, { status: "invited" }) });
     }
     case "resident.moveOut": {
-      find(state.residents, command.residentId);
+      const leaving = find(state.residents, command.residentId);
       const today = now.slice(0, 10);
+      const on = command.on || today;
+      if (!validDate(on)) return refuse("error.dates");
+      if (on > today) {
+        // The lease ends on that day; a task reminds the manager to hand over the home and close the account.
+        const running = state.leases.some((l) => l.residentId === leaving.id && (!l.end || l.end > on) && l.start > on);
+        if (running) return refuse("error.dates");
+        const task: Task = { id: `t${nextId()}`, title: { k: "task.moveOut", p: { name: leaving.name } }, due: on, homeId: leaving.homeId, repeat: "none", done: false };
+        return done({ leases: state.leases.map((l) => (l.residentId === leaving.id && (!l.end || l.end > on) ? { ...l, end: on } : l)), tasks: [...state.tasks, task] });
+      }
       // The lease stops too, so the next rent run charges nothing after today.
       const leases = state.leases.map((l) => (l.residentId === command.residentId && (!l.end || l.end > today) ? { ...l, end: today } : l));
       return done({ residents: replace(state.residents, command.residentId, { status: "moved_out" }), leases });
     }
 
+    // Undoes a mistake. The lease keeps its end date, so rent only continues when a manager changes that.
+    case "resident.restore": {
+      const r = find(state.residents, command.residentId);
+      if (r.status !== "moved_out") return refuse("error.status");
+      if (state.residents.some((x) => x.id !== r.id && x.status !== "moved_out" && x.email.toLowerCase() === r.email.toLowerCase())) return refuse("error.emailUsed");
+      return done({ residents: replace(state.residents, r.id, { status: "active" }) });
+    }
+    case "resident.save": {
+      const r = command.resident;
+      const old = r.id ? find(state.residents, r.id) : undefined;
+      const email = need(r.email, 120);
+      if (!EMAIL.test(email)) return refuse("error.email");
+      if (state.residents.some((x) => x.id !== old?.id && x.status !== "moved_out" && x.email.toLowerCase() === email.toLowerCase())) return refuse("error.emailUsed");
+      if (!validDate(r.leaseStart)) return refuse("error.dates");
+      find(state.homes, r.homeId);
+      // Repairs, leases and invoices belong to the home where they happened.
+      if (old && old.homeId !== r.homeId && [state.leases, state.tickets].some((list: { residentId: string }[]) => list.some((x) => x.residentId === old.id))) return refuse("error.homeInUse");
+      const fields = { name: need(r.name, 120), email, phone: clip(r.phone, 30), homeId: r.homeId, leaseStart: r.leaseStart, lang: r.lang };
+      if (old) return done({ residents: replace(state.residents, old.id, fields) });
+      const made: Resident = { id: `r${nextId()}`, ...fields, status: "imported", contactBy: "email" };
+      return done({ residents: [...state.residents, made] });
+    }
+    case "resident.remove": {
+      const r = find(state.residents, command.residentId);
+      if (r.status === "active" || [state.invoices, state.tickets, state.requests].some((list: { residentId: string }[]) => list.some((x) => x.residentId === r.id))) return refuse("error.inUse");
+      return done({ residents: state.residents.filter((x) => x.id !== r.id), leases: state.leases.filter((l) => l.residentId !== r.id) });
+    }
+
     case "home.save": {
       const h = command.home;
+      const fields = { street: need(h.street, 80), number: need(h.number, 12), postalCode: need(h.postalCode, 12), city: need(h.city, 60) };
+      const key = (x: typeof fields) => fold(`${x.street}|${x.number}|${x.city}`);
+      if (state.homes.some((x) => x.id !== h.id && key(x) === key(fields))) return refuse("error.homeExists");
+      if (!h.id) return done({ homes: [...state.homes, { id: `h${nextId()}`, ...fields, rooms: defaultRooms(), assets: [] }] });
       find(state.homes, h.id);
-      return done({ homes: replace(state.homes, h.id, { street: need(h.street, 80), number: need(h.number, 12), postalCode: need(h.postalCode, 12), city: need(h.city, 60) }) });
+      return done({ homes: replace(state.homes, h.id, fields) });
+    }
+    case "home.remove": {
+      const h = find(state.homes, command.homeId);
+      if ([state.residents, state.leases, state.tickets, state.tasks].some((list: { homeId?: string }[]) => list.some((x) => x.homeId === h.id))) return refuse("error.inUse");
+      return done({ homes: state.homes.filter((x) => x.id !== h.id) });
+    }
+    case "home.rooms": {
+      const h = find(state.homes, command.homeId);
+      if (!command.rooms.length || command.rooms.length > 12) return refuse("error.rooms");
+      const rooms = layoutRooms(command.rooms.map((x) => {
+        const old = h.rooms.find((y) => y.id === x.id);
+        const name = clip(x.name, 40);
+        if (!name && !old) return refuse("error.required");
+        // An empty name keeps the old one, which may be translated.
+        return { id: old?.id ?? `room${nextId()}`, name: name || old!.name };
+      }));
+      if (new Set(rooms.map((x) => x.id)).size !== rooms.length) return refuse("error.rooms");
+      const assets = h.assets.map((a) => (rooms.some((x) => x.id === a.roomId) ? a : { ...a, roomId: rooms[0].id }));
+      return done({ homes: replace(state.homes, h.id, { rooms, assets }) });
     }
     case "home.plan":
       find(state.homes, command.homeId);
@@ -333,14 +412,16 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const c = command.contractor;
       if (!c.trades.length) return refuse("error.trade");
       if (!(c.hourlyRate >= 1 && c.hourlyRate <= 500)) return refuse("error.amount");
-      const fields = { name: need(c.name, 80), trades: c.trades, gasCertified: c.gasCertified, roundTheClock: c.roundTheClock, hourlyRate: Math.round(c.hourlyRate) };
+      const email = clip(c.email ?? "", 120);
+      if (email && !EMAIL.test(email)) return refuse("error.email");
+      const fields = { email, phone: clip(c.phone ?? "", 30), name: need(c.name, 80), trades: c.trades, gasCertified: c.gasCertified, roundTheClock: c.roundTheClock, hourlyRate: Math.round(c.hourlyRate) };
       if (c.id) {
         find(state.contractors, c.id);
         return done({ contractors: replace(state.contractors, c.id, fields) });
       }
       return done({
         contractors: [...state.contractors, {
-          id: `c${nextId()}`, ...fields, base: placeOnMap(fields.name), planned: [], freeSlots: ["0-pm", "2-am", "3-pm"],
+          id: `c${nextId()}`, ...fields, planned: [], freeSlots: ["0-pm", "2-am", "3-pm"],
           visits: 0, firstTimeFixes: 0, ratingSum: 0, ratingCount: 0, archived: false,
         }],
       });
@@ -356,7 +437,9 @@ export function apply(state: State, command: Command, ctx: Context): State {
       if (r.status === "moved_out" || !validDate(command.due) || !validDate(`${command.month}-01`)) return refuse("error.required");
       const lines = command.lines.map((l) => ({ label: need(l.label, 60), cents: l.cents }));
       if (!lines.length || lines.length > 10 || lines.some((l) => !(Number.isInteger(l.cents) && l.cents > 0 && l.cents <= 10_000_000))) return refuse("error.amount");
-      return done({ invoices: [{ id: `F-${3000 + nextId()}`, residentId: r.id, month: command.month, due: command.due, lines, status: "open", remindedAt: [] }, ...state.invoices] });
+      const lease = command.rent ? state.leases.find((l) => l.residentId === r.id && chargeFor(l, command.month)) : undefined;
+      if (command.rent && state.invoices.some((i) => i.month === command.month && i.residentId === r.id && i.status !== "cancelled" && (i.rent || i.leaseId))) return refuse("error.alreadyCharged");
+      return done({ invoices: [{ id: `F-${3000 + nextId()}`, residentId: r.id, month: command.month, due: command.due, lines, status: "open", remindedAt: [], ...(command.rent && { rent: true }), ...(lease && { leaseId: lease.id }) }, ...state.invoices] });
     }
     case "lease.save": {
       const l = command.lease;
@@ -373,7 +456,21 @@ export function apply(state: State, command: Command, ctx: Context): State {
         id: old?.id ?? `L-${nextId()}`, residentId: r.id, homeId: old?.homeId ?? r.homeId, start: l.start, end: l.end,
         rentCents: l.rentCents, serviceCents: l.serviceCents, depositCents: l.depositCents, dueDay: l.dueDay,
       };
+      if (old?.increases) {
+        const today = now.slice(0, 10);
+        if (l.rentCents === rentAt(old, today)) Object.assign(saved, { rentCents: old.rentCents, increases: old.increases });
+        else {
+          // A new rent now: announced percentages apply to it.
+          let rent = l.rentCents;
+          saved.increases = old.increases.filter((i) => i.from > today).map((i) => ({ ...i, rentCents: (rent = raise(rent, i.bp)) }));
+        }
+      }
       return done({ leases: old ? replace(state.leases, saved.id, saved) : [saved, ...state.leases] });
+    }
+    case "lease.remove": {
+      const l = find(state.leases, command.leaseId);
+      if (state.invoices.some((i) => i.leaseId === l.id)) return refuse("error.inUse");
+      return done({ leases: state.leases.filter((x) => x.id !== l.id) });
     }
     case "rent.run": {
       const charges = openCharges(state, command.month).filter((c) => command.leaseIds.includes(c.lease.id));
@@ -388,19 +485,91 @@ export function apply(state: State, command: Command, ctx: Context): State {
       for (const row of command.rows) {
         if (row.bankId && known.has(row.bankId)) continue; // this bank line was imported before
         const i = find(invoices, row.invoiceId);
-        if (i.status === "paid") return refuse("error.status");
+        if (i.status === "paid" || i.status === "cancelled") return refuse("error.status");
         if (!validDate(row.on) || row.on > new Date(Date.parse(now) + 864e5).toISOString().slice(0, 10)) return refuse("error.dates");
-        if (!(Number.isInteger(row.cents) && row.cents > 0)) return refuse("error.amount");
-        if (row.cents > balanceOf(i)) return refuse("error.tooMuch");
-        invoices = replace(invoices, i.id, pay(i, { id: `p${nextId()}`, cents: row.cents, on: row.on, reference: clip(row.reference, 120), ...(row.bankId && { bankId: row.bankId }) }));
+        // Paying too much happens. The invoice then shows what the renter can get back.
+        if (!(Number.isInteger(row.cents) && row.cents > 0 && row.cents <= 10_000_000)) return refuse("error.amount");
+        invoices = replace(invoices, i.id, pay(i, { id: `p${nextId()}`, cents: row.cents, on: row.on, reference: clip(row.reference, 120), ...(row.bankId && { bankId: row.bankId }), ...(row.iban && validIban(row.iban) && { iban: row.iban }) }));
       }
       return invoices === state.invoices ? state : done({ invoices });
     }
     case "payment.remove": {
       const i = find(state.invoices, command.invoiceId);
       if (!i.payments?.some((p) => p.id === command.paymentId)) return refuse("error.notFound");
-      return done({ invoices: replace(state.invoices, i.id, { payments: i.payments.filter((p) => p.id !== command.paymentId), status: i.status === "paid" ? "open" : i.status }) });
+      const payments = i.payments.filter((p) => p.id !== command.paymentId);
+      return done({ invoices: replace(state.invoices, i.id, { payments, status: i.status === "paid" && balanceOf({ ...i, payments }) > 0 ? "open" : i.status }) });
     }
+    case "rent.increase": {
+      const { from, bp } = command;
+      if (!validDate(from) || !from.endsWith("-01") || from <= now.slice(0, 10)) return refuse("error.raiseDate");
+      if (!(Number.isInteger(bp) && bp >= 1 && bp <= 2500)) return refuse("error.percent");
+      const checks = increaseChecks(state, from, bp).filter((c) => command.leaseIds.includes(c.lease.id));
+      if (!checks.length || checks.length !== new Set(command.leaseIds).size || checks.some((c) => c.blocked)) return refuse("error.raise");
+      const to = new Map(checks.map((c) => [c.lease.id, c.to]));
+      return done({ leases: state.leases.map((l) => (to.has(l.id) ? { ...l, increases: [...(l.increases ?? []), { from, bp, rentCents: to.get(l.id)!, at: now }] } : l)) });
+    }
+    case "rent.increase.cancel": {
+      const l = find(state.leases, command.leaseId);
+      const last = l.increases?.at(-1);
+      if (last?.from !== command.from) return refuse("error.notFound");
+      if (last.from <= now.slice(0, 10) || state.invoices.some((i) => i.leaseId === l.id && i.month >= last.from.slice(0, 7))) return refuse("error.raiseCharged");
+      return done({ leases: replace(state.leases, l.id, { increases: l.increases!.slice(0, -1) }) });
+    }
+    case "invoices.remind": {
+      // Everyone who is late and has had no reminder in the last three days.
+      const due = state.invoices.filter((i) => command.invoiceIds.includes(i.id) && isOverdue(i, now.slice(0, 10)) && !(i.remindedAt.length && Date.parse(now) - Date.parse(i.remindedAt.at(-1)!) < 3 * 864e5));
+      if (!due.length) return refuse("error.nobodyLate");
+      return done({ invoices: state.invoices.map((i) => (due.includes(i) ? { ...i, remindedAt: [...i.remindedAt, now] } : i)) });
+    }
+
+    // ---- manager: owners and tasks
+    case "owner.save": {
+      const o = command.owner;
+      const old = o.id ? find(state.owners, o.id) : undefined;
+      const email = need(o.email, 120).toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return refuse("error.email");
+      if (state.owners.some((x) => x.id !== old?.id && x.email === email)) return refuse("error.emailTaken");
+      if (!(Number.isInteger(o.feeBp) && o.feeBp >= 0 && o.feeBp <= 5000)) return refuse("error.percent");
+      if (!validDate(o.since)) return refuse("error.dates");
+      if (command.homeIds.some((id) => !state.homes.some((h) => h.id === id))) return refuse("error.notFound");
+      const saved = { id: old?.id ?? `o${nextId()}`, name: need(o.name, 80), email, feeBp: o.feeBp, since: o.since, archived: old?.archived ?? false };
+      const homes = state.homes.map((h) => {
+        const mine = command.homeIds.includes(h.id);
+        return mine === (h.ownerId === saved.id) ? h : { ...h, ownerId: mine ? saved.id : undefined };
+      });
+      return done({ owners: old ? replace(state.owners, saved.id, saved) : [...state.owners, saved], homes });
+    }
+    case "owner.archive":
+      find(state.owners, command.ownerId);
+      return done({ owners: replace(state.owners, command.ownerId, { archived: command.archived }) });
+    case "statement.publish": {
+      find(state.owners, command.ownerId);
+      const { ownerId, month } = command;
+      if (!validDate(`${month}-01`) || month > now.slice(0, 7)) return refuse("error.dates");
+      if (state.statements.some((s) => s.ownerId === ownerId && s.month >= month)) return refuse("error.statementExists");
+      const lines = draftStatement(state, ownerId, month);
+      if (!lines.length) return refuse("error.statementEmpty");
+      // Someone may have changed a payment while this was on screen.
+      if (statementTotal({ lines }) !== command.totalCents) return refuse("error.statementChanged");
+      const statement: Statement = { id: `S-${nextId()}`, ownerId, month, at: now, lines };
+      return done({ statements: [statement, ...state.statements] });
+    }
+    case "task.save": {
+      const x = command.task;
+      const old = x.id ? find(state.tasks, x.id) : undefined;
+      if (!validDate(x.due)) return refuse("error.dates");
+      if (x.homeId) find(state.homes, x.homeId);
+      const saved: Task = { ...old, id: old?.id ?? `t${nextId()}`, title: need(x.title, 120), due: x.due, homeId: x.homeId, repeat: x.repeat, done: false };
+      return done({ tasks: old ? replace(state.tasks, saved.id, saved) : [...state.tasks, saved] });
+    }
+    case "task.done": {
+      const x = find(state.tasks, command.taskId);
+      if (x.done) return refuse("error.status");
+      const today = now.slice(0, 10);
+      return done({ tasks: replace(state.tasks, x.id, x.repeat === "none" ? { done: true, lastDone: today } : { due: nextDue(x.due, x.repeat, today), lastDone: today }) });
+    }
+    case "task.remove":
+      return done({ tasks: state.tasks.filter((x) => x.id !== command.taskId) });
     case "invoice.remind": {
       const i = find(state.invoices, command.invoiceId);
       if (i.status !== "open") return refuse(i.status === "disputed" ? "error.disputed" : "error.status");
@@ -411,6 +580,20 @@ export function apply(state: State, command: Command, ctx: Context): State {
     case "invoice.paid": {
       const i = find(state.invoices, command.invoiceId);
       return i.status === "open" ? done({ invoices: replace(state.invoices, i.id, pay(i, { id: `p${nextId()}`, cents: balanceOf(i), on: now.slice(0, 10), reference: "" })) }) : refuse("error.status");
+    }
+    case "invoice.cancel": {
+      const i = find(state.invoices, command.invoiceId);
+      if (i.status !== "open") return refuse(i.status === "disputed" ? "error.disputeFirst" : "error.status");
+      if (i.payments?.length) return refuse("error.hasPayments");
+      return done({ invoices: replace(state.invoices, i.id, { status: "cancelled", cancelled: { reason: need(command.reason, 280), at: now } }) });
+    }
+    case "invoice.lower": {
+      const i = find(state.invoices, command.invoiceId);
+      if (i.status !== "open" && i.status !== "paid") return refuse(i.status === "disputed" ? "error.disputeFirst" : "error.status");
+      const total = i.lines.reduce((sum, l) => sum + l.cents, 0);
+      if (!(Number.isInteger(command.cents) && command.cents > 0 && command.cents <= total)) return refuse("error.amount");
+      const lines = [...i.lines, { label: { k: "line.correctionFor" as const, p: { reason: need(command.reason, 120) } }, cents: -command.cents }];
+      return done({ invoices: replace(state.invoices, i.id, { lines, ...(i.status === "open" && balanceOf({ ...i, lines }) <= 0 && { status: "paid" as const }) }) });
     }
     case "invoice.resolve": {
       const i = find(state.invoices, command.invoiceId);
@@ -436,7 +619,12 @@ export function apply(state: State, command: Command, ctx: Context): State {
     case "bill.decide": {
       const b = find(state.bills, command.billId);
       if (b.status !== "review") return refuse("error.status");
-      return done({ bills: replace(state.bills, b.id, { status: command.approved ? "approved" : "rejected" }) });
+      return done({ bills: replace(state.bills, b.id, command.approved ? { status: "approved", reason: undefined } : { status: "rejected", reason: need(command.reason ?? "", 280) }) });
+    }
+    case "bill.paid": {
+      const b = find(state.bills, command.billId);
+      if (b.status !== "approved") return refuse("error.status");
+      return done({ bills: replace(state.bills, b.id, { status: "paid" }) });
     }
 
     // ---- manager: knowledge, requests, settings
@@ -450,11 +638,16 @@ export function apply(state: State, command: Command, ctx: Context): State {
     }
     case "entry.remove":
       return done({ entries: state.entries.filter((e) => e.id !== command.entryId) });
+    case "request.answer":
+      find(state.requests, command.requestId);
+      return done({ requests: replace(state.requests, command.requestId, { resolved: true, answer: need(command.answer, 1000) }) });
     case "request.resolve":
       return done({ requests: replace(state.requests, command.requestId, { resolved: command.resolved }) });
     case "settings.save": {
       const s = command.settings;
-      return done({ settings: { orgName: need(s.orgName, 80), email: need(s.email, 120), phone: need(s.phone, 40), address: need(s.address, 160) } });
+      const iban = cleanIban(s.iban ?? "");
+      if (iban && !validIban(iban)) return refuse("error.iban");
+      return done({ settings: { iban, orgName: need(s.orgName, 80), email: need(s.email, 120), phone: need(s.phone, 40), address: need(s.address, 160) } });
     }
 
     // ---- contractor
@@ -479,6 +672,25 @@ export function apply(state: State, command: Command, ctx: Context): State {
         change(t, { status: "accepted", slotId: command.slotId, visitOn }, [event("contractor", { k: "event.accepted", p: { when } })], [update("agent.booked", { name: contractor.name, when, id: t.id })]),
         { contractors },
       );
+    }
+    case "job.reschedule": {
+      const t = ticketIn(command.ticketId, ["accepted"]);
+      const contractor = find(state.contractors, actor.id);
+      if (!bookableSlots(t, contractor).some((s) => s.id === command.slotId && s.id !== NOW.id)) return refuse("error.slot");
+      const contractors = replace(release(t), actor.id, { freeSlots: find(release(t), actor.id).freeSlots.filter((x) => x !== command.slotId) });
+      const visitOn = nextVisit(command.slotId, now);
+      const when = slotText(command.slotId, visitOn);
+      return withTicket(change(t, { slotId: command.slotId, visitOn }, [event("contractor", { k: "event.moved", p: { when } })], [update("agent.moved", { name: contractor.name, when, id: t.id })]), { contractors });
+    }
+    case "job.cancel": {
+      const t = ticketIn(command.ticketId, ["accepted"]);
+      return withTicket(change(t, { status: "awaiting_approval", ...VISIT, declinedBy: [...t.declinedBy, actor.id] }, [event("contractor", { k: "event.jobOff", p: { reason: need(command.reason, 280) } })], [update("agent.visitOff", { id: t.id })]), { contractors: release(t) });
+    }
+    case "bill.correct": {
+      const b = find(state.bills, command.billId);
+      if (b.status !== "review" && b.status !== "rejected") return refuse("error.status");
+      if (!(Number.isInteger(command.cents) && command.cents > 0 && command.cents <= 1_000_000)) return refuse("error.amount");
+      return done({ bills: replace(state.bills, b.id, { cents: command.cents, reference: need(command.reference, 40), status: "review", reason: undefined }) });
     }
     case "job.complete": {
       const t = ticketIn(command.ticketId, ["accepted"]);
