@@ -70,14 +70,14 @@ async function take(lang: Lang) {
   await quiet(page);
   await save(card, "assign", 1200);
 
-  page = await open(1100, 900, "tenant");
+  page = await open(1000, 900, "tenant");
   await chat(page, "starter.gas");
   const steps = page.locator('[role="log"] ol').last();
   await steps.waitFor();
   await quiet(page);
   const log = (await page.locator('[role="log"]').boundingBox())!;
   const end = (await steps.boundingBox())!;
-  await save(page, "safety", 1200, { x: log.x, y: log.y, width: Math.min(log.width, 680), height: end.y + end.height + 36 - log.y });
+  await save(page, "safety", 1200, { x: log.x, y: log.y, width: log.width, height: end.y + end.height + 36 - log.y });
 }
 
 async function banner() {
