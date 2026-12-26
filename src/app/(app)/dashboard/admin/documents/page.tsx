@@ -57,7 +57,7 @@ export default function DocumentsAdminPage() {
       <Tabs defaultValue="documents">
         <TabsList><TabsTrigger value="documents">{t("doc.title")} ({state.documents.length})</TabsTrigger><TabsTrigger value="templates">{t("tplp.title")} ({templates.length})</TabsTrigger></TabsList>
         <TabsContent value="documents" className="mt-4 space-y-4">
-          <div className="flex flex-wrap items-center gap-3"><SearchInput value={query} onChange={setQuery} label={t("doc.search")} /><div className="w-44"><Choice id="kind" label={t("doc.kind")} value={kind} onChange={setKind} options={[["all", t("phase.all")], ...DOC_KINDS.map((k) => [k, t(`docKind.${k}`)] as const)]} /></div></div>
+          <div className="flex flex-wrap items-center gap-3"><SearchInput value={query} onChange={setQuery} label={t("doc.search")} /><div className="w-44 max-sm:w-32"><Choice id="kind" label={t("doc.kind")} value={kind} onChange={setKind} options={[["all", t("phase.all")], ...DOC_KINDS.map((k) => [k, t(`docKind.${k}`)] as const)]} /></div></div>
           <Card className="py-2"><CardContent className="px-3 md:px-6">
             {list.length === 0 ? <Empty>{t(state.documents.length ? "common.noResults" : "doc.empty")}</Empty> : (
               <ul className="divide-y">{shown.map((d) => (

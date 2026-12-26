@@ -86,6 +86,27 @@ test("a new organisation: manager, renter and contractor with their own accounts
   await renter.getByRole("link", { name: "My Invoices" }).first().click();
   await expect(renter.getByText("€985.50").first()).toBeVisible();
 
+  // ...and pays it online. The provider tells the server, twice.
+  await renter.getByRole("button", { name: "Pay now" }).click();
+  await expect(renter.getByText(/Thank you, invoice .* is paid/)).toBeVisible({ timeout: 15_000 });
+
+  // A shared file reaches the renter, and nobody who is signed out.
+  await page.getByRole("link", { name: "Documents", exact: true }).click();
+  await page.getByRole("button", { name: "Upload a file" }).click();
+  await page.getByLabel("File", { exact: true }).setInputFiles({ name: "House rules.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 rules") });
+  await page.getByLabel("Belongs to").selectOption({ label: "Renter: Lotte Vermeer" });
+  await page.getByLabel("The renter can see it").check();
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("link", { name: "Open file" })).toBeVisible();
+  const fetched = renter.waitForResponse(/\/api\/files\//);
+  await renter.goto("/dashboard/documents");
+  await renter.getByRole("link", { name: /House rules/ }).click();
+  await expect(renter.getByRole("link", { name: "Open file" })).toBeVisible();
+  const file = await fetched;
+  expect(file.headers()).toMatchObject({ "content-disposition": "attachment", "x-content-type-options": "nosniff" });
+  const stranger = await browser.newContext(context);
+  expect((await stranger.request.get(file.url())).status()).toBe(403);
+
   // Another organisation starts empty and cannot open this ticket.
   const other = await (await browser.newContext(context)).newPage();
   await accept(other, linkIn(setup("--org", "Other Homes", "--email", `other-${run}@example.com`)));
@@ -115,6 +136,10 @@ test("a new organisation: manager, renter and contractor with their own accounts
 test("the server refuses strangers, other sites and unused login features", async ({ request }) => {
   expect((await request.get("/api/state")).status()).toBe(403);
   expect((await request.post("/api/command", { data: { type: "ticket.submit", ticketId: "T-101" } })).status()).toBe(403);
+  expect((await request.post("/api/files", { data: "%PDF-" })).status()).toBe(403);
+  expect((await request.get("/api/files/x")).status()).toBe(403);
+  expect((await request.post("/api/payments", { data: { invoiceId: "F-1" } })).status()).toBe(403);
+  expect((await request.post("/api/payments/webhook", { form: { id: "tr_unknown" } })).status()).toBe(200);
   expect((await request.post("/api/invitations", { data: { role: "tenant", personId: "r1" } })).status()).toBe(403);
   expect((await request.post("/api/auth/sign-up/email", { data: { email: "x@example.com", password: PASSWORD, name: "x" } })).status()).toBe(404);
   expect((await request.post("/api/auth/sign-in/email", { data: {}, headers: { origin: "https://example.com" } })).status()).toBe(403);

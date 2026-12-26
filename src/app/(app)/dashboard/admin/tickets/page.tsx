@@ -57,7 +57,7 @@ export default function AdminTicketsPage() {
       <Card>
         <CardHeader className="gap-4">
           <SearchInput value={query} onChange={setQuery} label={t("tickets.search")} />
-            <TabsList className="h-auto flex-wrap">{TABS.map((p) => <TabsTrigger key={p} value={p}>{t(`phase.${p}`)} ({all.filter((x) => inTab(x, p)).length})</TabsTrigger>)}</TabsList>
+            <TabsList>{TABS.map((p) => <TabsTrigger key={p} value={p}>{t(`phase.${p}`)} ({all.filter((x) => inTab(x, p)).length})</TabsTrigger>)}</TabsList>
         </CardHeader>
         <CardContent className="px-3 md:px-6">
           <TabsContent value={tab}>

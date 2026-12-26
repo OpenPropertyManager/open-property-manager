@@ -132,17 +132,17 @@ export default function AdminInvoicesPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t("ainv.title")} subtitle={t("ainv.subtitle")}><Button variant="outline" onClick={() => setDialog("new")}><Plus />{t("ainv.new")}</Button><Button variant="outline" onClick={() => setDialog("ledger")}><Download />{t("ledger.open")}</Button><Button variant="outline" onClick={() => setDialog("bank")}><FileSpreadsheet />{t("bank.open")}</Button><Button onClick={() => setDialog("run")}><CalendarPlus />{t("run.open")}</Button></PageHeader>
-      <div className="grid grid-cols-2 gap-4 @3xl/main:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 max-md:gap-2 @3xl/main:grid-cols-4">
         <StatCard title={t("ainv.received")} value={money(totals.received)} sub={t("ainv.receivedSub", { amount: money(totals.charged), month: month(today.slice(0, 7)) })} icon={HandCoins} tone="text-green-500" />
         <StatCard title={t("ainv.openAmount")} value={money(totals.outstanding)} sub={month(today.slice(0, 7))} icon={Receipt} />
         <StatCard title={t("ainv.overdue")} value={money(totals.overdue)} sub={t("ainv.overdueSub", { n: totals.late })} icon={Clock} tone="text-red-500" />
         <StatCard title={t("ainv.waiting")} value={questions + review.length} sub={t("ainv.waitingSub", { q: questions, b: review.length })} icon={questions ? CircleHelp : Wrench} tone="text-yellow-500" />
       </div>
       <Tabs defaultValue="rent">
-        <TabsList className="h-auto flex-wrap"><TabsTrigger value="rent">{t("ainv.rent")} ({invoices.length})</TabsTrigger><TabsTrigger value="bills">{t("ainv.bills")} ({bills.length})</TabsTrigger><TabsTrigger value="service">{t("svc.title")}</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="rent">{t("ainv.rent")} ({invoices.length})</TabsTrigger><TabsTrigger value="bills">{t("ainv.bills")} ({bills.length})</TabsTrigger><TabsTrigger value="service">{t("svc.title")}</TabsTrigger></TabsList>
         <TabsContent value="service" className="mt-4"><ServiceCosts /></TabsContent>
         <TabsContent value="rent" className="mt-4 space-y-4">
-          <div className="flex flex-wrap items-center gap-3"><SearchInput value={query} onChange={setQuery} label={t("ainv.search")} /><div className="w-44"><Choice id="filter" label={t("common.status")} value={filter} onChange={setFilter} options={[["all", t("phase.all")], ["late", t("invStatus.overdue")], ...(["open", "disputed", "paid", "cancelled"] as const).map((x) => [x, t(`invStatus.${x}`)] as const)]} /></div>
+          <div className="flex flex-wrap items-center gap-3"><SearchInput value={query} onChange={setQuery} label={t("ainv.search")} /><div className="w-44 max-sm:w-32"><Choice id="filter" label={t("common.status")} value={filter} onChange={setFilter} options={[["all", t("phase.all")], ["late", t("invStatus.overdue")], ...(["open", "disputed", "paid", "cancelled"] as const).map((x) => [x, t(`invStatus.${x}`)] as const)]} /></div>
           {late.length > 0 && <Button variant="outline" disabled={busy} onClick={async () => { if (await send({ type: "invoices.remind", invoiceIds: late.map((i) => i.id) })) toast.success(t("ainv.remindedAll")); }}><BellRing />{t("ainv.remindAll")} ({late.length})</Button>}</div>
           <Card><CardContent className="px-3 md:px-6">
             {found.length === 0 ? <Empty>{t(invoices.length ? "common.noResults" : "inv.empty")}</Empty> : (

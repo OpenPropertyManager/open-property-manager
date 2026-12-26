@@ -15,23 +15,23 @@ What property management software usually does, and where Open Property Manager 
 | AI for renters | Yes | Not mentioned | Separate app | Not mentioned | Not mentioned |
 | Fixed safety rules in the chat | Yes | Not mentioned | Not mentioned | Not mentioned | Not mentioned |
 | Rent increases | Yes | Not mentioned | Not mentioned | Not mentioned | Yes |
-| Lease and letter templates | **Not yet** | Not mentioned | Not mentioned | Yes | Beta |
+| Lease and letter templates | Yes | Not mentioned | Not mentioned | Yes | Beta |
 | Direct bank link | **Not yet** | No | Not mentioned | Not mentioned | Paid add-on |
 
 ## What is missing here
 
-- **Documents.** You can't store a signed lease or make a letter from a template.
-- **Online payments and a direct bank link.** You import a bank file yourself.
-- **Settling service costs** at the end of the year.
-- **Inspections** at move-in and move-out.
-- **Late fees, several renters on one lease, and full accounting.** Commercial suites such as Buildium and AppFolio offer accounting. Export to an accountant is not here either.
+- **A direct bank link.** You import a bank file yourself. A link needs a contract with a licensed provider.
+- **Full accounting.** You can export invoices, payments and bills for your accountant. Commercial suites such as Buildium and AppFolio do the bookkeeping too.
+- **Certified electronic signatures.** Signing here means typing your name while signed in.
+- **Automatic refunds and direct debit.** Renters can pay online through Mollie, one invoice at a time.
+- **Tools for privacy requests**, such as export and deletion per renter.
 - **Proof in practice.** The others have users. This project has none yet.
 
 The [roadmap](../ROADMAP.md) shows what comes first.
 
 ## Choose something else if
 
-- you need payments collected online today: choose a commercial product
+- you want rent collected by direct debit, or full bookkeeping: choose a commercial product
 - you manage large apartment buildings with many staff: look at Condo
 - you only want a rent ledger: OpenProperty is smaller
 - you want a website for listings: see [PropertyWebBuilder](https://github.com/etewiah/property_web_builder)

@@ -82,7 +82,7 @@ export function ContractorAssignment({ ticket, home }: { ticket: Ticket; home: H
                 <legend className="sr-only">{t("assign.title")}</legend>
                 {candidates.map((c, i) => <CandidateCard key={c.contractor.id} c={c} used={used} max={max} badge={i > 0 ? undefined : t(candidates.length === 1 ? "assign.only" : "assign.best")} active={c.contractor.id === selected} onSelect={() => setChosen(c.contractor.id)} />)}
               </fieldset>
-              {pick && <Button className="h-auto min-h-10 w-full whitespace-normal" disabled={busy} onClick={() => send({ type: "ticket.offer", ticketId: ticket.id, contractorId: pick.contractor.id })}>{t("assign.offer", { name: pick.contractor.name })}</Button>}
+              {pick && <Button className="h-auto min-h-10 max-md:h-auto max-md:min-h-11 w-full whitespace-normal" disabled={busy} onClick={() => send({ type: "ticket.offer", ticketId: ticket.id, contractorId: pick.contractor.id })}>{t("assign.offer", { name: pick.contractor.name })}</Button>}
             </div>
           </div>
         )}

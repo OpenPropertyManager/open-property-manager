@@ -16,24 +16,25 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-        {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
+        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
+        {subtitle && <p className="text-muted-foreground max-md:text-sm">{subtitle}</p>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {/* On a phone the actions are one row you can push aside, with the main one first. */}
+      {children && <div className="no-scrollbar flex flex-wrap items-center gap-2 max-sm:-mx-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-3 max-sm:py-1 max-sm:[&>*:last-child]:-order-1">{children}</div>}
     </div>
   );
 }
 
 export function StatCard({ title, value, sub, icon: Icon, tone }: { title: string; value: ReactNode; sub: string; icon: LucideIcon; tone?: string }) {
   return (
-    <Card className="gap-2 py-5">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
+    <Card className="gap-2 py-5 max-md:gap-0 max-md:py-3">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 max-md:px-3">
+        <CardTitle className="text-sm font-medium max-md:text-xs">{title}</CardTitle>
         <Icon aria-hidden className={cn("h-4 w-4 text-muted-foreground", tone)} />
       </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold tabular-nums">{value}</div>
-        <p className="text-xs text-muted-foreground">{sub}</p>
+      <CardContent className="max-md:px-3">
+        <div className="text-2xl font-bold tabular-nums max-md:text-xl">{value}</div>
+        <p className="text-xs text-muted-foreground max-md:truncate">{sub}</p>
       </CardContent>
     </Card>
   );
@@ -41,8 +42,8 @@ export function StatCard({ title, value, sub, icon: Icon, tone }: { title: strin
 
 export function SearchInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   return (
-    <div className="relative w-full max-w-sm">
-      <Search aria-hidden className="absolute top-2.5 left-2 h-4 w-4 text-muted-foreground" />
+    <div className="relative min-w-0 flex-1 basis-40 sm:max-w-sm">
+      <Search aria-hidden className="absolute top-1/2 left-2.5 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
       <Input type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className="pl-8" />
     </div>
   );
@@ -61,7 +62,7 @@ export function Field({ id, label, help, children }: { id: string; label: string
 /** The browser's own list: works on every phone and stays usable with hundreds of options. */
 export function Choice({ id, options, value, initial, onChange, label }: { id: string; options: readonly (readonly [string, string])[]; value?: string; initial?: string; onChange?: (v: string) => void; label?: string }) {
   return (
-    <select id={id} name={id} aria-label={label} className="h-9 w-full min-w-0 rounded-md border border-input bg-card px-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm" {...(onChange ? { value, onChange: (e) => onChange(e.target.value) } : { defaultValue: initial })}>
+    <select id={id} name={id} aria-label={label} className="h-9 w-full min-w-0 rounded-md border border-input bg-card px-2 max-md:h-11 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm" {...(onChange ? { value, onChange: (e) => onChange(e.target.value) } : { defaultValue: initial })}>
       {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
     </select>
   );
@@ -70,7 +71,7 @@ export function Choice({ id, options, value, initial, onChange, label }: { id: s
 /** A checkbox with its text, large enough for a thumb. */
 export function Check({ checked, onChange, disabled, children }: { checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; children: ReactNode }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm sm:min-h-9">
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm sm:min-h-9 max-md:min-h-11">
       <input type="checkbox" className="size-5 shrink-0 accent-primary sm:size-4" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /><span>{children}</span>
     </label>
   );
@@ -93,7 +94,7 @@ const TONES = {
   gray: "border-gray-300 bg-gray-100 text-gray-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200",
 } as const;
 export type Tone = keyof typeof TONES;
-export const Tag = ({ tone, children }: { tone: Tone; children: ReactNode }) => <Badge variant="outline" className={TONES[tone]}>{children}</Badge>;
+export const Tag = ({ tone, children }: { tone: Tone; children: ReactNode }) => <Badge variant="outline" className={cn("max-w-full shrink text-left whitespace-normal", TONES[tone])}>{children}</Badge>;
 
 export function StatusBadge({ ticket }: { ticket: Ticket }) {
   const { t } = useApp();

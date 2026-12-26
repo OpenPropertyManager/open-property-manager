@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { fakePay } from "../../e2e/fake-pay.mjs";
 import { fakeSmtp } from "../../e2e/fake-smtp.mjs";
 import { initialState } from "@/core/seed";
 import type { Command, State } from "@/core/types";
@@ -7,8 +8,11 @@ import { auth, memberOf, type Member } from "./auth";
 import { CommandSchema } from "./command-schema";
 import { inOrg, pool } from "./db/pool";
 import { readState } from "./db/store";
+import { balanceOf } from "@/core/rent";
+import { readFile, storeFile, typeOf } from "./files";
 import { deliver, waitingMail } from "./mail";
 import { acceptInvitation, invitePerson, previewInvitation } from "./invitations";
+import { settlePayment, startPayment } from "./payments";
 import { currentState, runCommand } from "./service";
 import { createOrg, inviteManager, migrate, resetLink } from "./setup";
 
@@ -190,12 +194,80 @@ describe.runIf(url)("accounts and database", () => {
     expect((await readState(a)).state.invoices.find((i) => i.id === made.id)!.payments).toHaveLength(1);
   });
 
+  it("keeps files for the people who may see the document", async () => {
+    const pdf = Buffer.from("%PDF-1.7 a lease");
+    await expect(storeFile(noor, pdf)).rejects.toThrow("error.forbidden");
+    await expect(storeFile(boss, Buffer.from("<html><script>"))).rejects.toThrow("error.file");
+    await expect(storeFile(boss, null)).rejects.toThrow("error.file");
+    const file = await storeFile(boss, pdf);
+    expect(file).toMatchObject({ mime: "application/pdf", size: pdf.length });
+    await expect(readFile(boss, file.id)).rejects.toThrow("error.notFound"); // not part of anything yet
+    const document = { name: "Lease", kind: "lease" as const, residentId: "r1", shared: false, sign: false, file };
+    const saved = (await runCommand(boss, CommandSchema.parse({ type: "document.save", document }))).state!.documents[0];
+    expect((await readFile(boss, file.id)).bytes.equals(pdf)).toBe(true);
+    await expect(readFile(noor, file.id)).rejects.toThrow("error.notFound");
+    await runCommand(boss, { type: "document.save", document: { ...document, id: saved.id, shared: true } });
+    expect((await readFile(noor, file.id)).mime).toBe("application/pdf");
+    for (const stranger of [as(a, "tenant", "r2"), as(a, "contractor", "c1"), as(a, "owner", "o1"), otherBoss, as(b, "tenant", "r1")]) await expect(readFile(stranger, file.id)).rejects.toThrow("error.notFound");
+    expect((await inOrg(b, (db) => db.query("select 1 from property_manager.files"))).rowCount).toBe(0);
+
+    // Nothing refers to it any more: it goes after a day, and files in use stay.
+    const loose = await storeFile(boss, pdf);
+    await pool().query("update property_manager.files set created_at = now() - interval '2 days' where org_id = $1", [a]);
+    await storeFile(boss, pdf);
+    const left = (await pool().query("select id from property_manager.files where org_id = $1", [a])).rows.map((r) => r.id);
+    expect(left).toContain(file.id);
+    expect(left).not.toContain(loose.id);
+  });
+
+  it("records an online payment once, and trusts only the provider", async () => {
+    const provider = await fakePay();
+    vi.stubEnv("MOLLIE_API_KEY", "test_key");
+    vi.stubEnv("MOLLIE_API_URL", provider.url);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { state } = await runCommand(boss, { type: "invoice.create", residentId: "r1", month: "2031-05", due: "2031-05-01", lines: [{ label: "Key", cents: 1995 }] });
+      const id = state!.invoices[0].id;
+      const now = async () => (await readState(a)).state.invoices.find((i) => i.id === id)!;
+      await expect(startPayment(as(a, "tenant", "r2"), id)).rejects.toThrow("error.notFound");
+      await expect(startPayment(boss, id)).rejects.toThrow("error.forbidden");
+      expect((await startPayment(noor, id)).url).toContain("/checkout/");
+      const p = [...provider.payments.values()][0];
+      expect(p).toMatchObject({ amount: { currency: "EUR", value: "19.95" }, webhookUrl: "http://localhost/api/payments/webhook", metadata: { org: a, invoiceId: id } });
+      await settlePayment(p.id); // still open
+      await settlePayment("tr_unknown");
+      await settlePayment("../orders");
+      expect(balanceOf(await now())).toBe(1995);
+      provider.pay(p.id);
+      await Promise.all([settlePayment(p.id), settlePayment(p.id), settlePayment(p.id)]);
+      expect((await now()).payments).toHaveLength(1);
+      expect(await now()).toMatchObject({ status: "paid" });
+      await expect(startPayment(noor, id)).rejects.toThrow("error.status");
+      vi.stubEnv("MOLLIE_API_KEY", "wrong");
+      await expect(settlePayment(p.id)).rejects.toThrow("error.payment"); // so the provider tries again
+      vi.stubEnv("MOLLIE_API_KEY", "");
+      await expect(startPayment(noor, id)).rejects.toThrow("error.forbidden");
+    } finally {
+      provider.close();
+      error.mockRestore();
+    }
+  });
+
   it("resets a password and ends old sessions", async () => {
     const request = await signIn(mail("boss"));
     await acceptInvitation(token(await resetLink(mail("boss"))), "another long password", null);
     expect(await memberOf(request)).toBeNull();
     expect((await auth().api.signInEmail({ body: { email: mail("boss"), password: PASSWORD }, asResponse: true })).status).toBe(401);
     expect((await memberOf(await signIn(mail("boss"), "another long password")))?.org).toBe(a);
+  });
+});
+
+describe("file check", () => {
+  it("knows a file by its first bytes, not by its name", () => {
+    expect(typeOf(Buffer.from("%PDF-1.4"))).toBe("application/pdf");
+    expect(typeOf(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe("image/jpeg");
+    expect(typeOf(Buffer.from("RIFF1234WEBPVP8 "))).toBe("image/webp");
+    for (const bad of ["", "<svg onload=x>", "<!DOCTYPE html>", "PK zip", " %PDF-"]) expect(typeOf(Buffer.from(bad))).toBeNull();
   });
 });
 

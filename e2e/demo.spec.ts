@@ -195,6 +195,8 @@ test("Dutch and Turkish work through the whole chat", async ({ page }) => {
 });
 
 const PAGES: [Role, string][] = [
+  ["tenant", "/dashboard/invoices/pay?id=F-2001"], ["tenant", "/dashboard/documents"], ["tenant", "/dashboard/documents/view?id=D-3"], ["tenant", "/dashboard/documents/inspection?id=V-1"],
+  ["manager", "/dashboard/admin/documents"], ["manager", "/dashboard/admin/documents/view?id=D-1"], ["manager", "/dashboard/admin/inspections"], ["manager", "/dashboard/admin/inspections/view?id=V-2"],
   ["tenant", "/dashboard"], ["tenant", "/dashboard/chat"], ["tenant", "/dashboard/tickets"], ["tenant", "/dashboard/home"], ["tenant", "/dashboard/invoices"], ["tenant", "/dashboard/invoices/view?id=F-2001"], ["tenant", "/dashboard/profile"], ["tenant", "/dashboard/faq"], ["tenant", "/dashboard/contact"], ["tenant", "/dashboard/about"],
   ["manager", "/dashboard/admin"], ["manager", "/dashboard/admin/tickets"], ["manager", "/dashboard/admin/tickets/view?id=T-104"], ["manager", "/dashboard/admin/residents"], ["manager", "/dashboard/admin/homes"], ["manager", "/dashboard/admin/homes/view?id=h1"], ["manager", "/dashboard/admin/contractors"], ["manager", "/dashboard/admin/leases"], ["manager", "/dashboard/admin/invoices"], ["manager", "/dashboard/admin/owners"], ["manager", "/dashboard/admin/owners/statement?id=S-90"], ["manager", "/dashboard/admin/tasks"], ["manager", "/dashboard/admin/contact-requests"], ["manager", "/dashboard/admin/knowledge"], ["manager", "/dashboard/admin/settings"],
   ["contractor", "/dashboard/jobs"],

@@ -15,6 +15,9 @@ The demo runs that function in the browser. With a database, the server runs the
 | `src/core/safety.ts` | Fixed rules for gas, fire, carbon monoxide, electricity and flooding |
 | `src/core/dispatch.ts` | Contractor matching |
 | `src/core/rent.ts` | Leases, monthly charges, balances and bank matching |
+| `src/core/papers.ts` | Documents, templates, signing, inspections and service costs |
+| `src/core/ledger.ts` | Export for an accountant |
+| `src/core/time.ts` | Days in the time zone of the organisation |
 | `src/core/owners.ts` | Statements for owners |
 | `src/core/overview.ts` | What needs a decision today |
 | `src/core/notices.ts` | Who should hear about a change |
@@ -22,6 +25,8 @@ The demo runs that function in the browser. With a database, the server runs the
 | `src/server/model-agent.ts` | The language model |
 | `src/server/db` | PostgreSQL schema and storage |
 | `src/server/mail.ts` | Email queue |
+| `src/server/files.ts` | Files of documents and inspections |
+| `src/server/payments.ts` | Online payments |
 | `src/app/(app)`, `src/client`, `src/components` | The screens of the app |
 | `src/app/(site)`, `src/site` | The public website, as plain pages without the app's code |
 | `src/i18n` | All texts |
@@ -49,9 +54,13 @@ Requests run as a database role that can only reach the current organisation, th
 
 This keeps the code small and suits organisations with up to some thousands of homes: a request loads the data of one organisation. Larger portfolios need separate tables for the busiest records.
 
+Files have their own table, with the same separation. A document or inspection refers to a file by id, and the server only returns a file to someone who can see such a document. Files that nothing refers to are removed after a day. The demo keeps files in the browser (IndexedDB).
+
 ## Rent
 
 - A rent run makes one invoice per lease per month. Running it twice charges nobody twice.
 - Part of a month is charged per day.
 - An invoice is paid when its payments add up to its total. Payments can be undone.
 - A bank line is matched automatically only when it mentions the invoice number, or when both the payer's name and the exact amount fit. Everything else is a suggestion. Importing the same statement again changes nothing.
+- An online payment is a bank line from the payment provider. Its webhook only carries an id, so the server fetches the payment with its own key before it records anything. The same payment twice changes nothing.
+- Service costs are split evenly over the homes they are for, and then over the days a lease ran. Days without a renter stay with the landlord.

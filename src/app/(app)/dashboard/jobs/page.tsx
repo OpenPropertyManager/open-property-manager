@@ -151,7 +151,7 @@ function Availability({ me }: { me: Contractor }) {
       <CardHeader><CardTitle className="text-lg"><h2>{t("jobs.slots")}</h2></CardTitle><p className="text-sm text-muted-foreground">{t("jobs.slotsText")}</p></CardHeader>
       <CardContent className="grid gap-x-4 sm:grid-cols-2">
         {SLOTS.map((s) => (
-          <label key={s.id} className="flex min-h-10 items-center gap-3 text-sm">
+          <label key={s.id} className="flex min-h-10 max-md:min-h-11 items-center gap-3 text-sm">
             <input type="checkbox" className="size-4 accent-primary" disabled={busy} checked={me.freeSlots.includes(s.id)} onChange={(e) => send({ type: "slots.save", slots: e.target.checked ? [...me.freeSlots, s.id] : me.freeSlots.filter((x) => x !== s.id) })} />
             <span className="first-letter:uppercase">{say(slotText(s.id))}</span>
           </label>
@@ -171,7 +171,7 @@ export default function JobsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t("jobs.title")} subtitle={`${me.name} · ${t("jobs.subtitle")}`} />
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-4 max-md:gap-2">
         <StatCard title={t("jobs.record")} value={me.visits ? `${Math.round((me.firstTimeFixes / me.visits) * 100)}%` : "–"} sub={t("jobs.recordSub", { n: me.visits })} icon={Target} />
         <StatCard title={t("jobs.rating")} value={rating ? rating.toFixed(1) : "–"} sub={t("jobs.ratingSub", { n: me.ratingCount })} icon={Star} tone="text-yellow-500" />
       </div>

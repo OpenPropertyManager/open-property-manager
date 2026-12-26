@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRight, Check, ChevronsUpDown, LogOut, MoonStar, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, Check, ChevronsUpDown, LogOut, MoonStar, RotateCcw } from "lucide-react";
+import Link from "next/link";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -16,7 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import type { Actor, State } from "@/core/types";
 import { LANGS } from "@/i18n/catalog";
-import { HOME_OF } from "@/lib/paths";
+import { HOME_OF, PATHS } from "@/lib/paths";
 import { usePath } from "@/lib/use-path";
 import { cn } from "@/lib/utils";
 
@@ -80,7 +81,7 @@ function UserMenu({ onReset }: { onReset: () => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-10 gap-2 px-1.5" data-testid="user-menu">
+        <Button variant="ghost" className="h-10 gap-2 px-1.5 max-md:min-w-11" data-testid="user-menu">
           <Avatar className="h-8 w-8" aria-hidden><AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">{initials(name)}</AvatarFallback></Avatar>
           <span className="sr-only lg:not-sr-only lg:max-w-40 lg:truncate">{name}</span>
         </Button>
@@ -110,11 +111,11 @@ function DemoBar() {
   if (!step) return null;
   const here = actor.role === step.actor.role && actor.id === step.actor.id && pathname === step.path.split(/[?#]/)[0];
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-accent px-4 py-1.5 text-sm text-accent-foreground lg:px-6" data-testid="demo-bar">
+    <div className="flex items-center gap-x-3 border-b bg-accent px-3 py-1.5 text-sm text-accent-foreground max-md:min-h-12 max-md:text-xs md:px-4 lg:px-6 print:hidden" data-testid="demo-bar">
       <span className="rounded bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground">{t("demo.badge")}</span>
-      <span>{t("demo.next", { action: t(step.key, step.params) })}</span>
+      <span className="min-w-0 max-md:flex-1">{t("demo.next", { action: t(step.key, step.params) })}</span>
       {!here && (
-        <Button variant="link" size="sm" className="h-7 px-0" onClick={() => switchTo(step.actor, step.path)}>
+        <Button variant="link" size="sm" className="h-7 px-0 has-[>svg]:px-0" onClick={() => switchTo(step.actor, step.path)}>
           {t("demo.go")}<ArrowRight />
         </Button>
       )}
@@ -125,15 +126,17 @@ function DemoBar() {
 export function SiteHeader() {
   const { t, state, actor, reset } = useApp();
   const router = useRouter();
+  const pathname = usePath();
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <header className="flex print:hidden h-(--header-height) shrink-0 items-center gap-2 border-b">
-        <div className="flex w-full items-center gap-1 px-4 lg:gap-2 lg:px-6">
-          <SidebarTrigger className="-ml-1" aria-label={t("nav.menu")} />
-          <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
-          <p className="hidden truncate text-base font-medium md:block">{actor.role === "manager" ? t("app.name") : state.settings.orgName}</p>
-          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+      <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b print:hidden max-md:sticky max-md:top-0 max-md:z-20 max-md:bg-card">
+        <div className="flex w-full items-center gap-1 px-3 md:px-4 lg:gap-2 lg:px-6">
+          <SidebarTrigger className="-ml-1 max-md:hidden" aria-label={t("nav.menu")} />
+          <Separator orientation="vertical" className="mx-2 max-md:hidden data-[orientation=vertical]:h-4" />
+          {pathname === PATHS.chat ? <Button asChild variant="ghost" size="icon" className="-ml-2 md:hidden"><Link href={PATHS.tickets} aria-label={t("chat.history")}><ArrowLeft /></Link></Button> : <Building2 aria-hidden className="mr-1 size-5 shrink-0 text-primary md:hidden" />}
+          <p className="min-w-0 truncate text-base font-medium max-md:font-semibold">{actor.role === "manager" ? t("app.name") : state.settings.orgName}</p>
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             <RoleSwitcher />
             <UserMenu onReset={() => setAsking(true)} />
           </div>

@@ -21,9 +21,9 @@ export default function OverviewPage() {
   const list = waiting.filter(([, n]) => n > 0);
   const share = o.money.charged ? Math.round((o.money.received / o.money.charged) * 100) : 0;
   return (
-    <div className="space-y-6">
-      <PageHeader title={t("over.title")} subtitle={t("over.subtitle")} />
-      <div className="grid grid-cols-2 gap-4 @4xl/main:grid-cols-4">
+    <div className="flex flex-col gap-6 max-md:gap-4">
+      <div className="max-md:-order-2"><PageHeader title={t("over.title")} subtitle={t("over.subtitle")} /></div>
+      <div className="grid grid-cols-2 gap-4 max-md:gap-2 @4xl/main:grid-cols-4">
         <StatCard title={t("ainv.received")} value={money(o.money.received)} sub={t("ainv.receivedSub", { amount: money(o.money.charged), month: month(today.slice(0, 7)) })} icon={HandCoins} tone="text-green-500" />
         <StatCard title={t("ainv.overdue")} value={money(o.money.overdue)} sub={t("ainv.overdueSub", { n: o.money.late })} icon={Clock} tone="text-red-500" />
         <StatCard title={t("over.let")} value={t("over.homesOf", { let: o.let, homes: o.homes })} sub={t("over.letSub", { n: o.homes - o.let })} icon={House} tone="text-blue-500" />
@@ -36,7 +36,8 @@ export default function OverviewPage() {
           <p className="text-sm text-muted-foreground">{t("over.moneyText", { received: money(o.money.received), charged: money(o.money.charged) })}</p>
         </CardContent>
       </Card>
-      <Card className="gap-3 py-5">
+      {/* On a phone the work comes before the numbers. */}
+      <Card className="gap-3 py-5 max-md:-order-1">
         <CardHeader><CardTitle>{t("over.attention")}</CardTitle></CardHeader>
         <CardContent className="px-3 md:px-6">
           {list.length === 0 ? <p className="flex items-center gap-2 text-muted-foreground"><CircleCheck className="size-5 text-success" />{t("over.nothing")}</p> : (

@@ -86,7 +86,7 @@ export default function LeasesPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t("lease.title")} subtitle={t("lease.subtitle")}><Button variant="outline" onClick={() => setRaising(true)}><TrendingUp />{t("raise.open")}</Button><Button onClick={() => setOpen({})}><Plus />{t("lease.new")}</Button></PageHeader>
-      <div className="grid gap-4 @3xl/main:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 max-md:gap-2 @3xl/main:grid-cols-3 @max-3xl/main:[&>*:nth-child(3)]:col-span-2">
         <StatCard title={t("lease.monthly")} value={money(active.reduce((s, l) => s + rentAt(l, today) + l.serviceCents, 0))} sub={t("lease.monthlySub", { n: active.length })} icon={KeyRound} />
         <StatCard title={t("lease.ending")} value={ending.length} sub={t("lease.endingSub")} icon={CalendarClock} tone="text-yellow-500" />
         <StatCard title={t("lease.missing")} value={without.length} sub={t("lease.missingSub")} icon={FileText} tone="text-blue-500" />

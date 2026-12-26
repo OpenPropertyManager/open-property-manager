@@ -13,7 +13,7 @@ export default function AboutPage() {
       <PageHeader title={t("about.title")} />
       <p className="max-w-2xl text-lg text-muted-foreground">{t("about.text")}</p>
       <h2 className="text-xl font-semibold">{t("about.how")}</h2>
-      <div className="grid gap-4 @3xl/main:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 max-md:gap-2 @3xl/main:grid-cols-3 @max-3xl/main:[&>*:nth-child(3)]:col-span-2">
         {parts.map(({ icon: Icon, title, text }) => <Card key={title} className="gap-3"><CardHeader><Icon className="mb-2 text-primary" /><CardTitle>{title}</CardTitle></CardHeader><CardContent className="text-muted-foreground">{text}</CardContent></Card>)}
       </div>
     </div>

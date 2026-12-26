@@ -77,7 +77,7 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="space-y-1">
           <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={PATHS.admin.tickets}><ArrowLeft />{t("detail.back")}</Link></Button>
-          <h1 className="text-3xl font-bold tracking-tight">{say(ticket.title)}</h1>
+          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{say(ticket.title)}</h1>
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{ticket.id}<StatusBadge ticket={ticket} />{ticket.trade && <UrgencyBadge urgency={ticket.urgency} />}{ticket.reopened > 0 && <span className="font-medium text-destructive">{t("detail.reopened", { n: ticket.reopened })}</span>}</p>
         </div>
         {ticket.status !== "closed" && (

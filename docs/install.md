@@ -20,7 +20,7 @@ This includes a database. You need Docker with Compose.
    ```
 
 3. Open the invitation link it prints and choose a password.
-4. In **Settings**, fill in your address and IBAN. They appear on invoices and statements. You can invite colleagues there too.
+4. In **Settings**, fill in your address, IBAN and time zone. The address and IBAN appear on invoices, statements and documents. You can invite colleagues there too.
 5. Go to **Residents** and add your renters or import them from a CSV file. If you manage homes for others, add them under **Owners**.
 
 For other people to use it, set `APP_URL` to your address and put a proxy with HTTPS in front of port 3000. The proxy must overwrite the `X-Forwarded-For` header, because the sign-in limit uses it.
@@ -65,6 +65,26 @@ An emergency email is repeated every 10 minutes, for at most 2 hours, until some
 **On a serverless host** such as Vercel, nothing runs between requests. Set `CRON_SECRET` and call `/api/cron` every minute with the header `Authorization: Bearer <CRON_SECRET>`. Without that, repeats and retries wait for the next action in the app.
 
 Email is not a guaranteed alarm. Keep a phone number for emergencies.
+
+## Online payments
+
+Without this, renters pay by bank transfer and you import the bank file. To let them pay with iDEAL, card and other methods:
+
+1. Open an account at [Mollie](https://www.mollie.com). They check who you are, and charge a fee per payment.
+2. Set `MOLLIE_API_KEY` to a test key (`test_...`) and pay one invoice yourself.
+3. Replace it with the live key.
+
+The renter pays on Mollie's page, so no card or bank details reach the app. Mollie then calls `/api/payments/webhook`, and the app asks Mollie itself if the payment is real. That call must be able to reach your `APP_URL` over HTTPS, so it does not work on `localhost`.
+
+- **Refunds and chargebacks are not picked up.** Look at them in Mollie and undo the payment on the invoice yourself.
+- Mollie pays out several payments as one amount. Leave that line open when you import the bank file, or the same rent counts twice.
+- This part is tested against a stand-in for Mollie, not yet with a real account.
+
+## Documents and photos
+
+Files are stored in the database, up to 4 MB each: PDF, JPG, PNG and WebP. The app looks at the content, not the name, and only shows a file to people who may see the document it belongs to. It does not scan for viruses. Your database backup includes them, so expect it to grow.
+
+The lease and letter templates are examples, not legal advice. Signing means that a renter who is signed in types their name, and the app keeps the name and time. That is a simple electronic signature. Check if it is enough in your country for what you use it for.
 
 ## AI model
 

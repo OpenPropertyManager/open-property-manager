@@ -33,7 +33,7 @@ export default function TicketsPage() {
       <Card>
         <CardHeader className="gap-4">
           <SearchInput value={query} onChange={setQuery} label={t("tickets.search")} />
-            <TabsList className="h-auto flex-wrap">
+            <TabsList>
               {(["all", "open", "in_progress", "closed"] as const).map((p) => <TabsTrigger key={p} value={p}>{t(`phase.${p}`)} ({p === "all" ? all.length : all.filter((x) => phaseOf(x) === p).length})</TabsTrigger>)}
             </TabsList>
         </CardHeader>

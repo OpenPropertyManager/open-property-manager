@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Building2, Check, CircleHelp, CircleMinus, CodeXml, DoorOpen, FileInput, HandCoins, HeartHandshake, House, KeyRound, Landmark, ListChecks, Mail, Megaphone, MessageSquareText, Minus, ScrollText, TrendingUp, UserCog, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookOpen, Building2, Check, CircleHelp, CircleMinus, CodeXml, CreditCard, DoorOpen, FileInput, FileSpreadsheet, HandCoins, HeartHandshake, House, KeyRound, Landmark, ListChecks, Mail, Megaphone, MessageSquareText, Minus, Scale, ScrollText, TrendingUp, UserCog, Wrench, type LucideIcon } from "lucide-react";
 import type { StaticImageData } from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
 import { PATHS } from "@/lib/paths";
 import { REPO_URL } from "@/lib/project";
 import { COPY, PRODUCTS, SOURCES } from "./content";
-import { SHOTS } from "./shots";
+import { SHOTS, type Picture } from "./shots";
 
 const PORTAL_ICONS: LucideIcon[] = [House, UserCog, Wrench, KeyRound];
-const MORE_ICONS: LucideIcon[] = [ScrollText, TrendingUp, HandCoins, Megaphone, FileInput, DoorOpen, ListChecks, BookOpen, Mail];
+const MORE_ICONS: LucideIcon[] = [ScrollText, TrendingUp, HandCoins, Megaphone, FileInput, DoorOpen, ListChecks, BookOpen, Mail, CreditCard, Scale, FileSpreadsheet];
 const HELP_ICONS: LucideIcon[] = [Landmark, FileInput, MessageSquareText, CodeXml];
 const wrap = "mx-auto w-full max-w-6xl px-5";
 const focus = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
@@ -21,6 +21,14 @@ const file = (path: string) => `${REPO_URL}/blob/main/${path}`;
 const Shot = ({ src, alt, className, eager }: { src: StaticImageData; alt: string; className?: string; eager?: boolean }) => (
   // eslint-disable-next-line @next/next/no-img-element -- already the right size, and there is no image server on static hosting
   <img src={src.src} width={src.width} height={src.height} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" className={cn("h-auto w-full", className)} />
+);
+
+/** A phone gets the picture of the phone layout, which it can show at a readable size. */
+const Shown = ({ picture, alt, className }: { picture: Picture; alt: string; className?: string }) => (
+  <picture>
+    <source media="(max-width: 639px)" srcSet={picture.small.src} width={picture.small.width} height={picture.small.height} />
+    <Shot src={picture.wide} alt={alt} className={className} />
+  </picture>
 );
 
 function Section({ id, title, text, className, children }: { id?: string; title: string; text?: string; className?: string; children: ReactNode }) {
@@ -76,8 +84,8 @@ export function Site({ lang }: { lang: Lang }) {
               <p className="mt-4 text-sm text-white/80">{c.hero.note}</p>
             </div>
             <div className="relative mt-12 md:mt-16 md:pr-24">
-              <Shot src={shots.overview} alt={c.alt.overview} eager className="rounded-xl border border-black/10 shadow-2xl" />
-              <Shot src={shots.phone} alt={c.alt.phone} eager className="absolute right-0 -bottom-4 hidden w-56 rounded-3xl border-[6px] border-[#0b1320] shadow-2xl md:block lg:w-64" />
+              <Shot src={shots.overview} alt={c.alt.overview} eager className="rounded-xl border border-black/10 shadow-2xl max-md:hidden" />
+              <Shot src={shots.phone} alt={c.alt.phone} eager className="rounded-3xl border-[6px] border-[#0b1320] shadow-2xl max-md:mx-auto max-md:max-w-72 md:absolute md:right-0 md:-bottom-4 md:w-56 lg:w-64" />
             </div>
           </div>
         </div>
@@ -98,10 +106,10 @@ export function Site({ lang }: { lang: Lang }) {
 
         <Section id="features" title={c.show.h}>
           <div className="grid gap-6 lg:grid-cols-2">
-            {([["assign", shots.assign], ["safety", shots.safety], ["bank", shots.bank], ["statement", shots.statement]] as const).map(([key, src]) => (
+            {([["assign", shots.assign], ["safety", shots.safety], ["bank", shots.bank], ["statement", shots.statement], ["sign", shots.sign], ["inspect", shots.inspect]] as const).map(([key, src]) => (
               <figure key={key} className="flex flex-col overflow-hidden rounded-xl border bg-background">
-                <figcaption className="p-6"><h3 className="text-xl font-semibold">{c.show[key].t}</h3><p className="mt-2 text-muted-foreground">{c.show[key].p}</p></figcaption>
-                <div className="flex-1 pl-6"><Shot src={src} alt={c.alt[key]} className="rounded-tl-lg border-t border-l shadow-lg" /></div>
+                <figcaption className="p-6 max-sm:p-4"><h3 className="text-xl font-semibold">{c.show[key].t}</h3><p className="mt-2 text-muted-foreground">{c.show[key].p}</p></figcaption>
+                <div className="flex-1 pl-6 max-sm:pl-4"><Shown picture={src} alt={c.alt[key]} className="rounded-tl-lg border-t border-l shadow-lg" /></div>
               </figure>
             ))}
           </div>
@@ -113,9 +121,9 @@ export function Site({ lang }: { lang: Lang }) {
 
         <Section id="compare" title={c.compare.h} text={c.compare.p} className="bg-background">
           <div className="overflow-x-auto rounded-xl border bg-card" tabIndex={0} role="region" aria-label={c.compare.h}>
-            <table className="w-full min-w-[56rem] text-left text-sm">
-              <thead><tr className="border-b">{[c.compare.feature, ...PRODUCTS.map((p) => p.name)].map((name, i) => <th key={name} scope="col" className={cn("p-3.5 align-bottom font-semibold", i === 0 && "w-52", i === 1 && "bg-accent text-accent-foreground")}>{name}</th>)}</tr></thead>
-              <tbody>{c.compare.rows.map((row, r) => <tr key={row} className="border-b last:border-0"><th scope="row" className="p-3.5 font-medium">{row}</th>{PRODUCTS.map((p, i) => <td key={p.name} className={cn("p-3.5", i === 0 && "bg-accent text-accent-foreground")}>{cell(p.cells[r])}</td>)}</tr>)}</tbody>
+            <table className="w-full min-w-[56rem] max-sm:min-w-[48rem] text-left text-sm">
+              <thead><tr className="border-b">{[c.compare.feature, ...PRODUCTS.map((p) => p.name)].map((name, i) => <th key={name} scope="col" className={cn("p-3.5 align-bottom font-semibold", i === 0 && "sticky left-0 z-10 w-52 bg-card max-sm:w-32 max-sm:border-r", i === 1 && "bg-accent text-accent-foreground")}>{name}</th>)}</tr></thead>
+              <tbody>{c.compare.rows.map((row, r) => <tr key={row} className="border-b last:border-0"><th scope="row" className="sticky left-0 z-10 bg-card p-3.5 font-medium max-sm:border-r">{row}</th>{PRODUCTS.map((p, i) => <td key={p.name} className={cn("p-3.5", i === 0 && "bg-accent text-accent-foreground")}>{cell(p.cells[r])}</td>)}</tr>)}</tbody>
             </table>
           </div>
           <p className="mt-4 text-sm text-muted-foreground">{c.compare.note}</p>

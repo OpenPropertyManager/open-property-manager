@@ -131,6 +131,14 @@
   }
 }
 
+/* Room for the tab bar at the bottom of a phone. */
+:root { --bar: 0.75rem; }
+@media (width < 48rem) { :root { --bar: calc(4rem + env(safe-area-inset-bottom)); } }
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+}
+
 button,
 [role="button"] {
   cursor: pointer;

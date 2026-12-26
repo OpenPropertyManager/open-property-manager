@@ -35,49 +35,79 @@ async function take(lang: Lang) {
   const chat = (page: Page, k: Key) => page.locator("#content").getByRole("button", { name: t(k) }).click();
   const quiet = (page: Page) => page.waitForTimeout(500);
 
-  let page = await open(1280, 800, "manager");
-  await page.getByRole("heading", { level: 1 }).waitFor();
-  await quiet(page);
-  await save(page, "overview", 1920);
+  /** The page below the header, cut off at a height. */
+  const content = async (page: Page, name: string, small: boolean, height: number) => {
+    await page.getByRole("heading", { level: 1 }).first().waitFor();
+    await quiet(page);
+    const box = (await page.locator("#content").boundingBox())!;
+    await save(page, small ? `${name}-small` : name, small ? 780 : 1200, small ? { x: 0, y: box.y, width: 390, height } : { x: box.x, y: box.y, width: box.width, height });
+  };
 
-  await page.goto(`${SITE}/dashboard/admin/invoices`);
-  await page.getByRole("button", { name: t("bank.open") }).click();
-  await page.getByRole("button", { name: t("imp.sample") }).click();
-  await quiet(page);
-  await save(page.getByRole("dialog"), "bank", 1200);
+  const start = await open(1280, 800, "manager");
+  await start.getByRole("heading", { level: 1 }).waitFor();
+  await quiet(start);
+  await save(start, "overview", 1920);
 
-  page = await open(1000, 800, "owner");
-  await page.goto(`${SITE}/dashboard/owner/statement?id=S-90`);
-  await page.getByRole("heading", { level: 1 }).waitFor();
-  await quiet(page);
-  const box = (await page.locator("#content").boundingBox())!;
-  await save(page, "statement", 1200, { x: box.x, y: box.y, width: box.width, height: Math.min(560, 800 - box.y) });
+  const chatting = await open(390, 780, "tenant");
+  await chat(chatting, "starter.leak");
+  await chat(chatting, "topic.leak.fine");
+  await chatting.getByRole("button", { name: t("chat.sendRequest") }).waitFor();
+  await quiet(chatting);
+  await save(chatting, "phone", 780);
 
-  page = await open(390, 780, "tenant");
-  await chat(page, "starter.leak");
-  await chat(page, "topic.leak.fine");
-  await page.getByRole("button", { name: t("chat.sendRequest") }).waitFor();
-  await quiet(page);
-  await save(page, "phone", 520);
+  // Everything else twice: for a wide screen, and as it looks on a phone.
+  for (const small of [false, true]) {
+    const size = (width: number, height: number) => (small ? ([390, 1400] as const) : ([width, height] as const));
+    const name = (n: string) => (small ? `${n}-small` : n);
 
-  page = await open(1280, 1000, "tenant");
-  await chat(page, "starter.leak");
-  await chat(page, "topic.leak.fine");
-  await chat(page, "chat.sendRequest");
-  await page.getByTestId("demo-bar").getByRole("button", { name: t("demo.go") }).click();
-  const card = page.locator('[data-slot="card"]', { hasText: t("assign.best") });
-  await card.scrollIntoViewIfNeeded();
-  await quiet(page);
-  await save(card, "assign", 1200);
+    let page = await open(...size(1280, 800), "manager");
+    await page.goto(`${SITE}/dashboard/admin/invoices`);
+    await page.getByRole("button", { name: t("bank.open") }).click();
+    await page.getByRole("button", { name: t("imp.sample") }).click();
+    await quiet(page);
+    const dialog = (await page.getByRole("dialog").boundingBox())!;
+    await (small ? save(page, "bank-small", 780, { ...dialog, height: Math.min(560, dialog.height) }) : save(page.getByRole("dialog"), "bank", 1200));
 
-  page = await open(1000, 900, "tenant");
-  await chat(page, "starter.gas");
-  const steps = page.locator('[role="log"] ol').last();
-  await steps.waitFor();
-  await quiet(page);
-  const log = (await page.locator('[role="log"]').boundingBox())!;
-  const end = (await steps.boundingBox())!;
-  await save(page, "safety", 1200, { x: log.x, y: log.y, width: log.width, height: end.y + end.height + 36 - log.y });
+    page = await open(...size(1000, 800), "owner");
+    await page.goto(`${SITE}/dashboard/owner/statement?id=S-90`);
+    await content(page, "statement", small, 560);
+
+    page = await open(...size(1000, 900), "tenant");
+    await page.goto(`${SITE}/dashboard/documents/view?id=D-3`);
+    await content(page, "sign", small, 640);
+
+    page = await open(...size(1000, 900), "manager");
+    await page.goto(`${SITE}/dashboard/admin/inspections`);
+    await page.getByRole("button", { name: t("insp.new") }).click();
+    await page.locator("#homeId").selectOption("h1");
+    await page.locator("#kind").selectOption("out");
+    await page.getByRole("button", { name: t("insp.start") }).click();
+    const conditions = page.locator("fieldset");
+    await conditions.nth(1).waitFor();
+    await conditions.nth(0).getByText(t("cond.good"), { exact: true }).click();
+    await conditions.nth(1).getByText(t("cond.bad"), { exact: true }).click();
+    await content(page, "inspect", small, 640);
+
+    page = await open(...size(1280, 1000), "tenant");
+    await chat(page, "starter.leak");
+    await chat(page, "topic.leak.fine");
+    await chat(page, "chat.sendRequest");
+    await page.getByTestId("demo-bar").getByRole("button", { name: t("demo.go") }).click();
+    const card = page.locator('[data-slot="card"]', { hasText: t("assign.best") });
+    await card.scrollIntoViewIfNeeded();
+    await quiet(page);
+    const area = (await card.boundingBox())!;
+    await (small ? save(page, "assign-small", 780, { ...area, height: Math.min(560, area.height, 1400 - area.y) }) : save(card, "assign", 1200));
+
+    page = await open(...size(1000, 900), "tenant");
+    await chat(page, "starter.gas");
+    const steps = page.locator('[role="log"] ol').last();
+    await steps.waitFor();
+    await quiet(page);
+    const log = (await page.locator('[role="log"]').boundingBox())!;
+    const end = (await steps.boundingBox())!;
+    await save(page, name("safety"), small ? 780 : 1200, { x: log.x, y: log.y, width: log.width, height: end.y + end.height + 36 - log.y });
+  }
 }
 
 async function banner() {

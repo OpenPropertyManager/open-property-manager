@@ -4,23 +4,18 @@ Ideas and votes are welcome in the issues.
 
 **Next**
 
-1. **Files outside the database.** Photos and floor plans in S3, Azure Blob, Google Cloud Storage or Supabase Storage.
-2. **Privacy tools.** Retention periods, export and deletion per renter, and an audit screen.
-3. **Password reset by email** and two-factor sign-in.
-4. **Documents.** Store leases and certificates with a home or renter, and make leases and letters from templates.
-5. **Settling service costs** once a year, per home.
-6. **Inspections** at move-in and move-out, with photos per room.
-7. **Payments.** Payment links and a direct bank link.
-8. **Contractor calendars.** Days off, longer jobs and calendar sync.
-9. **A time zone per organisation.** "Today" now changes at midnight UTC.
+1. **Privacy tools.** Retention periods, export and deletion per renter, and an audit screen.
+2. **Password reset by email** and two-factor sign-in.
+3. **Files outside the database.** S3, Azure Blob, Google Cloud Storage or Supabase Storage, and a virus scan.
+4. **Payments, part two.** Refunds and chargebacks, direct debit, and payout lines in the bank file.
+5. **A direct bank link.** This needs a contract with a licensed provider, so it will be a plug-in for the provider you choose.
+6. **Contractor calendars.** Days off, longer jobs and calendar sync.
 
 **Later**
 
-- Handling deposits, and electronic signatures
-- Late fees, and several renters on one lease
+- Handling deposits, and certified electronic signatures
 - Your own fields on homes and renters
-- A phone app with notifications
-- Text messages for emergencies
+- Notifications on your phone, and text messages for emergencies
 - A public API and webhooks, and a chat widget for other websites
 - One account for several organisations, and more languages, currencies and emergency numbers
 

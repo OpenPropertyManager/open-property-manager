@@ -9,7 +9,7 @@ type Copy = {
   facts: string[];
   portals: { h: string; p: string; items: [Item, Item, Item, Item] };
   steps: { h: string; p: string; items: Item[] };
-  show: { h: string; assign: Item; safety: Item; bank: Item; statement: Item };
+  show: { h: string; assign: Item; safety: Item; bank: Item; statement: Item; sign: Item; inspect: Item };
   more: { h: string; items: Item[] };
   compare: { h: string; p: string; feature: string; rows: string[]; yes: string; no: string; unknown: string; note: string; cells: Record<string, string>; sources: string };
   free: { h: string; p: string; items: Item[] };
@@ -18,7 +18,7 @@ type Copy = {
   help: { h: string; p: string; items: Item[]; start: string; issues: string };
   end: { h: string; p: string };
   foot: { line: string; project: string; docs: string; licence: string; security: string; fiction: string };
-  alt: { overview: string; phone: string; assign: string; safety: string; bank: string; statement: string };
+  alt: { overview: string; phone: string; assign: string; safety: string; bank: string; statement: string; sign: string; inspect: string };
 };
 
 const en: Copy = {
@@ -58,19 +58,24 @@ const en: Copy = {
     safety: { t: "Safety that never waits for AI", p: "At a smell of gas the renter gets fixed steps at once, and the report goes to the top of the manager's list." },
     bank: { t: "Your bank file, matched", p: "Import a CSV or CAMT.053 file. Clear matches are ready, doubtful ones wait for you, and importing a file twice changes nothing." },
     statement: { t: "Statements that add up", p: "Rent received, repairs, your fee and what the owner gets. Once published, a statement no longer changes." },
+    sign: { t: "Leases, written and signed", p: "Start from a template with the names and amounts filled in. The renter reads it and signs on a phone. The templates are examples: have them checked first." },
+    inspect: { t: "Move-in and move-out, side by side", p: "Walk through the home with your phone: condition, note and photos per room. At move-out you see what got worse." },
   },
   more: {
     h: "Also included",
     items: [
-      { t: "Leases", p: "Start, end, service costs and deposit. Part of a month is charged per day." },
+      { t: "Leases", p: "Start, end, service costs, deposit and more than one renter. Part of a month is charged per day." },
       { t: "Rent increases", p: "Announce a percentage from a month you choose. Renters get a message." },
       { t: "Rent in one go", p: "All invoices of the month at once, and never the same month twice." },
-      { t: "Reminders", p: "Remind everyone who is late. An open question pauses them." },
+      { t: "Reminders and late fees", p: "Remind everyone who is late. A fee is always your own choice, and an open question pauses both." },
       { t: "Import from a spreadsheet", p: "Renters, homes and leases, with a check before anything is saved." },
       { t: "Homes and equipment", p: "Rooms, floor plans, where the valve is, and every past repair." },
       { t: "Tasks", p: "Boiler checks and deadlines, once or repeating." },
       { t: "Knowledge base", p: "Answers the agent gives your renters. You write them." },
       { t: "Email", p: "Messages through your own mail server, in the renter's language." },
+      { t: "Paying online", p: "Connect your own Mollie account. Renters pay with iDEAL, card and more, and the invoice is marked as paid." },
+      { t: "Yearly service costs", p: "Fill in the real costs. The app splits them over homes and days, and shows who pays extra or gets money back." },
+      { t: "Export for your accountant", p: "Invoices, payments, bills and refunds of any period in one CSV file." },
     ],
   },
   compare: {
@@ -92,8 +97,8 @@ const en: Copy = {
   status: {
     h: "Where it stands", p: "This is a young project and we would rather say so. No organisation has used it for real homes yet.",
     works: "Works today", notYet: "Not there yet",
-    worksItems: ["Everything on this page, in the demo and with accounts", "Automatic tests for the rules, the database and the screens", "Automatic accessibility checks, also on a phone screen"],
-    notYetItems: ["Storing documents and lease templates", "Online payments and a direct bank link", "Inspections and settling service costs", "Emergency numbers outside the Netherlands"],
+    worksItems: ["Everything on this page, in the demo and with accounts", "Automatic tests for the rules, the database and the screens", "Automatic accessibility checks, and a layout made for phones"],
+    notYetItems: ["A direct bank link: you import a file from your bank", "Tools for privacy requests, such as export and deletion per renter", "Resetting a password by email", "Emergency numbers outside the Netherlands"],
     roadmap: "See the roadmap",
   },
   help: {
@@ -108,7 +113,7 @@ const en: Copy = {
   },
   end: { h: "See it for yourself", p: "Report a leak as the renter, then follow it as the manager, the contractor and the owner." },
   foot: { line: "Free and open-source property management.", project: "Project", docs: "Documentation", licence: "MIT licence", security: "Report a security problem", fiction: "People, homes and amounts in the pictures are made up." },
-  alt: { overview: "Overview for a manager: rent received, homes let and what needs attention", phone: "A renter's chat with the agent on a phone", assign: "Contractors compared for a leak, with a map and a score for each", safety: "Fixed gas safety steps in the renter's chat", bank: "Bank payments, each with the invoice it pays", statement: "A monthly statement for an owner" },
+  alt: { overview: "Overview for a manager: rent received, homes let and what needs attention", phone: "A renter's chat with the agent on a phone", assign: "Contractors compared for a leak, with a map and a score for each", safety: "Fixed gas safety steps in the renter's chat", bank: "Bank payments, each with the invoice it pays", statement: "A monthly statement for an owner", sign: "An addition to a lease with a box to sign it", inspect: "A move-out inspection, with a room that is worse than at move-in" },
 };
 
 const nl: Copy = {
@@ -148,19 +153,24 @@ const nl: Copy = {
     safety: { t: "Veiligheid wacht nooit op AI", p: "Bij een gaslucht krijgt de huurder meteen vaste stappen, en de melding komt bovenaan de lijst van de beheerder." },
     bank: { t: "Je bankbestand, al gekoppeld", p: "Importeer een CSV- of CAMT.053-bestand. Duidelijke betalingen staan klaar, twijfelgevallen wachten op jou, en een bestand twee keer importeren verandert niets." },
     statement: { t: "Afrekeningen die kloppen", p: "Ontvangen huur, reparaties, jouw vergoeding en wat de eigenaar krijgt. Na publicatie verandert een afrekening niet meer." },
+    sign: { t: "Contracten maken en laten tekenen", p: "Begin met een sjabloon waarin namen en bedragen al zijn ingevuld. De huurder leest en tekent op de telefoon. De sjablonen zijn voorbeelden: laat ze eerst controleren." },
+    inspect: { t: "Intrek en vertrek naast elkaar", p: "Loop met je telefoon door de woning: staat, notitie en foto's per kamer. Bij vertrek zie je wat er slechter is geworden." },
   },
   more: {
     h: "Zit er ook in",
     items: [
-      { t: "Huurcontracten", p: "Begin, einde, servicekosten en borg. Een deel van een maand wordt per dag berekend." },
+      { t: "Huurcontracten", p: "Begin, einde, servicekosten, borg en meer dan één huurder. Een deel van een maand wordt per dag berekend." },
       { t: "Huurverhoging", p: "Kondig een percentage aan vanaf een maand die jij kiest. Huurders krijgen bericht." },
       { t: "Huur in één keer", p: "Alle facturen van de maand tegelijk, en nooit twee keer dezelfde maand." },
-      { t: "Herinneringen", p: "Herinner iedereen die te laat is. Een open vraag zet ze stil." },
+      { t: "Herinneringen en extra kosten", p: "Herinner iedereen die te laat is. Kosten rekenen is altijd je eigen keuze, en een open vraag zet beide stil." },
       { t: "Importeren uit een spreadsheet", p: "Huurders, woningen en contracten, met een controle voordat er iets wordt opgeslagen." },
       { t: "Woningen en apparatuur", p: "Ruimtes, plattegronden, waar de kraan zit, en elke eerdere reparatie." },
       { t: "Taken", p: "Ketelcontroles en deadlines, eenmalig of herhalend." },
       { t: "Kennisbank", p: "De antwoorden die de agent aan je huurders geeft. Jij schrijft ze." },
       { t: "E-mail", p: "Berichten via je eigen mailserver, in de taal van de huurder." },
+      { t: "Online betalen", p: "Koppel je eigen Mollie-account. Huurders betalen met iDEAL, kaart en meer, en de factuur komt op betaald." },
+      { t: "Servicekosten per jaar", p: "Vul de echte kosten in. De app verdeelt ze over woningen en dagen, en laat zien wie bijbetaalt of geld terugkrijgt." },
+      { t: "Export voor je boekhouder", p: "Facturen, betalingen, kosten en terugbetalingen van elke periode in één CSV-bestand." },
     ],
   },
   compare: {
@@ -182,8 +192,8 @@ const nl: Copy = {
   status: {
     h: "Hoe ver we zijn", p: "Dit is een jong project, en dat zeggen we liever eerlijk. Nog geen enkele organisatie gebruikt het voor echte woningen.",
     works: "Werkt nu", notYet: "Nog niet",
-    worksItems: ["Alles op deze pagina, in de demo en met accounts", "Automatische tests van de regels, de database en de schermen", "Automatische controle op toegankelijkheid, ook op telefoonformaat"],
-    notYetItems: ["Documenten bewaren en contractsjablonen", "Online betalen en een directe bankkoppeling", "Inspecties en het afrekenen van servicekosten", "Noodnummers buiten Nederland"],
+    worksItems: ["Alles op deze pagina, in de demo en met accounts", "Automatische tests van de regels, de database en de schermen", "Automatische controle op toegankelijkheid, en een indeling voor telefoons"],
+    notYetItems: ["Een directe bankkoppeling: je importeert een bestand van je bank", "Hulpmiddelen voor privacyverzoeken, zoals export en verwijdering per huurder", "Een wachtwoord herstellen via e-mail", "Noodnummers buiten Nederland"],
     roadmap: "Bekijk de roadmap",
   },
   help: {
@@ -198,7 +208,7 @@ const nl: Copy = {
   },
   end: { h: "Bekijk het zelf", p: "Meld een lekkage als huurder en volg die daarna als beheerder, vakman en eigenaar." },
   foot: { line: "Gratis en open source vastgoedbeheer.", project: "Project", docs: "Documentatie", licence: "MIT-licentie", security: "Beveiligingsprobleem melden", fiction: "De mensen, woningen en bedragen op de afbeeldingen zijn verzonnen." },
-  alt: { overview: "Overzicht voor een beheerder: ontvangen huur, verhuurde woningen en wat aandacht vraagt", phone: "De chat van een huurder met de agent op een telefoon", assign: "Vakmensen vergeleken voor een lekkage, met een kaart en een score", safety: "Vaste stappen bij een gaslucht in de chat van de huurder", bank: "Bankbetalingen met de factuur die elke betaling voldoet", statement: "Een maandafrekening voor een eigenaar" },
+  alt: { overview: "Overzicht voor een beheerder: ontvangen huur, verhuurde woningen en wat aandacht vraagt", phone: "De chat van een huurder met de agent op een telefoon", assign: "Vakmensen vergeleken voor een lekkage, met een kaart en een score", safety: "Vaste stappen bij een gaslucht in de chat van de huurder", bank: "Bankbetalingen met de factuur die elke betaling voldoet", statement: "Een maandafrekening voor een eigenaar", sign: "Een aanvulling op een huurcontract met een vak om te tekenen", inspect: "Een inspectie bij vertrek, met een kamer die slechter is dan bij intrek" },
 };
 
 const tr: Copy = {
@@ -238,19 +248,24 @@ const tr: Copy = {
     safety: { t: "Güvenlik yapay zekâyı beklemez", p: "Gaz kokusunda kiracı hemen sabit adımları görür ve bildirim yöneticinin listesinde en üste çıkar." },
     bank: { t: "Banka dosyanız eşleşmiş olarak", p: "CSV veya CAMT.053 dosyası içe aktarın. Net eşleşmeler hazırdır, şüpheliler sizi bekler; aynı dosyayı iki kez aktarmak hiçbir şeyi değiştirmez." },
     statement: { t: "Tutarlı hesap özetleri", p: "Alınan kira, onarımlar, ücretiniz ve mülk sahibine kalan. Yayımlanan özet artık değişmez." },
+    sign: { t: "Sözleşmeyi yazın, imzalatın", p: "Adların ve tutarların doldurulduğu bir şablonla başlayın. Kiracı telefonundan okur ve imzalar. Şablonlar örnektir: önce kontrol ettirin." },
+    inspect: { t: "Giriş ve çıkış yan yana", p: "Telefonunuzla evi gezin: her oda için durum, not ve fotoğraf. Çıkışta neyin kötüleştiğini görürsünüz." },
   },
   more: {
     h: "Bunlar da dahil",
     items: [
-      { t: "Sözleşmeler", p: "Başlangıç, bitiş, aidat ve depozito. Eksik aylar gün gün hesaplanır." },
+      { t: "Sözleşmeler", p: "Başlangıç, bitiş, aidat, depozito ve birden fazla kiracı. Eksik aylar gün gün hesaplanır." },
       { t: "Kira artışı", p: "Seçtiğiniz aydan itibaren bir yüzde duyurun. Kiracılara bilgi verilir." },
       { t: "Kiralar tek seferde", p: "Ayın bütün faturaları bir arada; aynı ay asla iki kez değil." },
-      { t: "Hatırlatmalar", p: "Geciken herkese hatırlatın. Açık bir soru hatırlatmayı durdurur." },
+      { t: "Hatırlatma ve gecikme ücreti", p: "Geciken herkese hatırlatın. Ücret eklemek hep sizin kararınızdır; açık bir soru ikisini de durdurur." },
       { t: "Tablodan içe aktarma", p: "Kiracılar, evler ve sözleşmeler; kaydetmeden önce kontrol edilir." },
       { t: "Evler ve cihazlar", p: "Odalar, kat planları, vananın yeri ve geçmiş onarımlar." },
       { t: "Görevler", p: "Kombi kontrolleri ve son tarihler; bir kez veya tekrarlı." },
       { t: "Bilgi bankası", p: "Asistanın kiracılara verdiği yanıtlar. Siz yazarsınız." },
       { t: "E-posta", p: "Kendi posta sunucunuzla, kiracının dilinde mesajlar." },
+      { t: "Çevrimiçi ödeme", p: "Kendi Mollie hesabınızı bağlayın. Kiracılar iDEAL, kart ve başka yollarla öder; fatura ödendi olarak işaretlenir." },
+      { t: "Yıllık aidat hesabı", p: "Gerçek masrafları girin. Uygulama evlere ve günlere böler, kimin ödeyeceğini veya geri alacağını gösterir." },
+      { t: "Muhasebeciniz için dışa aktarma", p: "İstediğiniz dönemin faturaları, ödemeleri, masrafları ve iadeleri tek bir CSV dosyasında." },
     ],
   },
   compare: {
@@ -272,8 +287,8 @@ const tr: Copy = {
   status: {
     h: "Şu anki durum", p: "Bu genç bir proje ve bunu açıkça söylüyoruz. Henüz hiçbir kuruluş gerçek evler için kullanmadı.",
     works: "Bugün çalışanlar", notYet: "Henüz olmayanlar",
-    worksItems: ["Bu sayfadaki her şey; demoda ve hesaplarla", "Kurallar, veritabanı ve ekranlar için otomatik testler", "Telefon ekranı dahil otomatik erişilebilirlik kontrolleri"],
-    notYetItems: ["Belge saklama ve sözleşme şablonları", "Çevrimiçi ödeme ve doğrudan banka bağlantısı", "Denetimler ve aidat mahsubu", "Hollanda dışındaki acil numaralar"],
+    worksItems: ["Bu sayfadaki her şey; demoda ve hesaplarla", "Kurallar, veritabanı ve ekranlar için otomatik testler", "Otomatik erişilebilirlik kontrolleri ve telefona uygun düzen"],
+    notYetItems: ["Doğrudan banka bağlantısı: bankanızdan aldığınız dosyayı içe aktarırsınız", "Kiracı başına dışa aktarma ve silme gibi gizlilik araçları", "E-postayla parola sıfırlama", "Hollanda dışındaki acil numaralar"],
     roadmap: "Yol haritasını görün",
   },
   help: {
@@ -288,14 +303,14 @@ const tr: Copy = {
   },
   end: { h: "Kendiniz görün", p: "Kiracı olarak bir sızıntı bildirin; sonra yönetici, usta ve mülk sahibi olarak izleyin." },
   foot: { line: "Ücretsiz ve açık kaynak mülk yönetimi.", project: "Proje", docs: "Belgeler", licence: "MIT lisansı", security: "Güvenlik sorunu bildirin", fiction: "Görsellerdeki kişiler, evler ve tutarlar kurgusaldır." },
-  alt: { overview: "Yönetici için genel bakış: alınan kira, kiradaki evler ve ilgi bekleyenler", phone: "Telefonda kiracının asistanla sohbeti", assign: "Bir sızıntı için harita ve puanla karşılaştırılan ustalar", safety: "Kiracının sohbetinde sabit gaz güvenliği adımları", bank: "Her birinin ödediği faturayla banka ödemeleri", statement: "Mülk sahibi için aylık hesap özeti" },
+  alt: { overview: "Yönetici için genel bakış: alınan kira, kiradaki evler ve ilgi bekleyenler", phone: "Telefonda kiracının asistanla sohbeti", assign: "Bir sızıntı için harita ve puanla karşılaştırılan ustalar", safety: "Kiracının sohbetinde sabit gaz güvenliği adımları", bank: "Her birinin ödediği faturayla banka ödemeleri", statement: "Mülk sahibi için aylık hesap özeti", sign: "İmza kutusu olan bir sözleşme eki", inspect: "Bir odanın girişten daha kötü olduğu bir çıkış kontrolü" },
 };
 
 export const COPY: Record<Lang, Copy> = { en, nl, tr };
 
 /** What each product says about itself. Cells: y yes, n no, ? not mentioned, or a key of `compare.cells`. */
 export const PRODUCTS = [
-  { name: "Open Property Manager", cells: ["MIT", "free", "y", "file", "y", "y", "y", "y", "y", "y", "planned", "planned"] },
+  { name: "Open Property Manager", cells: ["MIT", "free", "y", "file", "y", "y", "y", "y", "y", "y", "y", "planned"] },
   { name: "OpenProperty", cells: ["MIT", "free", "y", "file", "y", "n", "n", "vendors", "?", "?", "?", "n"] },
   { name: "Condo", cells: ["MIT", "free", "y", "?", "y", "app", "?", "?", "app", "?", "?", "?"] },
   { name: "MicroRealEstate", cells: ["sul", "freeSmall", "y", "?", "?", "y", "?", "?", "?", "?", "y", "?"] },

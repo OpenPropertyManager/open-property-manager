@@ -19,7 +19,7 @@ export default function OwnerPage() {
   return (
     <div className="space-y-6">
       <PageHeader title={t("myh.title")} subtitle={t("myh.subtitle", { org: state.settings.orgName })} />
-      <div className="grid gap-4 @3xl/main:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 max-md:gap-2 @3xl/main:grid-cols-3 @max-3xl/main:[&>*:nth-child(3)]:col-span-2">
         <StatCard title={t("myh.received")} value={money(received)} sub={month(today.slice(0, 7))} icon={HandCoins} tone="text-green-500" />
         <StatCard title={t("over.let")} value={t("over.homesOf", { let: state.homes.length - vacant, homes: state.homes.length })} sub={t("over.letSub", { n: vacant })} icon={House} tone="text-blue-500" />
         <StatCard title={t("myh.lastStatement")} value={last ? money(statementTotal(last)) : "–"} sub={last ? month(last.month) : t("stmt.empty")} icon={FileText} />
@@ -52,7 +52,7 @@ export default function OwnerPage() {
         <CardHeader><CardTitle>{t("stmt.title")}</CardTitle></CardHeader>
         <CardContent>
           {state.statements.length === 0 ? <p className="text-sm text-muted-foreground">{t("stmt.empty")}</p> : (
-            <ul className="divide-y">{state.statements.map((s) => <li key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-sm"><Link href={statementPath("owner", s.id)} className="font-medium text-primary underline underline-offset-4 first-letter:uppercase">{month(s.month)}</Link><span className="font-medium tabular-nums">{money(statementTotal(s))}</span></li>)}</ul>
+            <ul className="divide-y">{state.statements.map((s) => <li key={s.id} className="flex items-center justify-between gap-3 py-0.5 text-sm"><Link href={statementPath("owner", s.id)} className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 first-letter:uppercase">{month(s.month)}</Link><span className="font-medium tabular-nums">{money(statementTotal(s))}</span></li>)}</ul>
           )}
         </CardContent>
       </Card>

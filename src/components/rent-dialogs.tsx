@@ -165,17 +165,17 @@ export function BankDialog({ onClose }: { onClose: () => void }) {
         {read && !read.error && (
           <div className="min-w-0 space-y-2">
             <p className="text-sm font-medium" role="status">{t("bank.summary", { n: matches.length, sure: matches.filter((m) => m.sure).length })}{read.skipped > 0 && ` ${t("bank.skipped", { n: read.skipped })}`}</p>
-            <div className="max-h-96 overflow-auto rounded-lg border" tabIndex={0} role="region" aria-label={t("bank.title")}>
-              <Table>
+            <div className="max-h-96 overflow-auto rounded-lg border max-sm:max-h-none max-sm:px-3" tabIndex={0} role="region" aria-label={t("bank.title")}>
+              <Table className="stack">
                 <TableHeader><TableRow><TableHead>{t("bank.line")}</TableHead><TableHead>{t("inv.amount")}</TableHead><TableHead>{t("bank.pays")}</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {matches.map((m) => (
                     <TableRow key={m.line.bankId}>
-                      <TableCell className="max-w-64 whitespace-normal"><span className="font-medium break-words">{m.line.name || "–"}</span><span className="block text-xs break-words text-muted-foreground">{date(m.line.on)}{m.line.text && ` · ${m.line.text}`}</span></TableCell>
-                      <TableCell className="tabular-nums">{money(m.line.cents)}</TableCell>
-                      <TableCell className="whitespace-normal">
+                      <TableCell className="max-w-64 whitespace-normal max-sm:flex-1 max-sm:basis-0!"><span className="font-medium break-words">{m.line.name || "–"}</span><span className="block text-xs break-words text-muted-foreground">{date(m.line.on)}{m.line.text && ` · ${m.line.text}`}</span></TableCell>
+                      <TableCell className="tabular-nums max-sm:self-start max-sm:font-medium">{money(m.line.cents)}</TableCell>
+                      <TableCell className="whitespace-normal max-sm:w-full">
                         {!m.known && (
-                          <select aria-label={`${t("bank.pays")}: ${m.line.name}`} className="mb-1 h-9 w-full min-w-48 rounded-md border bg-card px-2 text-sm" value={chosen(m)} onChange={(e) => setChoice({ ...choice, [m.line.bankId]: e.target.value })}>
+                          <select aria-label={`${t("bank.pays")}: ${m.line.name}`} className="mb-1 h-9 max-md:h-11 w-full min-w-48 rounded-md border bg-card px-2 text-sm" value={chosen(m)} onChange={(e) => setChoice({ ...choice, [m.line.bankId]: e.target.value })}>
                             <option value="">{t("bank.ignore")}</option>
                             {m.parts.length > 0 && <option value={MATCH}>{m.parts.map((p) => p.invoiceId).join(" + ")} · {nameOf(open.find((i) => i.id === m.parts[0].invoiceId))}</option>}
                             {open.filter((i) => !(m.parts.length === 1 && m.parts[0].invoiceId === i.id)).map((i) => <option key={i.id} value={i.id}>{i.id} · {nameOf(i)} · {money(balanceOf(i))}</option>)}

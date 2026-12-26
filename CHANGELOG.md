@@ -2,9 +2,31 @@
 
 This project follows [semantic versioning](https://semver.org). Before 1.0, a minor version may contain breaking changes.
 
+## 0.4.0
+
+First public version.
+
+**New**
+- Documents with a home or renter, with an end date, and PDF or picture files
+- Leases and letters from your own templates, signed by the renter in the app
+- Inspections per room with photos, compared with the move-in
+- Yearly settlement of service costs, per home and per day
+- Online payments through Mollie
+- Late fees, always added by a person
+- Several renters on one lease
+- Export for an accountant
+- A time zone per organisation. "Today" no longer changes at midnight UTC
+
+**Phones**
+- A tab bar at the bottom, forms that open from below with their buttons in sight, and larger buttons
+- The chat uses the whole screen
+- The app can be added to the home screen
+
+**Upgrading from 0.3:** run `npm run setup` once, as with every update. Existing data stays as it is, and the time zone starts as Europe/Amsterdam.
+
 ## 0.3.0
 
-First public version, under a new name: Open Property Manager.
+Not published. A new name: Open Property Manager.
 
 **New**
 - Website in three languages. The demo moved to `/demo`

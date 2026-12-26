@@ -34,8 +34,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         {preview && preview.rows.length > 0 && (
           <div className="min-w-0 space-y-2">
             <p className="text-sm font-medium" role="status">{t("imp.summary", { ok: good.length, bad: preview.rows.length - good.length })}</p>
-            <div className="max-h-56 overflow-auto rounded-lg border">
-              <Table>
+            <div className="max-h-56 overflow-auto rounded-lg border max-sm:max-h-none max-sm:px-3">
+              <Table className="stack">
                 <TableHeader><TableRow><TableHead>{t("common.name")}</TableHead><TableHead>{t("common.address")}</TableHead><TableHead>{t("imp.result")}</TableHead></TableRow></TableHeader>
                 <TableBody>{preview.rows.map(({ row, problem }, i) => <TableRow key={i}><TableCell>{row.name}<span className="block text-xs text-muted-foreground">{row.email}</span></TableCell><TableCell>{row.street} {row.number}</TableCell><TableCell><Tag tone={problem ? "red" : "green"}>{problem ? say(problem) : t("imp.ready")}</Tag></TableCell></TableRow>)}</TableBody>
               </Table>

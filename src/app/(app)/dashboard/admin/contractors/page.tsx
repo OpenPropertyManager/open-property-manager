@@ -22,7 +22,7 @@ function ContractorDialog({ contractor, onClose }: { contractor?: Contractor; on
   const [gas, setGas] = useState(contractor?.gasCertified ?? false);
   const [clock, setClock] = useState(contractor?.roundTheClock ?? false);
   const check = (id: string, label: string, checked: boolean, onChange: (v: boolean) => void) => (
-    <label key={id} className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={checked} onChange={(e) => onChange(e.target.checked)} />{label}</label>
+    <label key={id} className="flex min-h-9 max-md:min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={checked} onChange={(e) => onChange(e.target.checked)} />{label}</label>
   );
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>

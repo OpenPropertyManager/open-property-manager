@@ -18,7 +18,10 @@ export default defineConfig({
   workers: process.env.CI ? 2 : 5,
   reporter: "list",
   use: { baseURL: `http://localhost:${port}`, channel: process.env.CI ? undefined : "chrome", locale: "en-GB", screenshot: "only-on-failure" },
-  projects: [{ name: "desktop", use: { ...devices["Desktop Chrome"], channel: process.env.CI ? undefined : "chrome", viewport: { width: 1440, height: 900 }, locale: "en-GB" } }],
+  projects: [
+    { name: "phone", testMatch: "phone.spec.ts", use: { ...devices["Pixel 7"], channel: process.env.CI ? undefined : "chrome", locale: "en-GB" } },
+    { name: "desktop", testIgnore: "phone.spec.ts", use: { ...devices["Desktop Chrome"], channel: process.env.CI ? undefined : "chrome", viewport: { width: 1440, height: 900 }, locale: "en-GB" } },
+  ],
   webServer: [
     { command: `npx next start -p ${port}`, port, reuseExistingServer: false, env: { ANTHROPIC_API_KEY: "", DATABASE_URL: "" } },
     // The same build with a stand-in for the AI provider: no key and no cost.
@@ -28,7 +31,8 @@ export default defineConfig({
     ...(existsSync("out/index.html") ? [{ command: `node e2e/static.mjs ${port + 4}`, port: port + 4, reuseExistingServer: false }] : []),
     // With accounts, when there is a PostgreSQL database to test with.
     ...(process.env.TEST_DATABASE_URL
-      ? [{ command: `npx tsx scripts/setup.ts && npx next start -p ${port + 3}`, port: port + 3, reuseExistingServer: false, env: { ...accountsEnv, ANTHROPIC_API_KEY: "" } }]
+      ? [{ command: `npx tsx scripts/setup.ts && npx next start -p ${port + 3}`, port: port + 3, reuseExistingServer: false, env: { ...accountsEnv, ANTHROPIC_API_KEY: "", MOLLIE_API_KEY: "test_key", MOLLIE_API_URL: `http://localhost:${port + 5}` } },
+        { command: `node e2e/fake-pay.mjs ${port + 5}`, port: port + 5, reuseExistingServer: false }]
       : []),
   ],
 });

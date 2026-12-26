@@ -15,6 +15,7 @@ services:
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       MAIL_LANG: ${MAIL_LANG:-en}
+      MOLLIE_API_KEY: ${MOLLIE_API_KEY:-}
     depends_on:
       db: { condition: service_healthy }
   db:

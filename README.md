@@ -48,10 +48,19 @@ Open http://localhost:3000/demo and choose a role: renter, manager, contractor o
 - The renter confirms and rates, or opens the repair again.
 
 **Rent**
-- Leases with a start, end, service costs and deposit, and rent increases announced ahead.
+- Leases with a start, end, service costs, deposit and one or more renters, and rent increases announced ahead.
 - All invoices of a month in one go. Nobody is charged twice, and part of a month is charged per day.
 - Import your bank statement as CSV or CAMT.053. Clear matches are selected, and you decide about the rest.
 - Part payments, reminders, corrections and cancelled invoices with a reason.
+
+- Online payments through your own Mollie account, and late fees that you add yourself.
+- Yearly settlement of service costs, split per home and per day.
+- An export of invoices, payments and bills for your accountant.
+
+**Documents and inspections**
+- Leases, letters and certificates with the home or renter they belong to. The overview shows what expires soon.
+- Write a lease from a template and let the renters sign it in the app.
+- Record a home room by room with photos. At move-out you see what got worse.
 
 **Owners**
 - Each owner has a management fee, their own view of their homes, and monthly statements you publish.
@@ -61,6 +70,9 @@ Open http://localhost:3000/demo and choose a role: renter, manager, contractor o
 - Floor plans with rooms and equipment. Renters tap a room to say where the problem is.
 - The agent explains each invoice and what changed. A question pauses reminders until a person answers.
 - A knowledge base that the agent answers from, and tasks for checks and deadlines.
+
+**On a phone**
+- Every screen is made for a phone too, and the app can be added to the home screen.
 
 **Safe by design**
 - Gas, fire, carbon monoxide, electricity and flooding follow fixed rules, before any AI.
@@ -76,18 +88,19 @@ docker compose up -d --build
 docker compose exec app node setup.cjs --org "Canal Homes" --email you@example.com
 ```
 
-Open the invitation link it prints. It also runs on any PostgreSQL 14 or newer, for example from Supabase, AWS, Azure or Google Cloud. [Installing](docs/install.md) covers that, plus email and the AI model.
+Open the invitation link it prints. It also runs on any PostgreSQL 14 or newer, for example from Supabase, AWS, Azure or Google Cloud. [Installing](docs/install.md) covers that, plus email, online payments and the AI model.
 
 ## Before real renters use it
 
 This is a young project. Before you use it for real homes, arrange:
 
 - **A professional review of the safety texts** in `src/i18n/core.ts`. Emergency numbers are Dutch.
+- **A legal check of the lease and letter templates**, and of late fees. The templates are examples.
 - **Someone on call.** The app emails managers about an emergency and repeats it, but email is not a guaranteed alarm.
 - **A privacy review**: retention periods, and an agreement with your AI provider if you use one.
 - **Backups** of your database.
 
-It takes no online payments and stores no documents such as signed leases, amounts are in euros, and photos are stored in the database. The Turkish texts still need a native speaker's check.
+There is no direct bank link, amounts are in euros, and files are stored in the database. Online payments were tested with a stand-in for Mollie, not yet with a real account. The Turkish texts still need a native speaker's check.
 
 ## Something else you need?
 

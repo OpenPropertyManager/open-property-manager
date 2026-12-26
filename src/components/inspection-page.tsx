@@ -90,7 +90,8 @@ function Draft({ inspection: i }: { inspection: Inspection }) {
   const router = useRouter();
   const [form, setForm] = useState({ on: i.on, meters: i.meters, keys: i.keys, note: i.note });
   const [removing, setRemoving] = useState(false);
-  const old = before(state, i);
+  // A new renter starts with a clean slate; only later inspections are compared with the move-in.
+  const old = i.kind === "in" ? undefined : before(state, i);
   const done = i.items.filter((x) => x.condition).length;
   const save = () => send({ type: "inspection.save", inspectionId: i.id, ...form });
   return (

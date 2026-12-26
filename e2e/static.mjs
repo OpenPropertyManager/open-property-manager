@@ -4,7 +4,7 @@ import { extname, join, normalize } from "node:path";
 
 /** Serves out/ under the base path it was built with, like GitHub Pages. */
 const base = process.env.PAGES_BASE_PATH ?? "/open-property-manager";
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain", ".webmanifest": "application/manifest+json" };
 createServer((req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname));
   let file = path.startsWith(`${base}/`) ? join("out", path.slice(base.length)) : "";

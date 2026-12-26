@@ -49,7 +49,7 @@ function Print({ id }: { id: string }) {
       </div>
       <PaymentNotice invoice={i} />
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div><h1 className="text-3xl font-bold tracking-tight">{t("inv.one", { id: i.id })}</h1><p className="mb-2 text-muted-foreground"><span className="capitalize">{i.kind ? t("svc.title") : month(i.month)}</span> · {t("inv.due")} {date(i.due)}</p><InvoiceBadge invoice={i} /></div>
+        <div><h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("inv.one", { id: i.id })}</h1><p className="mb-2 text-muted-foreground"><span className="capitalize">{i.kind ? t("svc.title") : month(i.month)}</span> · {t("inv.due")} {date(i.due)}</p><InvoiceBadge invoice={i} /></div>
         <address className="text-sm text-muted-foreground not-italic"><span className="font-medium text-foreground">{s.orgName}</span><br />{s.address}<br />{s.email}</address>
       </div>
       <address className="not-italic">{renter?.name}{home && <><br />{addressOf(home)}<br />{home.postalCode} {home.city}</>}</address>
