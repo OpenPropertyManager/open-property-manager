@@ -28,16 +28,12 @@
 
 For landlords, housing associations and property managers. Renters report repairs and ask about invoices in a chat with an AI service agent. You approve, the right contractor comes, and the renter confirms it is solved. In English and Dutch, and free to copy, change and sell.
 
-```mermaid
-flowchart LR
-  A["Renter<br>reports in the chat"] --> B{"Fixed safety rules"}
-  B -- danger --> C["Safety steps at once,<br>manager alarmed"]
-  B -- no danger --> D["AI agent asks<br>what it needs to know"]
-  C --> E["Manager<br>decides"]
-  D --> E
-  E --> F["Contractor<br>visits"]
-  F --> G["Renter<br>confirms and rates"]
-```
+**How a repair goes**
+
+1. **Report.** The renter tells the agent what is wrong. Fixed safety rules check every message first, so a gas smell gets safety steps at once.
+2. **Decide.** The manager sees the report, the usual cost and the contractors that fit, and approves one.
+3. **Fix.** The contractor picks a time, does the work and sends a bill.
+4. **Confirm.** The renter says whether it is solved. If not, it opens again.
 
 | What needs you today | Contractors compared for a repair |
 |---|---|
