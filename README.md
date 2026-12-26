@@ -1,26 +1,43 @@
 <p align="center">
-  <img src="public/social.png" alt="Open Property Manager: open-source property management with an AI service agent" width="100%">
+  <a href="https://openpropertymanager.github.io/open-property-manager/"><img src="public/social.png" alt="Open Property Manager: open-source property management with an AI service agent" width="100%"></a>
+</p>
+
+<h1 align="center">Open Property Manager</h1>
+
+<p align="center">
+  Open-source property management with an AI service agent.<br>
+  Repairs, rent, contractors and owner statements in one place.
 </p>
 
 <p align="center">
-  <a href="https://open-property-manager.github.io/open-property-manager/"><b>Website and live demo</b></a> ·
+  <a href="https://github.com/OpenPropertyManager/open-property-manager/actions/workflows/ci.yml"><img src="https://github.com/OpenPropertyManager/open-property-manager/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/OpenPropertyManager/open-property-manager/actions/workflows/codeql.yml"><img src="https://github.com/OpenPropertyManager/open-property-manager/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
+  <a href="https://github.com/OpenPropertyManager/open-property-manager/releases"><img src="https://img.shields.io/github/v/release/OpenPropertyManager/open-property-manager?color=003f5c" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-003f5c" alt="MIT licence"></a>
+</p>
+
+<p align="center">
+  <a href="https://openpropertymanager.github.io/open-property-manager/demo/"><b>Live demo</b></a> ·
+  <a href="https://openpropertymanager.github.io/open-property-manager/">Website</a> ·
   <a href="docs/install.md">Install</a> ·
-  <a href="docs/comparison.md">Compare</a> ·
   <a href="docs/architecture.md">How it is built</a> ·
+  <a href="docs/comparison.md">Compare</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <a href="https://github.com/OpenPropertyManager/open-property-manager/discussions">Discussions</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/open-property-manager/open-property-manager/actions/workflows/ci.yml"><img src="https://github.com/open-property-manager/open-property-manager/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-blue" alt="MIT licence"></a>
-</p>
+For landlords, housing associations and property managers. Renters report repairs and ask about invoices in a chat with an AI service agent. You approve, the right contractor comes, and the renter confirms it is solved. In English and Dutch, and free to copy, change and sell.
 
-# Open Property Manager
-
-Property management for landlords, housing associations and property managers. Renters report repairs and ask about invoices in a chat with an AI service agent. You approve, the right contractor comes, and the renter confirms it is solved. Rent, bank payments and owner statements are in the same place.
-
-In English and Dutch. Free to copy, change and sell under the MIT licence.
+```mermaid
+flowchart LR
+  A["Renter<br>reports in the chat"] --> B{"Fixed safety rules"}
+  B -- danger --> C["Safety steps at once,<br>manager alarmed"]
+  B -- no danger --> D["AI agent asks<br>what it needs to know"]
+  C --> E["Manager<br>decides"]
+  D --> E
+  E --> F["Contractor<br>visits"]
+  F --> G["Renter<br>confirms and rates"]
+```
 
 | What needs you today | Contractors compared for a repair |
 |---|---|
@@ -30,7 +47,7 @@ In English and Dutch. Free to copy, change and sell under the MIT licence.
 
 ## Try it
 
-Open the [live demo](https://open-property-manager.github.io/open-property-manager/demo/), or run it yourself with Node.js 20.19 or newer:
+Open the [live demo](https://openpropertymanager.github.io/open-property-manager/demo/), or run it yourself with Node.js 20.19 or newer:
 
 ```bash
 npm install
@@ -40,6 +57,19 @@ npm run dev
 Open http://localhost:3000/demo and choose a role: renter, manager, contractor or owner. You need no database, account or API key. Everything is fictional and stays in your browser.
 
 ## What it does
+
+| | |
+|---|---|
+| **Repairs** | From a chat message to a confirmed fix. Contractors are ranked on fixed rules that you can see, and you choose. |
+| **Rent** | Leases, invoices, bank files matched to invoices, reminders, late fees and the yearly settlement of service costs. |
+| **Documents** | Leases from a template, signed in the app, and certificates that warn before they expire. |
+| **Inspections** | Room by room with photos, compared at move-out. |
+| **Owners** | Their own view of their homes, management fees and monthly statements. |
+| **Safety** | Gas, fire, carbon monoxide, electricity and flooding follow fixed rules, before any AI. |
+
+<details>
+<summary><b>Every feature</b></summary>
+<br>
 
 **Repairs**
 - The agent asks for the room and how bad it is, and the renter confirms before anything is sent. You can also log a repair for someone who phones.
@@ -79,6 +109,8 @@ Open http://localhost:3000/demo and choose a role: renter, manager, contractor o
 - The AI proposes. Code checks amounts and permissions, and people decide.
 - The database itself keeps organisations apart.
 
+</details>
+
 ## Install
 
 With Docker, including a database. First copy `.env.example` to `.env` and fill in `BETTER_AUTH_SECRET` and `DB_PASSWORD`.
@@ -89,6 +121,10 @@ docker compose exec app node setup.cjs --org "Canal Homes" --email you@example.c
 ```
 
 Open the invitation link it prints. It also runs on any PostgreSQL 14 or newer, for example from Supabase, AWS, Azure or Google Cloud. [Installing](docs/install.md) covers that, plus email, online payments and the AI model.
+
+## Built with
+
+Next.js, React, TypeScript, Tailwind CSS and PostgreSQL. The AI model is optional: without one, a scripted agent asks the questions. The rules for repairs and money are plain functions without a database or framework, so they are easy to test and to use elsewhere. [How it is built](docs/architecture.md)
 
 ## Before real renters use it
 
@@ -112,7 +148,7 @@ There is no direct bank link, amounts are in euros, and files are stored in the 
 
 ## Contributing
 
-Bug reports, translations and code are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems [privately](SECURITY.md).
+Bug reports, translations and code are welcome. Ask questions and share ideas in [Discussions](https://github.com/OpenPropertyManager/open-property-manager/discussions). For code, start with [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems [privately](SECURITY.md).
 
 ## Licence
 

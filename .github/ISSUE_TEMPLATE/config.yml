@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Question
+    url: https://github.com/OpenPropertyManager/open-property-manager/discussions
+    about: Ask how something works, or share how you use it.
+  - name: Security problem
+    url: https://github.com/OpenPropertyManager/open-property-manager/security/advisories/new
+    about: Please report it privately.

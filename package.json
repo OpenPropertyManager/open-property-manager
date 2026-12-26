@@ -4,12 +4,12 @@
   "description": "Open-source property management with an AI service agent: repairs, contractors, leases, rent and invoices.",
   "license": "MIT",
   "author": "Floris Bruin",
-  "homepage": "https://open-property-manager.github.io/open-property-manager/",
+  "homepage": "https://openpropertymanager.github.io/open-property-manager/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/open-property-manager/open-property-manager.git"
+    "url": "git+https://github.com/OpenPropertyManager/open-property-manager.git"
   },
-  "bugs": "https://github.com/open-property-manager/open-property-manager/issues",
+  "bugs": "https://github.com/OpenPropertyManager/open-property-manager/issues",
   "private": true,
   "engines": {
     "node": ">=20.19"
