@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org). Before 1.0, a minor version may contain breaking changes.
 
+## 0.5.1
+
+- The Docker image is ready within minutes, for Intel, AMD and ARM
+
 ## 0.5.0
 
 First public version.

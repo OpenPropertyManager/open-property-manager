@@ -1,4 +1,5 @@
-FROM node:22-alpine AS build
+# The build makes plain JavaScript, so one build serves every kind of processor.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
