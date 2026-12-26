@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org). Before 1.0, a minor version may contain breaking changes.
 
+## 0.6.1
+
+- The built-in agent understands more everyday reports: lights, no electricity, water pressure, a doorbell, a chirping smoke alarm, appliances and mice
+- A conversation with photos opens at the newest message
+- A request that the renter doesn't send no longer keeps its subject in the office's list
+
 ## 0.6.0
 
 A new design, with the same pages in a clearer order.

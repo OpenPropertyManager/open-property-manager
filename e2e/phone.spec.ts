@@ -38,6 +38,16 @@ test("a conversation fills the screen and keeps the newest message in sight", as
   await expect(bar(page)).toBeVisible();
 });
 
+test("a conversation with photos opens at the newest message", async ({ page }) => {
+  await as(page, "tenant");
+  await page.evaluate(() => localStorage.setItem("property-manager-actor", JSON.stringify({ role: "tenant", id: "r2" })));
+  await page.goto("/dashboard/chat?ticket=T-100");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY)).toBeLessThan(4);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.reload();
+  await expect.poll(() => page.getByRole("log").evaluate((e) => e.scrollHeight - e.clientHeight - e.scrollTop)).toBeLessThan(40);
+});
+
 test("a bank file can be matched without scrolling sideways", async ({ page }) => {
   await as(page, "manager");
   await page.setViewportSize({ width: 320, height: 700 });

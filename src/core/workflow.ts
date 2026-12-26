@@ -185,7 +185,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
 
     case "ticket.discard": {
       const t = ticketIn(command.ticketId, ["intake"]);
-      return withTicket(change(t, { draft: null, quickReplies: STARTERS, description: "" }, [], [{ from: "agent", text: { k: "agent.startOver" } }]));
+      return withTicket(change(t, { draft: null, quickReplies: STARTERS, description: "", ...(!t.invoiceId && { title: { k: "ticket.newTitle" } }) }, [], [{ from: "agent", text: { k: "agent.startOver" } }]));
     }
 
     case "ticket.submit": {

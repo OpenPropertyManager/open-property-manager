@@ -71,7 +71,7 @@ export const core = {
   "topic.leak.ask": ["Is it getting worse, or does it stay about the same?", "Wordt het erger of blijft het ongeveer gelijk?"],
   "topic.leak.bad": ["Getting worse", "Het wordt erger"],
   "topic.leak.fine": ["About the same", "Ongeveer gelijk"],
-  "topic.drain": ["Blocked drain or toilet", "Verstopping"],
+  "topic.drain": ["Water, drain or toilet problem", "Probleem met water, afvoer of toilet"],
   "topic.drain.ask": ["Can you still use a toilet and a sink?", "Kun je nog een toilet en een wastafel gebruiken?"],
   "topic.drain.bad": ["No, I can't", "Nee, dat kan niet"],
   "topic.drain.fine": ["Yes, I can manage", "Ja, dat lukt nog"],

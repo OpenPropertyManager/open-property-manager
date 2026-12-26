@@ -42,10 +42,12 @@ type TopicId = "leak" | "drain" | "heating" | "power" | "lock" | "general";
 const TOPICS: { id: TopicId; match: RegExp; trade: Trade; gas: boolean }[] = [
   { id: "leak", trade: "plumbing", gas: false, match: /\bleak|water.{0,30}(ceiling|plafond)|(ceiling|plafond).{0,30}water|\bdrip|\blek|druppel|water stain/ },
   { id: "drain", trade: "plumbing", gas: false, match: /\bdrain|clog|\bblock(ed|age)|verstop|toilet|\bwc\b|afvoer/ },
-  { id: "heating", trade: "heating", gas: true, match: /radiator|heating|boiler|hot water|verwarming|\bketel|warm water|\bcold (house|home|flat|apartment)/ },
-  { id: "power", trade: "electrical", gas: false, match: /\bpower\b|socket|outlet|lights? (is|are|does|do|won|not|flicker)|flicker|\bstroom(storing|uitval)?\b|stopcontact|\blamp/ },
+  { id: "heating", trade: "heating", gas: true, match: /radiator|heating|boiler|hot water|verwarming|\bketel|\bcv\b|warm water|\bcold (house|home|flat|apartment)/ },
+  // After heating, so that a boiler without pressure stays a heating problem.
+  { id: "drain", trade: "plumbing", gas: false, match: /pressure|waterdruk|geen druk|\bno water\b|geen water\b/ },
+  { id: "power", trade: "electrical", gas: false, match: /\bpower\b|socket|outlet|lights? (is|are|does|do|won|not|flicker)|flicker|\bstroom(storing|uitval)?\b|stopcontact|\blamp|electricity|elektriciteit|\blights?\b.{0,30}(work|broken|out\b)|\blicht\b.{0,30}(doet|werkt|kapot|stuk|flikker)|(smoke|fire) (alarm|detector)|rookmelder|doorbell|deurbel|\bbel (doet|werkt|is)\b/ },
   { id: "lock", trade: "locks", gas: false, match: /\block|\bkey|\bdoor|\bslot|sleutel|\bdeur/ },
-  { id: "general", trade: "general", gas: false, match: /broken|crack|\bmou?ld|schimmel|window|\braam|\btile|\btegel|cupboard|handle|kapot|\bstuk\b|repair|\bfix\b/ },
+  { id: "general", trade: "general", gas: false, match: /broken|crack|\bmou?ld|schimmel|window|\braam|\btile|\btegel|cupboard|handle|kapot|\bstuk\b|repair|\bfix\b|(doesn'?t|does not|won'?t|will not|not) (work|start|close|open)|(doet|doen) het niet|werkt niet|\b(mice|mouse|rats?|cockroach(es)?|muis|muizen|ratten|kakkerlak(ken)?|ongedierte)\b/ },
 ];
 
 const INVOICE = /invoice|\brent\b|\bbill\b|payment|service cost|factuur|\bhuur\b|servicekosten|betaling/;

@@ -84,12 +84,12 @@ export function Chat({ ticketId }: { ticketId?: string }) {
   const ticket = state.tickets.find((x) => x.id === ticketId);
   const count = ticket?.messages.length ?? 0;
 
-  useEffect(() => {
-    if (!count && !sending) return;
+  const toNewest = () => {
     // On a phone the whole page scrolls, with the message box stuck to the bottom: only its very end is free of that box.
     if (window.matchMedia("(max-width: 767px)").matches) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
     else bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [count, sending, ticket?.draft?.ready]);
+  };
+  useEffect(() => { if (count || sending) toNewest(); }, [count, sending, ticket?.draft?.ready]);
 
   if (ticketId && !ticket) return <Empty>{t("chat.notFound")} <Link className="font-medium text-primary underline" href={PATHS.tickets}>{t("chat.history")}</Link></Empty>;
 
@@ -118,7 +118,7 @@ export function Chat({ ticketId }: { ticketId?: string }) {
           {ticket.trade && <UrgencyBadge urgency={ticket.urgency} />}
         </div>
       )}
-      <div className="flex-1 space-y-4 p-3 lg:overflow-y-auto lg:p-6" role="log" aria-live="polite" aria-label={t("detail.conversation")} tabIndex={0}>
+      <div className="flex-1 space-y-4 p-3 lg:overflow-y-auto lg:p-6" role="log" aria-live="polite" aria-label={t("detail.conversation")} tabIndex={0} onLoadCapture={toNewest /* a photo makes the conversation longer once it is loaded */}>
         {!ticket && !sending && (
           <div className="flex h-full flex-col items-center justify-center p-4 text-center">
             <MessageSquare className="mb-4 h-12 w-12 text-muted-foreground opacity-50" />

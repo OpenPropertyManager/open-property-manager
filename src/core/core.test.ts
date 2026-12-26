@@ -92,6 +92,17 @@ describe("agent", () => {
     expect(ticket(run([open(LEAK), say("hmm not sure")])).draft).toMatchObject({ urgency: "urgent" });
   });
 
+  it.each([
+    ["The light in the hall doesn't work", "electrical"], ["I have no electricity", "electrical"], ["The smoke detector chirps every minute", "electrical"], ["De deurbel is kapot", "electrical"], ["Het licht in de gang doet het niet", "electrical"],
+    ["The shower has no pressure", "plumbing"], ["The toilet keeps running", "plumbing"], ["Geen water in de keuken", "plumbing"], ["The boiler has no pressure", "heating"], ["De cv maakt lawaai", "heating"],
+    ["The washing machine won't start", "general"], ["There are mice in the kitchen", "general"], ["Er zijn muizen in de keuken", "general"],
+  ])("understands “%s”", (text, trade) => expect(ticket(run([open(text)])).draft).toMatchObject({ trade }));
+
+  it("forgets what a discarded request was about", () => {
+    const s = run([open("The lock of my front door is stuck"), [noor, { type: "ticket.discard", ticketId: "T-105" }]]);
+    expect(ticket(s)).toMatchObject({ title: { k: "ticket.newTitle" }, draft: null, description: "" });
+  });
+
   it("asks again when it does not recognise the room", () => {
     const s = run([open("My radiators are cold"), say("over there")]);
     expect(last(s).text).toEqual({ k: "agent.askRoomAgain" });
