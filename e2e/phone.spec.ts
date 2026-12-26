@@ -88,7 +88,7 @@ for (const [role, paths] of Object.entries(PAGES))
     const report: string[] = [];
     await as(page, role);
     // The narrowest phones, in the language with the longest words.
-    await page.evaluate(() => localStorage.setItem("property-manager-lang", "tr"));
+    await page.evaluate(() => localStorage.setItem("property-manager-lang", "nl"));
     for (const width of [320, 412]) {
       await page.setViewportSize({ width, height: 800 });
       for (const path of paths) {

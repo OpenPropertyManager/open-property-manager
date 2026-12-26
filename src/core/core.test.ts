@@ -97,7 +97,7 @@ describe("agent", () => {
     expect(last(s).text).toEqual({ k: "agent.askRoomAgain" });
   });
 
-  it.each(["en", "nl", "tr"] as Lang[])("understands its own suggestions in %s", (lang) => {
+  it.each(["en", "nl"] as Lang[])("understands its own suggestions in %s", (lang) => {
     const reply = (i: number) => render(STARTERS[i] as Text, lang);
     expect(ticket(run([open(reply(0))])).draft).toMatchObject({ trade: "plumbing", roomId: "kitchen" });
     expect(ticket(run([open(reply(1))])).draft).toMatchObject({ trade: "heating" });
@@ -242,7 +242,7 @@ describe("invoices", () => {
   });
 
   it("finds the latest invoice from a plain question in any language", () => {
-    for (const q of ["Why did my rent go up?", "Waarom is mijn huur hoger?", "Faturam neden yüksek?"]) expect(ticket(run([open(q)])).invoiceId).toBe("F-2001");
+    for (const q of ["Why did my rent go up?", "Waarom is mijn huur hoger?"]) expect(ticket(run([open(q)])).invoiceId).toBe("F-2001");
   });
 
   it("pauses reminders during a dispute, and closes the loop with an answer", () => {

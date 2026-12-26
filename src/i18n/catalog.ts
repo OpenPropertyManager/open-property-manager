@@ -11,10 +11,9 @@ export const isKey = (k: string): k is Key => Object.hasOwn(catalog, k);
 export const LANGS: { id: Lang; label: string }[] = [
   { id: "en", label: "English" },
   { id: "nl", label: "Nederlands" },
-  { id: "tr", label: "Türkçe" },
 ];
-const COLUMN: Record<Lang, 0 | 1 | 2> = { en: 0, nl: 1, tr: 2 };
-const LOCALE: Record<Lang, string> = { en: "en-IE", nl: "nl-NL", tr: "tr-TR" };
+const COLUMN: Record<Lang, 0 | 1> = { en: 0, nl: 1 };
+const LOCALE: Record<Lang, string> = { en: "en-IE", nl: "nl-NL" };
 
 export const formatMoney = (cents: number, lang: Lang) => new Intl.NumberFormat(LOCALE[lang], { style: "currency", currency: "EUR" }).format(cents / 100);
 export const formatDate = (iso: string, lang: Lang) => new Intl.DateTimeFormat(LOCALE[lang], { day: "numeric", month: "short", year: "numeric", ...(iso.length === 10 && { timeZone: "UTC" }) }).format(new Date(iso));

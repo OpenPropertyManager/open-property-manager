@@ -20,7 +20,7 @@
 
 Property management for landlords, housing associations and property managers. Renters report repairs and ask about invoices in a chat with an AI service agent. You approve, the right contractor comes, and the renter confirms it is solved. Rent, bank payments and owner statements are in the same place.
 
-In English, Dutch and Turkish. Free to copy, change and sell under the MIT licence.
+In English and Dutch. Free to copy, change and sell under the MIT licence.
 
 | What needs you today | Contractors compared for a repair |
 |---|---|
@@ -100,7 +100,7 @@ This is a young project. Before you use it for real homes, arrange:
 - **A privacy review**: retention periods, and an agreement with your AI provider if you use one.
 - **Backups** of your database.
 
-There is no direct bank link, amounts are in euros, and files are stored in the database. Online payments were tested with a stand-in for Mollie, not yet with a real account. The Turkish texts still need a native speaker's check.
+There is no direct bank link, amounts are in euros, and files are stored in the database. Online payments were tested with a stand-in for Mollie, not yet with a real account.
 
 ## Something else you need?
 

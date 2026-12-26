@@ -8,9 +8,9 @@ import "../../globals.css";
 type Props = { params: Promise<{ lang?: string[] }> };
 const langOf = async ({ params }: Props) => ((await params).lang?.[0] ?? "en") as Lang;
 
-/** English at /, Dutch at /nl and Turkish at /tr. */
+/** English at / and Dutch at /nl. */
 export const dynamicParams = false;
-export const generateStaticParams = () => [{ lang: [] }, { lang: ["nl"] }, { lang: ["tr"] }];
+export const generateStaticParams = () => [{ lang: [] }, { lang: ["nl"] }];
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const lang = await langOf(props);
@@ -20,7 +20,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const url = (l: Lang) => (l === "en" ? `${site}/` : `${site}/${l}/`);
   return {
     title, description, metadataBase: new URL(site),
-    alternates: { canonical: url(lang), languages: { en: url("en"), nl: url("nl"), tr: url("tr"), "x-default": url("en") } },
+    alternates: { canonical: url(lang), languages: { en: url("en"), nl: url("nl"), "x-default": url("en") } },
     openGraph: { type: "website", title, description, url: url(lang), siteName: "Open Property Manager", images: [`${site}/social.png`] },
     twitter: { card: "summary_large_image" },
   };

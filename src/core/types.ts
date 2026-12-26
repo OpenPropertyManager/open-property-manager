@@ -5,7 +5,7 @@ import type { Key } from "@/i18n/catalog";
  * provider or a language model.
  */
 
-export type Lang = "en" | "nl" | "tr";
+export type Lang = "en" | "nl";
 
 /** A translatable message: a catalog key plus values. Rendered in the reader's language. */
 export type Msg = { k: Key; p?: Record<string, Text | number> };

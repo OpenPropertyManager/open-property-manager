@@ -1,7 +1,7 @@
 import { addDays, dayOf, hourOf } from "./time";
 import type { Home, Msg, Room, Slot, Text, Ticket } from "./types";
 
-/** Lowercase, without accents or the Turkish dotless i, so one pattern matches every spelling. */
+/** Lowercase, without accents so one pattern matches every spelling. The dotless i in names such as Yıldız becomes an i. */
 export const fold = (s: string) =>
   s.replace(/İ/g, "i").toLowerCase().replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 

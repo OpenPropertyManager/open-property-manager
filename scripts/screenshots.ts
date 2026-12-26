@@ -117,7 +117,7 @@ async function banner() {
   const { hero, facts } = COPY.en;
   await page.evaluate(({ src, h, facts }) => {
     document.body.innerHTML = `<div style="width:1280px;height:640px;overflow:hidden;position:relative;background:#003f5c;color:#fff;box-sizing:border-box;padding:84px 0 0 72px">
-      <div style="width:470px"><div style="font-size:24px;font-weight:600;opacity:.9">Open Property Manager</div><div style="font-size:54px;line-height:1.06;font-weight:700;letter-spacing:-.02em;margin-top:26px">${h}</div><div style="font-size:23px;line-height:1.45;margin-top:26px;opacity:.9">Repairs, rent, contractors and owner statements. Free and open source.</div><div style="font-size:19px;margin-top:34px;opacity:.8">${facts.slice(0, 1)} · PostgreSQL · EN, NL, TR</div></div>
+      <div style="width:470px"><div style="font-size:24px;font-weight:600;opacity:.9">Open Property Manager</div><div style="font-size:54px;line-height:1.06;font-weight:700;letter-spacing:-.02em;margin-top:26px">${h}</div><div style="font-size:23px;line-height:1.45;margin-top:26px;opacity:.9">Repairs, rent, contractors and owner statements. Free and open source.</div><div style="font-size:19px;margin-top:34px;opacity:.8">${facts.slice(0, 1)} · PostgreSQL · EN, NL</div></div>
       <img src="${src}" style="position:absolute;left:610px;top:88px;width:940px;max-width:none;height:auto;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.4)"></div>`;
   }, { src, h: hero.h, facts });
   await page.waitForTimeout(700);
@@ -128,7 +128,7 @@ async function main() {
   browser = await chromium.launch({ channel: "chrome" });
   // The banner uses the picture on the website, so build again after new pictures first.
   if (process.argv.includes("--banner")) await banner();
-  else await Promise.all((["en", "nl", "tr"] as const).map(take));
+  else await Promise.all((["en", "nl"] as const).map(take));
 }
 main()
   .catch((e) => { console.error(e); process.exitCode = 1; })

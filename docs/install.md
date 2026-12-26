@@ -141,4 +141,4 @@ To use another provider, replace the function `ask` in `src/server/model-agent.t
 
 The website and the demo also build as plain files: `npm run build:pages` writes them to `out/`. In a fork, turn on GitHub Pages with **GitHub Actions** as the source, and the Website workflow publishes it.
 
-Do you help property managers set this up? Add a repository variable `HELP_URL` with the address of your contact page. The website and the demo then link to it, with `?lang=en`, `nl` or `tr` at the end. For your own build, set `NEXT_PUBLIC_HELP_URL`. Without it, nothing about help is shown.
+Do you help property managers set this up? Add a repository variable `HELP_URL` with the address of your contact page. The website and the demo then link to it, with `?lang=en` or `?lang=nl` at the end. For your own build, set `NEXT_PUBLIC_HELP_URL`. Without it, nothing about help is shown.

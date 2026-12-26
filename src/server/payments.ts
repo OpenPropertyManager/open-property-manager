@@ -13,7 +13,7 @@ import { runCommand } from "./service";
  */
 export const paymentsOn = () => Boolean(process.env.MOLLIE_API_KEY);
 
-const LOCALE: Record<Lang, string> = { en: "en_GB", nl: "nl_NL", tr: "en_GB" };
+const LOCALE: Record<Lang, string> = { en: "en_GB", nl: "nl_NL" };
 type Amount = { currency: string; value: string };
 type Payment = { id: string; status: string; amount: Amount; amountRefunded?: Amount; amountChargedBack?: Amount; paidAt?: string; metadata?: { org?: string; invoiceId?: string } | null; _links?: { checkout?: { href: string } } };
 

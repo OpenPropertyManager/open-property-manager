@@ -4,11 +4,11 @@ import type { ImportRow, Lang, Msg, State } from "./types";
 export const COLUMNS = ["name", "email", "phone", "street", "number", "postalCode", "city", "leaseStart"] as const;
 /** Headers people already have in their own spreadsheets. */
 const ALIASES: Record<string, string[]> = {
-  name: ["naam", "huurder", "naamhuurder", "adsoyad", "ad", "isim", "tenant", "fullname"], email: ["emailadres", "mail", "eposta", "emailaddress"], phone: ["telefoon", "telefoonnummer", "mobiel", "telefon", "phonenumber"],
-  street: ["straat", "straatnaam", "sokak", "cadde"], number: ["huisnummer", "nummer", "nr", "housenumber", "no", "kapino"], postalcode: ["postcode", "zip", "zipcode", "postakodu"], city: ["plaats", "woonplaats", "stad", "sehir", "town"],
-  leasestart: ["ingangsdatum", "startdatum", "beginhuur", "huuringang", "ingangsdatumhuur", "startdate", "baslangic", "baslangictarihi"], rent: ["huur", "huurprijs", "kalehuur", "kira"], servicecosts: ["servicekosten", "servicecost", "aidat"], language: ["taal", "dil", "lang"],
+  name: ["naam", "huurder", "naamhuurder", "tenant", "fullname"], email: ["emailadres", "mail", "emailaddress"], phone: ["telefoon", "telefoonnummer", "mobiel", "phonenumber"],
+  street: ["straat", "straatnaam"], number: ["huisnummer", "nummer", "nr", "housenumber", "no"], postalcode: ["postcode", "zip", "zipcode"], city: ["plaats", "woonplaats", "stad", "town"],
+  leasestart: ["ingangsdatum", "startdatum", "beginhuur", "huuringang", "ingangsdatumhuur", "startdate"], rent: ["huur", "huurprijs", "kalehuur"], servicecosts: ["servicekosten", "servicecost"], language: ["taal", "lang"],
 };
-const LANGUAGE: Record<string, Lang> = { en: "en", english: "en", engels: "en", nl: "nl", dutch: "nl", nederlands: "nl", tr: "tr", turkish: "tr", turks: "tr", turkce: "tr" };
+const LANGUAGE: Record<string, Lang> = { en: "en", english: "en", engels: "en", nl: "nl", dutch: "nl", nederlands: "nl" };
 /** 01-02-2027 and 1/2/2027 mean the first of February. Written year first, it is always clear. */
 const isoDate = (s: string) => { const m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : s; };
 

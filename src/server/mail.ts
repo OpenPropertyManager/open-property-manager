@@ -26,8 +26,13 @@ const mailer = () => {
   return transport!.mailer;
 };
 
-const link = (path: string) => `${process.env.APP_URL?.replace(/\/$/, "")}${path}`;
-export const officeLang = (): Lang => (["en", "nl", "tr"] as const).find((l) => l === process.env.MAIL_LANG) ?? "en";
+/** An address in the app. It opens in Dutch for someone who reads Dutch: their browser may never have been here. */
+export function link(path: string, lang: Lang) {
+  const url = new URL(`${process.env.APP_URL?.replace(/\/$/, "")}${path}`);
+  if (lang !== "en") url.searchParams.set("lang", lang);
+  return url.href;
+}
+export const officeLang = (): Lang => (["en", "nl"] as const).find((l) => l === process.env.MAIL_LANG) ?? "en";
 
 export async function queue(db: PoolClient, org: string, notices: Notice[]) {
   if (!mailOn() || !notices.length) return;
@@ -79,7 +84,7 @@ const sendNext = () =>
     const org = await db.query<{ name: string }>("select settings->>'orgName' as name from property_manager.orgs where id = $1", [row.org_id]);
     const t = (text: Text) => say(text, lang);
     try {
-      await sendMail(to, t(row.notice.subject), `${t(row.notice.body)}\n\n${link(row.notice.path)}\n\n${org.rows[0]?.name ?? ""}`);
+      await sendMail(to, t(row.notice.subject), `${t(row.notice.body)}\n\n${link(row.notice.path, lang)}\n\n${org.rows[0]?.name ?? ""}`);
       if (alarm && row.alarms + 1 < MAX_ALARMS) await db.query("update property_manager.outbox set alarms = alarms + 1, attempts = 0, next_at = now() + make_interval(mins => $2) where id = $1", [row.id, ALARM_MINUTES]);
       else await drop();
     } catch (e) {

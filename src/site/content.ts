@@ -33,7 +33,7 @@ const en: Copy = {
     p: "Repairs, rent, contractors and owner statements in one place, with an AI agent that helps your renters day and night. Free, open source and yours to change.",
     demo: "Open the demo", code: "View on GitHub", note: "No account needed. The demo runs in your browser with made-up data.",
   },
-  facts: ["MIT licence", "Any PostgreSQL database", "English, Dutch and Turkish", "Works without an AI provider"],
+  facts: ["MIT licence", "Any PostgreSQL database", "In English and Dutch", "Works without an AI provider"],
   portals: {
     h: "Four people, one set of records", p: "Everyone gets their own view of the same homes and sees only what concerns them.",
     items: [
@@ -137,7 +137,7 @@ const nl: Copy = {
     p: "Reparaties, huur, vakmensen en afrekeningen op één plek, met een AI-agent die je huurders dag en nacht helpt. Gratis, open source en vrij aan te passen.",
     demo: "Open de demo", code: "Bekijk op GitHub", note: "Je hebt geen account nodig. De demo draait in je browser met verzonnen gegevens.",
   },
-  facts: ["MIT-licentie", "Elke PostgreSQL-database", "Nederlands, Engels en Turks", "Werkt ook zonder AI-aanbieder"],
+  facts: ["MIT-licentie", "Elke PostgreSQL-database", "In het Engels en Nederlands", "Werkt ook zonder AI-aanbieder"],
   portals: {
     h: "Vier mensen, één administratie", p: "Iedereen kijkt op een eigen manier naar dezelfde woningen, en ziet alleen wat voor hen bedoeld is.",
     items: [
@@ -231,111 +231,7 @@ const nl: Copy = {
   alt: { overview: "Overzicht voor een beheerder: ontvangen huur, verhuurde woningen en wat aandacht vraagt", phone: "De chat van een huurder met de agent op een telefoon", assign: "Vakmensen vergeleken voor een lekkage, met een kaart en een score", safety: "Vaste stappen bij een gaslucht in de chat van de huurder", bank: "Bankbetalingen met de factuur die elke betaling voldoet", statement: "Een maandafrekening voor een eigenaar", sign: "Een aanvulling op een huurcontract met een vak om te tekenen", inspect: "Een inspectie bij vertrek, met een kamer die slechter is dan bij intrek" },
 };
 
-const tr: Copy = {
-  title: "Open Property Manager: ücretsiz, açık kaynak mülk yönetimi",
-  description: "Onarımlar, kira, ustalar ve mülk sahibi hesap özetleri tek yerde; kiracılara yardım eden bir yapay zekâ asistanıyla. Ücretsiz ve açık kaynak.",
-  skip: "İçeriğe geç",
-  nav: { features: "Özellikler", compare: "Karşılaştır", install: "Kurulum", contribute: "Katkı", demo: "Demoyu aç", menu: "Ana menü", lang: "Dil" },
-  hero: {
-    h: "Evler sizin. Yazılım da sizin.",
-    p: "Onarımlar, kira, ustalar ve hesap özetleri tek yerde; kiracılarınıza gece gündüz yardım eden bir yapay zekâ asistanıyla. Ücretsiz, açık kaynak ve değiştirilebilir.",
-    demo: "Demoyu aç", code: "GitHub'da görüntüle", note: "Hesap gerekmez. Demo, kurgusal verilerle tarayıcınızda çalışır.",
-  },
-  facts: ["MIT lisansı", "Her PostgreSQL veritabanı", "Türkçe, İngilizce ve Felemenkçe", "Yapay zekâ sağlayıcısı olmadan da çalışır"],
-  portals: {
-    h: "Dört kişi, tek kayıt", p: "Herkes aynı evleri kendi ekranından görür ve yalnızca kendisini ilgilendireni görür.",
-    items: [
-      { t: "Kiracılar", p: "Sorunu sohbette bildirir, odayı kat planında gösterir ve her faturanın ne için olduğunu görür." },
-      { t: "Yöneticiler", p: "Güne karar bekleyen işlerle başlar. Onarımları onaylar, kira faturalarını gönderir, soruları yanıtlar." },
-      { t: "Ustalar", p: "İşi kabul eder, saat seçer, işi bitirir ve faturayı gönderir, hepsi telefondan." },
-      { t: "Mülk sahipleri", p: "Hangi evlerin kirada olduğunu, ne geldiğini ve ne harcandığını her ay bir özetle görür." },
-    ],
-  },
-  steps: {
-    h: "Damlayan musluk: mesajdan hesap özetine", p: "Soruları asistan sorar. Kararı insanlar verir.",
-    items: [
-      { t: "Kiracı anlatır", p: "Asistan hangi oda olduğunu ve ne kadar ciddi olduğunu sorar. Onarım ancak kiracı onaylayınca gönderilir." },
-      { t: "Önce tehlike kontrolü", p: "Gaz, yangın, karbonmonoksit, elektrik ve su baskını dil modeline değil, sabit kurallara uyar." },
-      { t: "Siz onaylarsınız", p: "Uygun ustalar sıralanır ve puanın her parçası görünür. Seçim sizindir." },
-      { t: "Usta saat seçer", p: "Kiracı hemen öğrenir; ziyaret değişirse veya iptal olursa da." },
-      { t: "Kiracı doğrular", p: "Çözülmedi mi? Kayıt yeniden açılır. Çözüldü mü? Puan bir sonraki işte sayılır." },
-      { t: "Masraf doğru yere gider", p: "Fatura işle karşılaştırılır. Onaylarsanız mülk sahibinin aylık özetinde yer alır." },
-    ],
-  },
-  show: {
-    h: "Yakından bakın",
-    assign: { t: "Kontrol edebileceğiniz bir öneri", p: "Mesafe, planlı ziyaretler, müsaitlik, geçmiş sonuçlar ve fiyat puan verir. Adres haritada yoksa mesafe sayılmaz." },
-    safety: { t: "Güvenlik yapay zekâyı beklemez", p: "Gaz kokusunda kiracı hemen sabit adımları görür ve bildirim yöneticinin listesinde en üste çıkar." },
-    bank: { t: "Banka dosyanız eşleşmiş olarak", p: "CSV veya CAMT.053 dosyası içe aktarın. Net eşleşmeler hazırdır, şüpheliler sizi bekler; aynı dosyayı iki kez aktarmak hiçbir şeyi değiştirmez." },
-    statement: { t: "Tutarlı hesap özetleri", p: "Alınan kira, onarımlar, ücretiniz ve mülk sahibine kalan. Yayımlanan özet artık değişmez." },
-    sign: { t: "Sözleşmeyi yazın, imzalatın", p: "Adların ve tutarların doldurulduğu bir şablonla başlayın. Kiracı telefonundan okur ve imzalar. Şablonlar örnektir: önce kontrol ettirin." },
-    inspect: { t: "Giriş ve çıkış yan yana", p: "Telefonunuzla evi gezin: her oda için durum, not ve fotoğraf. Çıkışta neyin kötüleştiğini görürsünüz." },
-  },
-  more: {
-    h: "Bunlar da dahil",
-    items: [
-      { t: "Sözleşmeler", p: "Başlangıç, bitiş, aidat, depozito ve birden fazla kiracı. Eksik aylar gün gün hesaplanır." },
-      { t: "Kira artışı", p: "Seçtiğiniz aydan itibaren bir yüzde duyurun. Kiracılara bilgi verilir." },
-      { t: "Kiralar tek seferde", p: "Ayın bütün faturaları bir arada; aynı ay asla iki kez değil." },
-      { t: "Hatırlatma ve gecikme ücreti", p: "Geciken herkese hatırlatın. Ücret eklemek hep sizin kararınızdır; açık bir soru ikisini de durdurur." },
-      { t: "Tablodan içe aktarma", p: "Kiracılar, evler ve sözleşmeler; kaydetmeden önce kontrol edilir." },
-      { t: "Evler ve cihazlar", p: "Odalar, kat planları, vananın yeri ve geçmiş onarımlar." },
-      { t: "Görevler", p: "Kombi kontrolleri ve son tarihler; bir kez veya tekrarlı." },
-      { t: "Bilgi bankası", p: "Asistanın kiracılara verdiği yanıtlar. Siz yazarsınız." },
-      { t: "E-posta", p: "Kendi posta sunucunuzla, kiracının dilinde mesajlar." },
-      { t: "Çevrimiçi ödeme", p: "Kendi Mollie hesabınızı bağlayın. Kiracılar iDEAL, kart ve başka yollarla öder; fatura ödendi olarak işaretlenir." },
-      { t: "Yıllık aidat hesabı", p: "Gerçek masrafları girin. Uygulama evlere ve günlere böler, kimin ödeyeceğini veya geri alacağını gösterir." },
-      { t: "Muhasebeciniz için dışa aktarma", p: "İstediğiniz dönemin faturaları, ödemeleri, masrafları ve iadeleri tek bir CSV dosyasında." },
-    ],
-  },
-  compare: {
-    h: "Karşılaştırma", p: "Buradaki her ürün bir konuda iyidir. Aşağıda kendileri hakkında söyledikleri var; bizi seçmeseniz bile doğru seçin diye.",
-    feature: "Özellik",
-    rows: ["Lisans", "Fiyat", "Kira faturaları ve ödemeler", "Banka ekstresi eşleştirme", "Onarımlar", "Kiracı portalı", "Mülk sahibi portalı ve özetleri", "Usta portalı", "Kiracılar için yapay zekâ", "Kira artışı", "Sözleşme ve mektup şablonları", "Doğrudan banka bağlantısı"],
-    yes: "Var", no: "Yok", unknown: "Belirtilmemiş", note: "25 Aralık 2026'da aşağıdaki herkese açık sayfalardan kontrol edildi. Eksik veya değişen bir şey varsa bize bildirin, düzeltelim.", sources: "Kaynaklar",
-    cells: { free: "Ücretsiz", sul: "Kaynak kodu görülebilir (SUL 2.0)", commercial: "Ticari", freeSmall: "5 eve kadar kişisel kullanım ücretsiz", from: "Ayda 29,99 €'dan başlayan", file: "Var, dosyayla", addon: "Var, ücretli eklenti", vendors: "Tedarikçi listesi", app: "Ayrı uygulama", planned: "Henüz yok", beta: "Beta" },
-  },
-  free: {
-    h: "Gerçekten ücretsiz", p: "Ücretli sürüm, ev sınırı veya verilerinizi tutan bir şirket yok. Yalnızca kendi seçtiğiniz hizmetlere ödersiniz.",
-    items: [
-      { t: "Yazılım", p: "0 €. Kopyalayın, değiştirin, onunla hizmet satın. Yalnızca telif satırını koruyun." },
-      { t: "Çalışacağı yer", p: "Kendi sunucunuz veya Supabase, AWS, Azure, Google Cloud gibi bir sağlayıcı." },
-      { t: "İsterseniz yapay zekâ", p: "Sağlayıcınıza doğrudan ödersiniz ve bir sınır koyarsınız. Yapay zekâ olmadan sabit bir akış soruları sorar." },
-    ],
-  },
-  work: {
-    nav: "Yöneticiler için", h: "Bunu kendi evleriniz için ister misiniz?", p: "Her şeyi kendiniz, ücretsiz yapabilirsiniz. Yanınızda biri olsun isterseniz birlikte kurabiliriz.",
-    items: [
-      { t: "Nasıl çalışacağını görün", p: "On dakikalık İngilizce sunum: ne yapar, ne kadar tutar ve henüz ne eksik. Bağlantıyı göndermek için e-posta adresinizi isteriz." },
-      { t: "Birkaç evle deneyin", p: "Şimdiki çalışma biçiminizin yanında küçük başlarız ve neyin iyileşmesi gerektiğini önceden kararlaştırırız." },
-      { t: "Devam edin veya bırakın", p: "Kod, veritabanı ve verileriniz sizin kalır. Yalnızca yardımımız için ödersiniz, yazılım için asla." },
-    ],
-    go: "Sunumu görün",
-  },
-  install: { h: "Önce deneyin, sonra kullanın", p: "Kendi bilgisayarınızda deneyin veya hesaplı ve veritabanlı bir kurulum başlatın.", try: "Node.js ile deneyin", own: "Docker ile gerçek kurulum", docs: "Kurulum rehberini okuyun (İngilizce)", secrets: "Önce iki gizli değer seçin. Rehber nereye yazılacağını gösterir." },
-  status: {
-    h: "Şu anki durum", p: "Bu genç bir proje ve bunu açıkça söylüyoruz. Henüz hiçbir kuruluş gerçek evler için kullanmadı.",
-    works: "Bugün çalışanlar", notYet: "Henüz olmayanlar",
-    worksItems: ["Bu sayfadaki her şey; demoda ve hesaplarla", "Kurallar, veritabanı ve ekranlar için otomatik testler", "Otomatik erişilebilirlik kontrolleri ve telefona uygun düzen"],
-    notYetItems: ["Doğrudan banka bağlantısı: bankanızdan aldığınız dosyayı içe aktarırsınız", "Kiracı başına dışa aktarma ve silme gibi gizlilik araçları", "E-postayla parola sıfırlama", "Hollanda dışındaki acil numaralar"],
-    roadmap: "Yol haritasını görün",
-  },
-  help: {
-    h: "Birlikte geliştirelim", p: "Katkı için kod yazmanız gerekmez.",
-    items: [
-      { t: "Ülkenizin kurallarını biliyor musunuz?", p: "Kira, depozito ve ihbar sürelerinin nasıl işlediğini anlatın." },
-      { t: "Banka dosyanız mı var?", p: "Bankanızın dosyası iyi okunmuyorsa sütun adlarını bildirin. Gerçek ödeme göndermeyin." },
-      { t: "Başka bir dil mi konuşuyorsunuz?", p: "Bir çeviriyi düzeltin veya kendi dilinizi eklememize yardım edin." },
-      { t: "TypeScript mi yazıyorsunuz?", p: "Kurallar testli, sade fonksiyonlardır; küçük başlayabilirsiniz." },
-    ],
-    start: "Nasıl katkı yapılır", issues: "Sorular ve fikirler",
-  },
-  end: { h: "Kendiniz görün", p: "Kiracı olarak bir sızıntı bildirin; sonra yönetici, usta ve mülk sahibi olarak izleyin." },
-  foot: { line: "Ücretsiz ve açık kaynak mülk yönetimi.", project: "Proje", docs: "Belgeler", licence: "MIT lisansı", security: "Güvenlik sorunu bildirin", fiction: "Görsellerdeki kişiler, evler ve tutarlar kurgusaldır." },
-  alt: { overview: "Yönetici için genel bakış: alınan kira, kiradaki evler ve ilgi bekleyenler", phone: "Telefonda kiracının asistanla sohbeti", assign: "Bir sızıntı için harita ve puanla karşılaştırılan ustalar", safety: "Kiracının sohbetinde sabit gaz güvenliği adımları", bank: "Her birinin ödediği faturayla banka ödemeleri", statement: "Mülk sahibi için aylık hesap özeti", sign: "İmza kutusu olan bir sözleşme eki", inspect: "Bir odanın girişten daha kötü olduğu bir çıkış kontrolü" },
-};
-
-export const COPY: Record<Lang, Copy> = { en, nl, tr };
+export const COPY: Record<Lang, Copy> = { en, nl };
 
 /** What each product says about itself. Cells: y yes, n no, ? not mentioned, or a key of `compare.cells`. */
 export const PRODUCTS = [

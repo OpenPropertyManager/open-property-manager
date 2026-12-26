@@ -7,6 +7,8 @@ import type { Msg, Trade } from "./types";
  * language model. Texts are fixed so they can be reviewed by a professional.
  * False alarms are accepted; missed hazards are not. Patterns are written
  * without accents because the input is folded first (see `fold`).
+ * The app speaks English and Dutch. The Turkish words stay: understanding a
+ * warning in one more language costs nothing, and missing it might.
  */
 
 export const HAZARDS = ["carbon_monoxide", "gas", "fire", "electric", "flood"] as const;

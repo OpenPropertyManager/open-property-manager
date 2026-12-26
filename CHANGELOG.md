@@ -4,6 +4,8 @@ This project follows [semantic versioning](https://semver.org). Before 1.0, a mi
 
 ## Unreleased
 
+- The app and the website are in English and Dutch. Turkish is gone, except that danger described in Turkish is still recognised
+- Everything starts in English. Links in Dutch emails and invitations open the app in Dutch
 - The website and the demo can link to your own contact page for property managers who want help (`NEXT_PUBLIC_HELP_URL`)
 - The install commands on the website are no longer cut off
 

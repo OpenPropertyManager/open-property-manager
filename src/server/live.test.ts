@@ -241,7 +241,8 @@ describe.runIf(url)("accounts and database", () => {
       await Promise.all([deliver(), deliver()]);
       expect(smtp.mails).toHaveLength(3);
       expect(smtp.mails[2].to).toEqual([mail("r3")]);
-      expect(smtp.mails[2].data).toMatch(/Hat=C4=B1rlatma|=\?UTF-8/i);
+      expect(smtp.mails[2].data).toContain("Herinnering");
+      expect(smtp.mails[2].data).toContain("lang=3Dnl"); // the link opens the app in Dutch
     } finally {
       smtp.close();
       error.mockRestore();

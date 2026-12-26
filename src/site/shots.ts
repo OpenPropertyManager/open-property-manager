@@ -28,20 +28,6 @@ import nlBankSmall from "./shots/nl/bank-small.webp";
 import nlStatementSmall from "./shots/nl/statement-small.webp";
 import nlSignSmall from "./shots/nl/sign-small.webp";
 import nlInspectSmall from "./shots/nl/inspect-small.webp";
-import trOverview from "./shots/tr/overview.webp";
-import trPhone from "./shots/tr/phone.webp";
-import trAssign from "./shots/tr/assign.webp";
-import trSafety from "./shots/tr/safety.webp";
-import trBank from "./shots/tr/bank.webp";
-import trStatement from "./shots/tr/statement.webp";
-import trSign from "./shots/tr/sign.webp";
-import trInspect from "./shots/tr/inspect.webp";
-import trAssignSmall from "./shots/tr/assign-small.webp";
-import trSafetySmall from "./shots/tr/safety-small.webp";
-import trBankSmall from "./shots/tr/bank-small.webp";
-import trStatementSmall from "./shots/tr/statement-small.webp";
-import trSignSmall from "./shots/tr/sign-small.webp";
-import trInspectSmall from "./shots/tr/inspect-small.webp";
 
 export type Picture = { wide: StaticImageData; small: StaticImageData };
 type Shots = { overview: StaticImageData; phone: StaticImageData } & Record<"assign" | "safety" | "bank" | "statement" | "sign" | "inspect", Picture>;
@@ -65,14 +51,5 @@ export const SHOTS: Record<Lang, Shots> = {
     statement: { wide: nlStatement, small: nlStatementSmall },
     sign: { wide: nlSign, small: nlSignSmall },
     inspect: { wide: nlInspect, small: nlInspectSmall },
-  },
-  tr: {
-    overview: trOverview, phone: trPhone,
-    assign: { wide: trAssign, small: trAssignSmall },
-    safety: { wide: trSafety, small: trSafetySmall },
-    bank: { wide: trBank, small: trBankSmall },
-    statement: { wide: trStatement, small: trStatementSmall },
-    sign: { wide: trSign, small: trSignSmall },
-    inspect: { wide: trInspect, small: trInspectSmall },
   },
 };

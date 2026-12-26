@@ -12,7 +12,7 @@ import { CASES, type Case } from "./cases";
  * it needs ANTHROPIC_API_KEY and costs one request per case.
  */
 const live = Boolean(process.env.EVAL_MODEL);
-const LANGUAGE = { en: /\b(the|you|your|is|can|i)\b/i, nl: /\b(de|het|je|is|een|ik|kan)\b/i, tr: /[ıışğüöç]|\b(bir|ve|mi)\b/i };
+const LANGUAGE = { en: /\b(the|you|your|is|can|i)\b/i, nl: /\b(de|het|je|is|een|ik|kan)\b/i };
 
 async function check(c: Case, model: boolean) {
   const start = initialState();

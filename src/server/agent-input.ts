@@ -33,7 +33,7 @@ export const AgentInputSchema = z.object({
   }),
   resident: z.object({
     id, name: z.string().max(120), email: z.literal(""), phone: z.literal(""), homeId: id, status: z.enum(["imported", "invited", "active", "moved_out"]),
-    leaseStart: z.string().max(40), lang: z.enum(["en", "nl", "tr"]), contactBy: z.enum(["email", "phone"]),
+    leaseStart: z.string().max(40), lang: z.enum(["en", "nl"]), contactBy: z.enum(["email", "phone"]),
   }),
   entries: z.array(z.object({ id, category: text, question: text, answer: text, keywords: z.array(z.string().max(60)).max(30) })).max(60),
   invoices: z.array(z.object({

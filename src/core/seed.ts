@@ -6,7 +6,7 @@ import type { Bill, Contractor, Doc, Home, Inspection, Invoice, Lease, Owner, Re
 
 /** Everything here is fictional: city, people and companies. */
 
-export const STATE_VERSION = 7;
+export const STATE_VERSION = 8;
 
 /** Every list, empty. Add a new kind of record here, in the types and in src/server/db. */
 export const NO_RECORDS = {
@@ -115,7 +115,7 @@ export function initialState(now: Date = new Date()): State {
   const residents = [
     resident(NOOR, "Noor Jansen", "h1", "active", -640),
     resident("r2", "Daan Visser", "h2", "active", -410, "nl"),
-    resident("r3", "Elif Kaya", "h3", "active", -220, "tr"),
+    resident("r3", "Elif Kaya", "h3", "active", -220, "nl"),
     resident("r4", "Marcus Reed", "h4", "active", -95),
     resident("r5", "Sofia Marino", "h5", "invited", -3),
     resident("r6", "Tim Bos", "h6", "imported", 12, "nl"),

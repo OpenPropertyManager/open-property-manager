@@ -40,17 +40,17 @@ export interface HomeAgent {
 
 type TopicId = "leak" | "drain" | "heating" | "power" | "lock" | "general";
 const TOPICS: { id: TopicId; match: RegExp; trade: Trade; gas: boolean }[] = [
-  { id: "leak", trade: "plumbing", gas: false, match: /\bleak|water.{0,30}(ceiling|plafond)|(ceiling|plafond).{0,30}water|tavan|\bdrip|\blek|druppel|water stain|sizint|sizdir|siziyor|damla|damli|su kac/ },
-  { id: "drain", trade: "plumbing", gas: false, match: /\bdrain|clog|\bblock(ed|age)|verstop|toilet|\bwc\b|tikan|tuvalet|afvoer/ },
-  { id: "heating", trade: "heating", gas: true, match: /radiator|heating|boiler|hot water|verwarming|\bketel|warm water|\bcold (house|home|flat|apartment)|kalorifer|kombi|sicak su|isinm/ },
-  { id: "power", trade: "electrical", gas: false, match: /\bpower\b|socket|outlet|lights? (is|are|does|do|won|not|flicker)|flicker|\bstroom(storing|uitval)?\b|stopcontact|\blamp|elektrik|\bpriz/ },
-  { id: "lock", trade: "locks", gas: false, match: /\block|\bkey|\bdoor|\bslot|sleutel|\bdeur|\bkilit|anahtar|\bkapi/ },
-  { id: "general", trade: "general", gas: false, match: /broken|crack|\bmou?ld|schimmel|window|\braam|\btile|\btegel|cupboard|handle|kapot|\bstuk\b|repair|\bfix\b|bozul|bozuk|kirik|kirildi|\bkuf\b|pencere/ },
+  { id: "leak", trade: "plumbing", gas: false, match: /\bleak|water.{0,30}(ceiling|plafond)|(ceiling|plafond).{0,30}water|\bdrip|\blek|druppel|water stain/ },
+  { id: "drain", trade: "plumbing", gas: false, match: /\bdrain|clog|\bblock(ed|age)|verstop|toilet|\bwc\b|afvoer/ },
+  { id: "heating", trade: "heating", gas: true, match: /radiator|heating|boiler|hot water|verwarming|\bketel|warm water|\bcold (house|home|flat|apartment)/ },
+  { id: "power", trade: "electrical", gas: false, match: /\bpower\b|socket|outlet|lights? (is|are|does|do|won|not|flicker)|flicker|\bstroom(storing|uitval)?\b|stopcontact|\blamp/ },
+  { id: "lock", trade: "locks", gas: false, match: /\block|\bkey|\bdoor|\bslot|sleutel|\bdeur/ },
+  { id: "general", trade: "general", gas: false, match: /broken|crack|\bmou?ld|schimmel|window|\braam|\btile|\btegel|cupboard|handle|kapot|\bstuk\b|repair|\bfix\b/ },
 ];
 
-const INVOICE = /invoice|\brent\b|\bbill\b|payment|service cost|factuur|\bhuur\b|servicekosten|betaling|fatura|\bkira\b|aidat|odeme/;
-const SEND_SOMEONE = /send someone|stuur iemand|didn'?t help|hielp niet|birini gonder|yardimci olmadi/;
-const WORSE = /worse|getting bad|urgent|more water|erger|dringend|spoed|kotules|artti|acil/;
+const INVOICE = /invoice|\brent\b|\bbill\b|payment|service cost|factuur|\bhuur\b|servicekosten|betaling/;
+const SEND_SOMEONE = /send someone|stuur iemand|didn'?t help|hielp niet/;
+const WORSE = /worse|getting bad|urgent|more water|erger|dringend|spoed/;
 
 const ESTIMATE: Record<Trade, [number, number]> = { plumbing: [90, 180], heating: [95, 220], electrical: [85, 190], locks: [75, 170], general: [60, 150] };
 export const estimateFor = (trade: Trade) => ESTIMATE[trade];
@@ -59,11 +59,11 @@ const sentence = (t: string) => t.trim().replace(/\s+/g, " ").slice(0, 400);
 const plain = (t: Text) => (typeof t === "string" ? t : t.k);
 
 const ROOM_WORDS: Record<string, RegExp> = {
-  "room.kitchen": /kitchen|keuken|mutfak/,
-  "room.bathroom": /bathroom|badkamer|banyo|shower|douche/,
-  "room.living": /living|woonkamer|salon|oturma/,
-  "room.bedroom": /bedroom|slaapkamer|yatak/,
-  "room.hallway": /hall|\bgang\b|\bhal\b|koridor|antre/,
+  "room.kitchen": /kitchen|keuken/,
+  "room.bathroom": /bathroom|badkamer|shower|douche/,
+  "room.living": /living|woonkamer/,
+  "room.bedroom": /bedroom|slaapkamer/,
+  "room.hallway": /hall|\bgang\b|\bhal\b/,
 };
 export function findRoom(text: string, home: Home) {
   const t = fold(text);
@@ -101,7 +101,7 @@ export function explainInvoice(invoice: Invoice, invoices: Invoice[], residentId
 /** Amounts and dates are marked, and formatted in the reader's language when shown. */
 export const money = (cents: number) => `#eur:${cents}`;
 
-const greeting = /^(hi|hello|hey|hallo|hoi|merhaba|selam|goedemorgen|goedemiddag)\b.{0,12}$/;
+const greeting = /^(hi|hello|hey|hallo|hoi|goedemorgen|goedemiddag)\b.{0,12}$/;
 
 export const scriptedAgent: HomeAgent = {
   respond({ text, choice, ticket, home, resident, entries, invoices }): AgentTurn {

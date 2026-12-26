@@ -181,7 +181,7 @@ test("a manager uploads a floor plan and adds knowledge the agent uses", async (
   await expect(page.getByText("In the shed behind the building.")).toBeVisible();
 });
 
-test("Dutch and Turkish work through the whole chat", async ({ page }) => {
+test("the whole chat works in Dutch, and in English after a switch", async ({ page }) => {
   await page.goto("/nl");
   await page.getByRole("link", { name: "Open de demo" }).first().click();
   await page.getByTestId("role-tenant").click();
@@ -189,9 +189,22 @@ test("Dutch and Turkish work through the whole chat", async ({ page }) => {
   await page.getByRole("button", { name: "Ongeveer gelijk" }).click();
   await expect(page.getByRole("button", { name: "Verstuur naar beheerder" })).toBeVisible();
   await page.getByTestId("user-menu").click();
-  await page.getByRole("menuitem", { name: "Türkçe" }).click();
-  await expect(page.getByRole("button", { name: "Yöneticiye gönder" })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("lang", "tr");
+  await page.getByRole("menuitem", { name: "English" }).click();
+  await expect(page.getByRole("button", { name: "Send to manager" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test.describe("in a Dutch browser", () => {
+  test.use({ locale: "nl-NL" });
+  test("everything starts in English until someone chooses Dutch", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.goto("/demo");
+    await expect(page.getByRole("heading", { name: "See it from every side" })).toBeVisible();
+    await page.getByRole("button", { name: "NL Nederlands" }).click();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Bekijk het van alle kanten" })).toBeVisible();
+  });
 });
 
 const PAGES: [Role, string][] = [
@@ -222,7 +235,7 @@ for (const theme of ["light", "dark"] as const) for (const who of ["tenant", "ma
         for (const v of violations) report.push(`${path} @${width}: ${v.id} ${v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")} ${n.any[0]?.message ?? ""}`).join(" | ")}`);
       }
     };
-    if (theme === "light" && who === "owner") for (const path of ["/", "/nl", "/tr"]) await visit(path);
+    if (theme === "light" && who === "owner") for (const path of ["/", "/nl"]) await visit(path);
     if (who === "owner") await visit("/demo");
     const ids = { tenant: "r1", manager: "m1", contractor: "c3", owner: "o1" };
     for (const [role, path] of PAGES.filter(([r]) => r === who)) {
@@ -278,8 +291,8 @@ test("an owner sees only their own homes and statements", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Invoices", level: 1 })).toHaveCount(0);
 });
 
-test("the website speaks three languages and every picture loads", async ({ page }) => {
-  for (const [path, lang] of [["/", "en"], ["/nl", "nl"], ["/tr", "tr"]]) {
+test("the website speaks two languages and every picture loads", async ({ page }) => {
+  for (const [path, lang] of [["/", "en"], ["/nl", "nl"]]) {
     await page.goto(path);
     await expect(page.locator("html")).toHaveAttribute("lang", lang);
     for (const img of await page.locator("main img").all()) {

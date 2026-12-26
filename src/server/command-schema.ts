@@ -5,7 +5,7 @@ import type { Command } from "@/core/types";
 const id = z.string().min(1).max(60);
 const s = (max = 2000) => z.string().max(max);
 const said = { text: s(), choice: s(60).optional(), photo: s(400_000).optional() };
-const profile = { phone: s(60), lang: z.enum(["en", "nl", "tr"]), contactBy: z.enum(["email", "phone"]) };
+const profile = { phone: s(60), lang: z.enum(["en", "nl"]), contactBy: z.enum(["email", "phone"]) };
 const trade = z.enum(["plumbing", "heating", "electrical", "locks", "general"]);
 const docKind = z.enum(["lease", "letter", "certificate", "report", "other"]);
 const file = z.object({ id, mime: s(60), size: z.number() });

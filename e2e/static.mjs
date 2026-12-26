@@ -10,6 +10,6 @@ createServer((req, res) => {
   let file = path.startsWith(`${base}/`) ? join("out", path.slice(base.length)) : "";
   if (file && existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
   const found = file && existsSync(file);
-  res.writeHead(found ? 200 : 404, { "content-type": TYPES[extname(found ? file : ".html")] ?? "application/octet-stream" });
+  res.writeHead(found ? 200 : 404, { "content-type": found ? TYPES[extname(file)] ?? "application/octet-stream" : "text/html" });
   res.end(readFileSync(found ? file : "out/404.html"));
 }).listen(Number(process.argv[2]));

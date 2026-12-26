@@ -1,10 +1,10 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import type { PoolClient } from "pg";
-import type { Contractor, Owner, Resident, Role } from "@/core/types";
+import type { Contractor, Lang, Owner, Resident, Role } from "@/core/types";
 import { WorkflowError } from "@/core/workflow";
 import { auth, MIN_PASSWORD } from "./auth";
-import { mailInvitation, officeLang } from "./mail";
+import { link, mailInvitation, officeLang } from "./mail";
 import { pool, transaction } from "./db/pool";
 
 const DAYS = 7;
@@ -20,7 +20,7 @@ export const cleanEmail = (e: unknown) => {
 type Invitation = { org_id: string; role: Role; person_id: string; email: string | null };
 
 /** Returns a link that works once, for 7 days. Only a hash is stored. A new link replaces the previous one. */
-export async function createInvitation(org: string, role: Role, personId: string, email: string | null) {
+export async function createInvitation(org: string, role: Role, personId: string, email: string | null, lang: Lang = officeLang()) {
   const token = randomBytes(32).toString("base64url");
   await pool().query(
     `insert into property_manager.invitations (token_hash, org_id, role, person_id, email, expires_at)
@@ -29,7 +29,7 @@ export async function createInvitation(org: string, role: Role, personId: string
     [hash(token), org, role, personId, email, DAYS],
   );
   // Behind the #, so the token stays out of server logs and referrers.
-  return `${process.env.APP_URL?.replace(/\/$/, "")}/invite#${token}`;
+  return link(`/invite#${token}`, lang);
 }
 
 /** A manager invites someone from their own organisation who has no account yet. */
@@ -41,11 +41,12 @@ export async function invitePerson(org: string, role: unknown, personId: unknown
   if ("status" in person ? person.status !== "invited" : person.archived) throw new WorkflowError("error.status");
   const { rowCount } = await pool().query("select 1 from property_manager.members where org_id = $1 and role = $2 and person_id = $3", [org, role, personId]);
   if (rowCount) throw new WorkflowError("error.emailTaken");
-  if (!person.email) return { url: await createInvitation(org, role, personId, null), mailed: false };
+  const lang = "lang" in person ? person.lang : officeLang();
+  if (!person.email) return { url: await createInvitation(org, role, personId, null, lang), mailed: false };
   const email = cleanEmail(person.email);
-  const url = await createInvitation(org, role, personId, email);
+  const url = await createInvitation(org, role, personId, email, lang);
   const { rows: orgs } = await pool().query<{ name: string }>("select settings->>'orgName' as name from property_manager.orgs where id = $1", [org]);
-  return { url, mailed: await mailInvitation(email, orgs[0].name, url, "lang" in person ? person.lang : officeLang()) };
+  return { url, mailed: await mailInvitation(email, orgs[0].name, url, lang) };
 }
 
 /**
