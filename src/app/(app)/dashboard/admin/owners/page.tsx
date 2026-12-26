@@ -46,7 +46,7 @@ function OwnerDialog({ owner, onClose }: { owner?: Owner; onClose: () => void })
             <div className="max-h-52 overflow-y-auto rounded-lg border px-3 py-1">
               {state.homes.map((h) => {
                 const other = h.ownerId && h.ownerId !== owner?.id ? state.owners.find((o) => o.id === h.ownerId)?.name : undefined;
-                return <label key={h.id} className="flex min-h-9 max-md:min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={homes.includes(h.id)} onChange={(e) => setHomes(e.target.checked ? [...homes, h.id] : homes.filter((x) => x !== h.id))} />{addressOf(h)}{other && <span className="text-muted-foreground">({t("own.otherOwner", { name: other })})</span>}</label>;
+                return <label key={h.id} className="flex min-h-9 max-lg:min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={homes.includes(h.id)} onChange={(e) => setHomes(e.target.checked ? [...homes, h.id] : homes.filter((x) => x !== h.id))} />{addressOf(h)}{other && <span className="text-muted-foreground">({t("own.otherOwner", { name: other })})</span>}</label>;
               })}
             </div>
           </fieldset>

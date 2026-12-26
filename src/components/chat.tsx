@@ -109,15 +109,15 @@ export function Chat({ ticketId }: { ticketId?: string }) {
   const nameOf = (from: string) => (from === "tenant" ? (state.residents[0]?.name ?? "") : from === "manager" ? state.settings.orgName : t("role.agent"));
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col bg-background max-md:min-h-0 max-md:flex-1 md:h-[calc(100dvh-13rem)] md:min-h-[26rem] md:overflow-hidden md:rounded-xl md:border md:border-border md:shadow-sm">
+    <div className="mx-auto flex w-full max-w-5xl flex-col bg-background max-lg:min-h-0 max-lg:flex-1 lg:h-[calc(100dvh-13rem)] lg:min-h-[26rem] lg:overflow-hidden lg:rounded-xl lg:border lg:border-border lg:shadow-sm">
       {ticket && (
-        <div className="flex flex-wrap items-center gap-2 border-b bg-card px-4 py-2.5 max-md:sticky max-md:top-(--header-height) max-md:z-10 max-md:px-3 max-md:py-2">
+        <div className="flex flex-wrap items-center gap-2 border-b bg-card px-4 py-2.5 max-lg:sticky max-lg:top-(--header-height) max-lg:z-10 max-lg:px-3 max-lg:py-2">
           <h1 className="mr-auto font-semibold">{say(ticket.title)} <span className="font-normal text-muted-foreground">{ticket.id}</span></h1>
           <StatusBadge ticket={ticket} />
           {ticket.trade && <UrgencyBadge urgency={ticket.urgency} />}
         </div>
       )}
-      <div className="flex-1 space-y-4 p-3 md:overflow-y-auto md:p-6" role="log" aria-live="polite" aria-label={t("detail.conversation")} tabIndex={0}>
+      <div className="flex-1 space-y-4 p-3 lg:overflow-y-auto lg:p-6" role="log" aria-live="polite" aria-label={t("detail.conversation")} tabIndex={0}>
         {!ticket && !sending && (
           <div className="flex h-full flex-col items-center justify-center p-4 text-center">
             <MessageSquare className="mb-4 h-12 w-12 text-muted-foreground opacity-50" />
@@ -141,7 +141,7 @@ export function Chat({ ticketId }: { ticketId?: string }) {
         <div ref={bottom} />
       </div>
 
-      <div className="shrink-0 border-t border-border bg-card p-3 shadow-sm max-md:sticky max-md:bottom-0 max-md:z-10 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))] md:p-4">
+      <div className="shrink-0 border-t border-border bg-card p-3 shadow-sm max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:p-4">
         {ticket?.status === "closed" ? (
           <div className="rounded-xl border-2 border-dashed border-border/60 bg-muted/40 p-4 text-center">
             <p className="font-semibold">{t("chat.closed")}</p>
@@ -153,8 +153,8 @@ export function Chat({ ticketId }: { ticketId?: string }) {
         ) : (
           <div className="mx-auto w-full max-w-4xl">
             {!sending && quick.length > 0 && (
-              <div className="no-scrollbar mb-3 flex gap-2 max-md:-mx-3 max-md:overflow-x-auto max-md:px-3 md:flex-wrap">
-                {quick.map((q, i) => <Button key={i} variant="outline" size="sm" className="h-auto min-h-9 max-w-full rounded-2xl max-md:max-w-[80vw] md:shrink py-1.5 text-left whitespace-normal" disabled={busy} onClick={() => void reply(q)}>{say(q)}</Button>)}
+              <div className="no-scrollbar mb-3 flex gap-2 max-lg:-mx-3 max-lg:overflow-x-auto max-lg:px-3 lg:flex-wrap">
+                {quick.map((q, i) => <Button key={i} variant="outline" size="sm" className="h-auto min-h-9 max-w-full rounded-2xl max-lg:max-w-[80vw] lg:shrink py-1.5 text-left whitespace-normal" disabled={busy} onClick={() => void reply(q)}>{say(q)}</Button>)}
               </div>
             )}
             {photo && (
@@ -179,11 +179,11 @@ export function Chat({ ticketId }: { ticketId?: string }) {
                 rows={1} value={text} maxLength={1000} disabled={busy} aria-label={t("chat.placeholder")} placeholder={t(ticket?.human ? "chat.placeholderHuman" : "chat.placeholder")}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-                className="max-h-32 min-h-11 resize-none max-md:max-h-24 bg-background"
+                className="max-h-32 min-h-11 resize-none max-lg:max-h-24 bg-background"
               />
               <Button type="submit" className="h-11 px-4" aria-label={t("chat.send")} disabled={busy || (!text.trim() && !photo)}><Send /></Button>
             </form>
-            <p className="mt-2 text-xs max-md:mt-1.5 max-md:text-[0.6875rem] max-md:leading-tight text-muted-foreground">{t(session?.mode === "live" ? "chat.dangerLive" : "chat.danger")}</p>
+            <p className="mt-2 text-xs max-lg:mt-1.5 max-lg:text-[0.6875rem] max-lg:leading-tight text-muted-foreground">{t(session?.mode === "live" ? "chat.dangerLive" : "chat.danger")}</p>
           </div>
         )}
       </div>

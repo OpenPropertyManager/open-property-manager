@@ -21,7 +21,7 @@ export function TabBar() {
   const elsewhere = all.filter((i) => !tabs.includes(i));
   const more = elsewhere.some((i) => isHere(i.url, pathname)) && !tabs.some((i) => isHere(i.url, pathname));
   return (
-    <nav aria-label={t("nav.main")} className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
+    <nav aria-label={t("nav.main")} className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden">
       <div className="mx-auto flex h-16 max-w-lg gap-1 px-1 py-1">
         {tabs.map(({ key, short, url, icon: Icon, count }) => {
           const here = isHere(url, pathname);

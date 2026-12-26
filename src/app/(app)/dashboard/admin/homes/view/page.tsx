@@ -17,9 +17,10 @@ import { RecordPage } from "@/components/record-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { leaseStatus, rentAt, rentersOf } from "@/core/rent";
 import { addressOf } from "@/core/text";
 import type { Asset, Home } from "@/core/types";
-import { adminTicketPath, PATHS } from "@/lib/paths";
+import { adminResidentPath, adminTicketPath, PATHS } from "@/lib/paths";
 
 function AssetDialog({ home, asset, onClose }: { home: Home; asset?: Asset; onClose: () => void }) {
   const { t, say, send } = useApp();
@@ -56,7 +57,7 @@ function RoomsDialog({ home, onClose }: { home: Home; onClose: () => void }) {
 }
 
 function HomeDetails({ homeId }: { homeId: string }) {
-  const { t, say, state, send, busy, date } = useApp();
+  const { t, say, state, send, busy, date, money, today } = useApp();
   const [dialog, setDialog] = useState<"address" | "asset" | "rooms" | "repair" | "remove">();
   const [asset, setAsset] = useState<Asset>();
   const router = useRouter();
@@ -66,6 +67,7 @@ function HomeDetails({ homeId }: { homeId: string }) {
   const people = state.residents.filter((r) => r.homeId === home.id && r.status !== "moved_out");
   const repairs = state.tickets.filter((x) => x.homeId === home.id && x.trade).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
+  const lease = state.leases.find((l) => l.homeId === home.id && leaseStatus(l, today) === "active") ?? state.leases.find((l) => l.homeId === home.id && leaseStatus(l, today) === "upcoming");
   const used = [state.residents, state.leases, state.tickets, state.tasks].some((list: { homeId?: string }[]) => list.some((x) => x.homeId === home.id));
 
   return (
@@ -98,6 +100,13 @@ function HomeDetails({ homeId }: { homeId: string }) {
           </CardContent>
         </Card>
         <div className="space-y-6">
+          <Card className="gap-3">
+            <CardHeader><CardTitle>{t("home.who")}</CardTitle></CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {people.length === 0 ? <p className="text-muted-foreground">{t("homes.vacant")}</p> : <ul>{people.map((p) => <li key={p.id}><Link href={adminResidentPath(p.id)} className="tap font-medium underline-offset-4 hover:underline">{p.name}</Link></li>)}</ul>}
+              {lease && <p className="text-muted-foreground">{!rentersOf(lease).some((id) => people.some((p) => p.id === id)) && `${rentersOf(lease).map((id) => state.residents.find((r) => r.id === id)?.name).join(", ")} · `}{t("lease.perMonth")}: {money(rentAt(lease, today) + lease.serviceCents)} · {date(lease.start)} – {lease.end ? date(lease.end) : t("lease.open")}</p>}
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader><CardTitle>{t("plan.assets")}</CardTitle></CardHeader>
             <CardContent className="space-y-4">

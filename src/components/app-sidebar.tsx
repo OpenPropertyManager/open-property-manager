@@ -46,7 +46,7 @@ export function AppSidebar() {
                           <span>{t(key)}</span>
                         </Link>
                       </SidebarMenuButton>
-                      {waiting > 0 && <SidebarMenuBadge className="max-md:top-3 bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-[active=true]/menu-button:text-primary-foreground">{waiting}</SidebarMenuBadge>}
+                      {waiting > 0 && <SidebarMenuBadge className="max-lg:top-3 bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-[active=true]/menu-button:text-primary-foreground">{waiting}</SidebarMenuBadge>}
                     </SidebarMenuItem>
                   );
                 })}

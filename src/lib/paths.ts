@@ -37,6 +37,9 @@ export const PATHS = {
 export const chatPath = (id: string) => `${PATHS.chat}?ticket=${encodeURIComponent(id)}`;
 export const adminTicketPath = (id: string) => `${PATHS.admin.tickets}/view?id=${encodeURIComponent(id)}`;
 export const adminHomePath = (id: string) => `${PATHS.admin.homes}/view?id=${encodeURIComponent(id)}`;
+export const adminResidentPath = (id: string) => `${PATHS.admin.residents}/view?id=${encodeURIComponent(id)}`;
+/** The invoice list, already searched. */
+export const adminInvoicesFor = (query: string) => `${PATHS.admin.invoices}?q=${encodeURIComponent(query)}`;
 export const invoicePath = (id: string) => `${PATHS.invoices}/view?id=${encodeURIComponent(id)}`;
 export const payPath = (id: string) => `${PATHS.invoices}/pay?id=${encodeURIComponent(id)}`;
 export const documentPath = (role: Role, id: string) => `${role === "manager" ? PATHS.admin.documents : PATHS.documents}/view?id=${encodeURIComponent(id)}`;

@@ -37,7 +37,7 @@ export default function StartPage() {
         <Link href={lang === "en" ? "/" : `/${lang}`} className="flex items-center gap-2 font-semibold"><Building2 className="size-5 text-primary" />{t("app.name")}</Link>
         <div className="flex gap-1">
           {LANGS.map((l) => (
-            <button key={l.id} type="button" lang={l.id} aria-label={`${l.id.toUpperCase()} ${l.label}`} aria-pressed={lang === l.id} onClick={() => setLang(l.id)} className={`min-h-9 max-md:min-h-11 min-w-9 rounded-md px-2 text-sm uppercase ${lang === l.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}>{l.id}</button>
+            <button key={l.id} type="button" lang={l.id} aria-label={`${l.id.toUpperCase()} ${l.label}`} aria-pressed={lang === l.id} onClick={() => setLang(l.id)} className={`min-h-9 max-lg:min-h-11 min-w-9 rounded-md px-2 text-sm uppercase ${lang === l.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"}`}>{l.id}</button>
           ))}
         </div>
       </header>

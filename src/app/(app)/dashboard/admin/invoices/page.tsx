@@ -2,7 +2,7 @@
 
 import { BellRing, CalendarPlus, CircleCheck, CircleHelp, Clock, Download, FileSpreadsheet, HandCoins, Plus, Receipt, TriangleAlert, Wrench } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/client/app";
 import { Choice, Empty, Field, PageHeader, SearchInput, StatCard, Tag, useMore } from "@/components/bits";
@@ -11,6 +11,7 @@ import { ConfirmDialog, FormDialog, TextDialog } from "@/components/form-dialog"
 import { InvoiceBadge } from "@/components/invoice-badge";
 import { LedgerDialog } from "@/components/ledger-dialog";
 import { ServiceCosts } from "@/components/service-costs";
+import { RecordPage } from "@/components/record-page";
 import { BankDialog, PaymentDialog, RentRunDialog } from "@/components/rent-dialogs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,7 +24,7 @@ import { balanceOf, isOverdue, lateFeeFor, leaseStatus, monthTotals, paidCents, 
 import { invoiceTotal } from "@/core/text";
 import type { Invoice } from "@/core/types";
 import { billChecks } from "@/core/workflow";
-import { adminTicketPath } from "@/lib/paths";
+import { adminResidentPath, adminTicketPath } from "@/lib/paths";
 
 function AnswerDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
   const { t, say, send, busy, money } = useApp();
@@ -105,17 +106,23 @@ function ChangeDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => v
   );
 }
 
-export default function AdminInvoicesPage() {
+function AdminInvoices({ search }: { search: string }) {
   const { t, say, state, send, busy, money, date, month, session, today } = useApp();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(search);
   const [filter, setFilter] = useState("all");
   const [changing, setChanging] = useState<Invoice>();
   const [rejecting, setRejecting] = useState<string>();
   const [dialog, setDialog] = useState<"new" | "run" | "bank" | "ledger">();
   const [paying, setPaying] = useState<string>();
   const [answering, setAnswering] = useState<Invoice>();
-  const rank = { disputed: 0, open: 1, paid: 2, cancelled: 3 } as const;
-  const invoices = [...state.invoices].sort((a, b) => rank[a.status] - rank[b.status] || a.due.localeCompare(b.due));
+  // A few years of rent is thousands of invoices, so nothing here is done again for every letter typed.
+  const names = useMemo(() => new Map(state.residents.map((r) => [r.id, r.name])), [state.residents]);
+  const nameOf = (id: string) => names.get(id) ?? "";
+  const invoices = useMemo(() => {
+    const rank = { disputed: 0, open: 1, paid: 2, cancelled: 3 } as const;
+    const recent = (a: Invoice, b: Invoice) => (a.status === "paid" || a.status === "cancelled" ? b.due.localeCompare(a.due) : a.due.localeCompare(b.due));
+    return [...state.invoices].sort((a, b) => rank[a.status] - rank[b.status] || recent(a, b));
+  }, [state.invoices]);
   const now = new Date().toISOString();
   const [fee, setFee] = useState<Invoice>();
   const totals = monthTotals(state, today.slice(0, 7), today);
@@ -123,11 +130,16 @@ export default function AdminInvoicesPage() {
   const review = state.bills.filter((b) => b.status === "review");
   const bills = [...state.bills].sort((a, b) => Number(a.status !== "review") - Number(b.status !== "review") || b.at.localeCompare(a.at));
   const late = invoices.filter((i) => isOverdue(i, today) && !(i.remindedAt.length && Date.parse(now) - Date.parse(i.remindedAt.at(-1)!) < 3 * 864e5));
-  const nameOf = (id: string) => state.residents.find((r) => r.id === id)?.name ?? "";
-  const found = invoices.filter((i) =>
-    `${nameOf(i.residentId)} ${i.id} ${month(i.month)}`.toLowerCase().includes(query.trim().toLowerCase()) &&
-    (filter === "all" || (filter === "late" ? isOverdue(i, today) : i.status === filter)));
+  const words = useDeferredValue(query.trim().toLowerCase());
+  const found = useMemo(() => {
+    const months = new Map<string, string>();
+    const monthName = (m: string) => months.get(m) ?? months.set(m, month(m).toLowerCase()).get(m)!;
+    return invoices.filter((i) =>
+      (filter === "all" || (filter === "late" ? isOverdue(i, today) : i.status === filter)) &&
+      (!words || `${names.get(i.residentId) ?? ""} ${i.id}`.toLowerCase().includes(words) || monthName(i.month).includes(words)));
+  }, [invoices, names, words, filter, today, month]);
   const { shown, more } = useMore(found);
+  const billList = useMore(bills);
 
   return (
     <div className="space-y-6">
@@ -151,7 +163,7 @@ export default function AdminInvoicesPage() {
                 <TableBody>
                   {shown.map((i) => (
                     <TableRow key={i.id}>
-                      <TableCell className="whitespace-normal"><p className="font-medium">{nameOf(i.residentId)}</p><p className="text-sm text-muted-foreground">{i.id}{i.remindedAt.length > 0 && ` · ${t("inv.reminded", { date: date(i.remindedAt.at(-1)!) })}`}</p></TableCell>
+                      <TableCell className="whitespace-normal"><Link href={adminResidentPath(i.residentId)} className="tap font-medium underline-offset-4 hover:underline">{nameOf(i.residentId)}</Link><p className="text-sm text-muted-foreground">{i.id}{i.remindedAt.length > 0 && ` · ${t("inv.reminded", { date: date(i.remindedAt.at(-1)!) })}`}</p></TableCell>
                       <TableCell className="hidden md:table-cell">{i.kind ? t("svc.title") : month(i.month)}</TableCell>
                       <TableCell className="tabular-nums">{money(invoiceTotal(i))}{i.status !== "paid" && i.status !== "cancelled" && paidCents(i) > 0 && <span className="block text-sm text-muted-foreground">{t("pay.left", { amount: money(balanceOf(i)) })}</span>}{balanceOf(i) < 0 && <span className="block text-sm text-muted-foreground">{t("pay.over", { amount: money(-balanceOf(i)) })}</span>}</TableCell>
                       <TableCell className="hidden lg:table-cell">{date(i.due)}</TableCell>
@@ -174,7 +186,7 @@ export default function AdminInvoicesPage() {
         </TabsContent>
         <TabsContent value="bills" className="mt-4 space-y-4">
           {bills.length === 0 && <Empty>{t("ainv.noBills")}</Empty>}
-          {bills.map((b) => (
+          {billList.shown.map((b) => (
             <Card key={b.id} className="gap-3 py-5"><CardContent className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
               <div>
                 <p className="font-medium">{state.contractors.find((c) => c.id === b.contractorId)?.name} · <span className="tabular-nums">{money(b.cents)}</span></p>
@@ -190,6 +202,7 @@ export default function AdminInvoicesPage() {
               </div>
             </CardContent></Card>
           ))}
+          {billList.more}
         </TabsContent>
       </Tabs>
       {dialog === "new" && <NewInvoiceDialog onClose={() => setDialog(undefined)} />}
@@ -203,4 +216,8 @@ export default function AdminInvoicesPage() {
       {answering && <AnswerDialog invoice={answering} onClose={() => setAnswering(undefined)} />}
     </div>
   );
+}
+
+export default function AdminInvoicesPage() {
+  return <RecordPage name="q">{(q) => <AdminInvoices key={q} search={q} />}</RecordPage>;
 }

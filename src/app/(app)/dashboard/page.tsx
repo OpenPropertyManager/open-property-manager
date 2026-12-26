@@ -36,7 +36,7 @@ export default function DashboardPage() {
 
         <div className="mb-8 grid grid-cols-2 gap-3 max-md:order-last max-md:mt-6 max-md:mb-0 max-md:gap-2">
           {actions.map(({ href, icon: Icon, label }) => (
-            <Button key={href} asChild size="lg" variant="secondary" className="h-auto min-h-12 w-full justify-start gap-3 p-4 text-left whitespace-normal shadow-sm transition-shadow hover:shadow-md max-md:h-auto max-md:min-h-14 max-md:p-3">
+            <Button key={href} asChild size="lg" variant="secondary" className="h-auto min-h-12 w-full justify-start gap-3 p-4 text-left whitespace-normal shadow-sm transition-shadow hover:shadow-md max-lg:h-auto max-lg:min-h-14 max-md:p-3">
               <Link href={href}><Icon className="opacity-80" />{label}</Link>
             </Button>
           ))}
@@ -45,14 +45,14 @@ export default function DashboardPage() {
         {todo.map((x) => <Link key={x.key} href={x.href} className="mb-4 flex min-h-12 items-center gap-3 rounded-lg border-2 border-primary bg-card px-4 py-2 font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"><PenLine aria-hidden className="size-5 text-primary" /><span className="flex-1">{t(x.key)} ({x.n})</span><ChevronRight aria-hidden className="size-4 text-muted-foreground" /></Link>)}
 
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void start({ text }); }}>
-          <Input aria-label={t("home.placeholder")} placeholder={t("home.placeholder")} value={text} maxLength={1000} disabled={busy} onChange={(e) => setText(e.target.value)} className="h-12 bg-card text-base max-md:h-12 md:bg-background" />
-          <Button type="submit" disabled={!text.trim() || busy} aria-label={t("chat.send")} className="h-12 px-4 max-md:h-12">{busy ? <Loader2 className="animate-spin" /> : <Send />}</Button>
+          <Input aria-label={t("home.placeholder")} placeholder={t("home.placeholder")} value={text} maxLength={1000} disabled={busy} onChange={(e) => setText(e.target.value)} className="h-12 bg-card text-base max-lg:h-12 md:bg-background" />
+          <Button type="submit" disabled={!text.trim() || busy} aria-label={t("chat.send")} className="h-12 px-4 max-lg:h-12">{busy ? <Loader2 className="animate-spin" /> : <Send />}</Button>
         </form>
 
         <p className="mt-6 mb-2 text-sm text-muted-foreground">{t("home.try")}</p>
         <div className="flex flex-wrap gap-2 no-scrollbar max-md:-mx-3 max-md:flex-nowrap max-md:overflow-x-auto max-md:px-3">
           {STARTERS.map((q, i) => (
-            <Button key={i} variant="outline" size="sm" className="h-auto min-h-9 max-md:h-auto max-md:min-h-11 rounded-full py-1.5 text-left whitespace-normal max-md:max-w-[75vw]" disabled={busy} onClick={() => void startWith(q)}>{say(q)}</Button>
+            <Button key={i} variant="outline" size="sm" className="h-auto min-h-9 max-lg:h-auto max-lg:min-h-11 rounded-full py-1.5 text-left whitespace-normal max-md:max-w-[75vw]" disabled={busy} onClick={() => void startWith(q)}>{say(q)}</Button>
           ))}
         </div>
         <p className="mt-6 text-sm text-muted-foreground md:text-center"><DangerNote /></p>

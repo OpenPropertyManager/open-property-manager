@@ -43,8 +43,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       <AppSidebar />
       <SidebarInset className="min-w-0">
         <SiteHeader />
-        <div className={cn("flex flex-1 flex-col bg-background md:px-8 md:py-5", chat ? "max-md:p-0" : "max-md:p-3 max-md:pb-[calc(var(--bar)+0.75rem)]")}>
-          <div id="content" tabIndex={-1} className="@container/main flex min-w-0 flex-1 flex-col gap-2 outline-none md:min-h-[calc(100dvh-10rem)] md:rounded-xl md:border md:border-border md:bg-card md:p-6 md:shadow-sm">
+        <div className={cn("flex flex-1 flex-col bg-background lg:px-8 lg:py-5", chat ? "max-lg:p-0" : "max-lg:p-3 max-lg:pb-[calc(var(--bar)+0.75rem)]")}>
+          <div id="content" tabIndex={-1} className="@container/main flex min-w-0 flex-1 flex-col gap-2 outline-none lg:min-h-[calc(100dvh-10rem)] lg:rounded-xl lg:border lg:border-border lg:bg-card lg:p-6 lg:shadow-sm">
             {children}
           </div>
         </div>

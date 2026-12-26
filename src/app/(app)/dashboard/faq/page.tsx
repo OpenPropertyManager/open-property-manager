@@ -17,7 +17,7 @@ export default function FaqPage() {
       </div>
       {groups.length === 0 ? <Empty>{t("faq.empty")}</Empty> : (
         <Tabs key={groups[0][0]} defaultValue={groups[0][0]}>
-          <TabsList className="mb-4 flex h-auto w-full justify-start gap-2 rounded-none border-b bg-transparent pb-3 max-md:h-auto md:mb-6 md:flex-wrap md:justify-center md:pb-4">
+          <TabsList className="mb-4 flex h-auto w-full justify-start gap-2 rounded-none border-b bg-transparent pb-3 max-lg:h-auto md:mb-6 md:flex-wrap md:justify-center md:pb-4">
             {groups.map(([c]) => <TabsTrigger key={c} value={c} className="h-11 flex-none rounded-full px-5 py-2.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground">{c}</TabsTrigger>)}
           </TabsList>
           {groups.map(([c, list]) => (

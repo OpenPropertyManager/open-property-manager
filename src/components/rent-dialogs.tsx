@@ -175,7 +175,7 @@ export function BankDialog({ onClose }: { onClose: () => void }) {
                       <TableCell className="tabular-nums max-sm:self-start max-sm:font-medium">{money(m.line.cents)}</TableCell>
                       <TableCell className="whitespace-normal max-sm:w-full">
                         {!m.known && (
-                          <select aria-label={`${t("bank.pays")}: ${m.line.name}`} className="mb-1 h-9 max-md:h-11 w-full min-w-48 rounded-md border bg-card px-2 text-sm" value={chosen(m)} onChange={(e) => setChoice({ ...choice, [m.line.bankId]: e.target.value })}>
+                          <select aria-label={`${t("bank.pays")}: ${m.line.name}`} className="mb-1 h-9 max-lg:h-11 w-full min-w-48 rounded-md border bg-card px-2 text-sm" value={chosen(m)} onChange={(e) => setChoice({ ...choice, [m.line.bankId]: e.target.value })}>
                             <option value="">{t("bank.ignore")}</option>
                             {m.parts.length > 0 && <option value={MATCH}>{m.parts.map((p) => p.invoiceId).join(" + ")} · {nameOf(open.find((i) => i.id === m.parts[0].invoiceId))}</option>}
                             {open.filter((i) => !(m.parts.length === 1 && m.parts[0].invoiceId === i.id)).map((i) => <option key={i.id} value={i.id}>{i.id} · {nameOf(i)} · {money(balanceOf(i))}</option>)}

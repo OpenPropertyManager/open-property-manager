@@ -67,7 +67,7 @@ function SettleDialog({ onClose }: { onClose: () => void }) {
               {rows.length > 1 && <Button type="button" size="icon" variant="ghost" aria-label={`${t("common.remove")}: ${t("svc.cost", { n: n + 1 })}`} onClick={() => setRows(rows.filter((x) => x.id !== r.id))}><Trash2 /></Button>}
             </div>
             <details className="text-sm">
-              <summary className="flex min-h-9 max-md:min-h-11 cursor-pointer items-center text-muted-foreground underline underline-offset-4 max-md:min-h-11">{t("svc.for", { n: n + 1 })}: {r.homeIds.length === all.length ? t("svc.allHomes", { n: all.length }) : `${r.homeIds.length} / ${all.length}`}</summary>
+              <summary className="flex min-h-9 max-lg:min-h-11 cursor-pointer items-center text-muted-foreground underline underline-offset-4 max-lg:min-h-11">{t("svc.for", { n: n + 1 })}: {r.homeIds.length === all.length ? t("svc.allHomes", { n: all.length }) : `${r.homeIds.length} / ${all.length}`}</summary>
               <div className="max-h-52 overflow-y-auto pt-1">
                 <Check checked={r.homeIds.length === all.length} onChange={(on) => change(r.id, { homeIds: on ? all : [] })}>{t("svc.allHomes", { n: all.length })}</Check>
                 {homes.map((h) => <Check key={h.id} checked={r.homeIds.includes(h.id)} onChange={(on) => change(r.id, { homeIds: on ? [...r.homeIds, h.id] : r.homeIds.filter((x) => x !== h.id) })}>{addressOf(h)}</Check>)}

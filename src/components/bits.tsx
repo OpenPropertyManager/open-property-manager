@@ -14,13 +14,13 @@ import { cn } from "@/lib/utils";
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-x-6 gap-y-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <div className="min-w-0">
         <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
-        {subtitle && <p className="text-muted-foreground max-md:text-sm">{subtitle}</p>}
+        {subtitle && <p className="text-muted-foreground max-lg:text-sm">{subtitle}</p>}
       </div>
       {/* On a phone the actions are one row you can push aside, with the main one first. */}
-      {children && <div className="no-scrollbar flex flex-wrap items-center gap-2 max-sm:-mx-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-3 max-sm:py-1 max-sm:[&>*:last-child]:-order-1">{children}</div>}
+      {children && <div className="no-scrollbar flex flex-wrap items-center gap-2 max-sm:-mx-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-3 max-sm:py-1 max-sm:[&>.bg-primary]:-order-1">{children}</div>}
     </div>
   );
 }
@@ -34,7 +34,7 @@ export function StatCard({ title, value, sub, icon: Icon, tone }: { title: strin
       </CardHeader>
       <CardContent className="max-md:px-3">
         <div className="text-2xl font-bold tabular-nums max-md:text-xl">{value}</div>
-        <p className="text-xs text-muted-foreground max-md:truncate">{sub}</p>
+        <p className="text-xs text-muted-foreground">{sub}</p>
       </CardContent>
     </Card>
   );
@@ -62,7 +62,7 @@ export function Field({ id, label, help, children }: { id: string; label: string
 /** The browser's own list: works on every phone and stays usable with hundreds of options. */
 export function Choice({ id, options, value, initial, onChange, label }: { id: string; options: readonly (readonly [string, string])[]; value?: string; initial?: string; onChange?: (v: string) => void; label?: string }) {
   return (
-    <select id={id} name={id} aria-label={label} className="h-9 w-full min-w-0 rounded-md border border-input bg-card px-2 max-md:h-11 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm" {...(onChange ? { value, onChange: (e) => onChange(e.target.value) } : { defaultValue: initial })}>
+    <select id={id} name={id} aria-label={label} className="h-9 w-full min-w-0 rounded-md border border-input bg-card px-2 max-lg:h-11 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring lg:text-sm" {...(onChange ? { value, onChange: (e) => onChange(e.target.value) } : { defaultValue: initial })}>
       {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
     </select>
   );
@@ -71,7 +71,7 @@ export function Choice({ id, options, value, initial, onChange, label }: { id: s
 /** A checkbox with its text, large enough for a thumb. */
 export function Check({ checked, onChange, disabled, children }: { checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; children: ReactNode }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm sm:min-h-9 max-md:min-h-11">
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm lg:min-h-9">
       <input type="checkbox" className="size-5 shrink-0 accent-primary sm:size-4" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /><span>{children}</span>
     </label>
   );
