@@ -30,7 +30,7 @@ export function SignIn() {
               await call("/api/auth/sign-in/email", { method: "POST", body: JSON.stringify({ email: form.get("email"), password: form.get("password") }) });
               await refresh();
             } catch (x) {
-              setError(t(x instanceof AppError && x.key === "auth.tooOften" ? x.key : "auth.wrong"));
+              setError(t(x instanceof AppError && (x.key === "auth.tooOften" || x.key === "error.busy") ? x.key : "auth.wrong"));
             } finally {
               setPending(false);
             }

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, CircleCheck, Clock, HandCoins, House, MailWarning, Wrench } from "lucide-react";
+import { ChevronRight, Circle, CircleCheck, Clock, HandCoins, House, MailWarning, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/client/app";
 import { PageHeader, StatCard, Tag } from "@/components/bits";
@@ -20,10 +20,24 @@ export default function OverviewPage() {
   ];
   const list = waiting.filter(([, n]) => n > 0);
   const share = o.money.charged ? Math.round((o.money.received / o.money.charged) * 100) : 0;
+  // A new organisation: gone once each has been done.
+  const steps: [Key, boolean, string][] = [["first.address", state.settings.address !== "-", admin.settings], ["first.homes", state.homes.length > 0, admin.residents], ["first.contractors", state.contractors.length > 0, admin.contractors]];
   return (
     <div className="flex flex-col gap-6 max-md:gap-4">
       <div className="max-md:-order-2"><PageHeader title={t("over.title")} subtitle={t("over.subtitle")} /></div>
-      {session?.mode === "live" && session.stuck > 0 && <p role="alert" className="flex items-start gap-3 rounded-xl border-2 border-destructive p-4"><MailWarning className="mt-0.5 size-5 shrink-0 text-destructive" />{t("mail.stuck", { n: session.stuck })}</p>}
+      {session?.mode === "live" && session.stuck > 0 && <p role="alert" className="flex items-start gap-3 rounded-xl border-2 border-destructive p-4 max-md:-order-1"><MailWarning className="mt-0.5 size-5 shrink-0 text-destructive" />{t("mail.stuck", { n: session.stuck })}</p>}
+      {steps.some(([, done]) => !done) && (
+        <Card className="gap-3 py-5 max-md:-order-1">
+          <CardHeader><CardTitle>{t("first.title")}</CardTitle></CardHeader>
+          <CardContent className="px-3 md:px-6">
+            <ol className="divide-y">
+              {steps.map(([key, done, href]) => (
+                <li key={key}><Link href={href} className="flex min-h-12 items-center gap-3 rounded-md px-2 py-2 hover:bg-accent">{done ? <CircleCheck aria-hidden className="size-5 shrink-0 text-success" /> : <Circle aria-hidden className="size-5 shrink-0 text-muted-foreground" />}<span className="flex-1">{t(key)}{done && <span className="sr-only">: {t("first.done")}</span>}</span><ChevronRight aria-hidden className="size-4 text-muted-foreground" /></Link></li>
+              ))}
+            </ol>
+          </CardContent>
+        </Card>
+      )}
       <div className="grid grid-cols-2 gap-4 max-md:gap-2 @4xl/main:grid-cols-4">
         <StatCard title={t("ainv.received")} value={money(o.money.received)} sub={t("ainv.receivedSub", { amount: money(o.money.charged), month: month(today.slice(0, 7)) })} icon={HandCoins} tone="text-green-500" />
         <StatCard title={t("ainv.overdue")} value={money(o.money.overdue)} sub={t("ainv.overdueSub", { n: o.money.late })} icon={Clock} tone="text-red-500" />

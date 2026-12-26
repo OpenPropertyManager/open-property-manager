@@ -2,9 +2,40 @@
 
 This project follows [semantic versioning](https://semver.org). Before 1.0, a minor version may contain breaking changes.
 
-## 0.4.0
+## 0.5.0
 
 First public version.
+
+**Safety**
+- More ways to describe gas, smoke, carbon monoxide and water near electricity are recognised, with fewer false alarms
+- A danger in a contact request becomes an emergency
+- The alarm sounds again when a renter reports the same danger after someone took over
+
+**New**
+- A page per renter and per invoice, and a search for leases
+- Enter a visit, a decline or a bill for a contractor who only phones
+- Change the kind of work, turn a question into a repair, and open a closed repair again
+- Use money that was paid too much for another invoice, or record that it was paid back
+- Undo an approved bill and a refund of service costs
+- See who can manage in Settings, and take access away
+- Refunds and chargebacks from Mollie open the invoice again
+- First steps for a new organisation in the overview
+- `/api/health`, and backup steps in the install guide
+
+**Better**
+- Changing a lease corrects the invoices that were already made
+- Someone who moved out can still sign in for invoices and papers, and sees nothing else
+- An overpayment or a payment for several invoices is suggested from the bank file
+- Email keeps trying for five days, and managers see when it doesn't work
+- Photos in chats and floor plans are stored as files, so the app stays quick
+- Limits on wrong passwords per address, and on photos and actions per person
+- A layout for tablets
+
+**Upgrading from 0.4:** make a backup and run `npm run setup`. Pictures move to the files table at the first change after that.
+
+## 0.4.0
+
+Not published.
 
 **New**
 - Documents with a home or renter, with an end date, and PDF or picture files

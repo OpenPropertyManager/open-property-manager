@@ -54,7 +54,8 @@ export default function InvitePage() {
                 setError(undefined);
                 try {
                   const { email } = await post<{ email: string }>("/api/invitations/accept", { token, password, email: f.get("email") });
-                  await post("/api/auth/sign-in/email", { email, password });
+                  // The account is there now. If this fails, they can sign in on the first page.
+                  await post("/api/auth/sign-in/email", { email, password }).catch(() => {});
                   window.location.assign("/");
                 } catch (x) {
                   setError(x instanceof AppError ? x.key : "error.unknown");

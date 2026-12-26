@@ -43,6 +43,7 @@ Open http://localhost:3000/demo and choose a role: renter, manager, contractor o
 
 **Repairs**
 - The agent asks for the room and how bad it is, and the renter confirms before anything is sent. You can also log a repair for someone who phones.
+- A contractor who doesn't use the app can simply phone: you enter the visit and the bill.
 - Contractors are ranked on expertise, distance, planned visits, price and ratings. You see every point and make the choice.
 - The contractor picks a time, and can move or cancel the visit. Afterwards they send a bill, which is checked against the job.
 - The renter confirms and rates, or opens the repair again.
@@ -52,7 +53,6 @@ Open http://localhost:3000/demo and choose a role: renter, manager, contractor o
 - All invoices of a month in one go. Nobody is charged twice, and part of a month is charged per day.
 - Import your bank statement as CSV or CAMT.053. Clear matches are selected, and you decide about the rest.
 - Part payments, reminders, corrections and cancelled invoices with a reason.
-
 - Online payments through your own Mollie account, and late fees that you add yourself.
 - Yearly settlement of service costs, split per home and per day.
 - An export of invoices, payments and bills for your accountant.

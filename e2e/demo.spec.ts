@@ -198,13 +198,13 @@ const PAGES: [Role, string][] = [
   ["tenant", "/dashboard/invoices/pay?id=F-2001"], ["tenant", "/dashboard/documents"], ["tenant", "/dashboard/documents/view?id=D-3"], ["tenant", "/dashboard/documents/inspection?id=V-1"],
   ["manager", "/dashboard/admin/documents"], ["manager", "/dashboard/admin/documents/view?id=D-1"], ["manager", "/dashboard/admin/inspections"], ["manager", "/dashboard/admin/inspections/view?id=V-2"],
   ["tenant", "/dashboard"], ["tenant", "/dashboard/chat"], ["tenant", "/dashboard/tickets"], ["tenant", "/dashboard/home"], ["tenant", "/dashboard/invoices"], ["tenant", "/dashboard/invoices/view?id=F-2001"], ["tenant", "/dashboard/profile"], ["tenant", "/dashboard/faq"], ["tenant", "/dashboard/contact"], ["tenant", "/dashboard/about"],
-  ["manager", "/dashboard/admin"], ["manager", "/dashboard/admin/tickets"], ["manager", "/dashboard/admin/tickets/view?id=T-104"], ["manager", "/dashboard/admin/residents"], ["manager", "/dashboard/admin/homes"], ["manager", "/dashboard/admin/homes/view?id=h1"], ["manager", "/dashboard/admin/contractors"], ["manager", "/dashboard/admin/leases"], ["manager", "/dashboard/admin/invoices"], ["manager", "/dashboard/admin/owners"], ["manager", "/dashboard/admin/owners/statement?id=S-90"], ["manager", "/dashboard/admin/tasks"], ["manager", "/dashboard/admin/contact-requests"], ["manager", "/dashboard/admin/knowledge"], ["manager", "/dashboard/admin/settings"],
+  ["manager", "/dashboard/admin"], ["manager", "/dashboard/admin/tickets"], ["manager", "/dashboard/admin/tickets/view?id=T-104"], ["manager", "/dashboard/admin/residents"], ["manager", "/dashboard/admin/residents/view?id=r1"], ["manager", "/dashboard/admin/invoices/view?id=F-2001"], ["manager", "/dashboard/admin/homes"], ["manager", "/dashboard/admin/homes/view?id=h1"], ["manager", "/dashboard/admin/contractors"], ["manager", "/dashboard/admin/leases"], ["manager", "/dashboard/admin/invoices"], ["manager", "/dashboard/admin/owners"], ["manager", "/dashboard/admin/owners/statement?id=S-90"], ["manager", "/dashboard/admin/tasks"], ["manager", "/dashboard/admin/contact-requests"], ["manager", "/dashboard/admin/knowledge"], ["manager", "/dashboard/admin/settings"],
   ["contractor", "/dashboard/jobs"],
   ["owner", "/dashboard/owner"], ["owner", "/dashboard/owner/statement?id=S-90"],
 ];
 
-for (const theme of ["light", "dark"] as const)
-  test(`every page is accessible and fits a phone (${theme})`, async ({ page }) => {
+for (const theme of ["light", "dark"] as const) for (const who of ["tenant", "manager", "contractor", "owner"] as const)
+  test(`every page of a ${who} is accessible and fits a phone (${theme})`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
     await page.goto("/");
@@ -222,10 +222,10 @@ for (const theme of ["light", "dark"] as const)
         for (const v of violations) report.push(`${path} @${width}: ${v.id} ${v.nodes.slice(0, 3).map((n) => `${n.target.join(" ")} ${n.any[0]?.message ?? ""}`).join(" | ")}`);
       }
     };
-    if (theme === "light") for (const path of ["/", "/nl", "/tr"]) await visit(path);
-    await visit("/demo");
+    if (theme === "light" && who === "owner") for (const path of ["/", "/nl", "/tr"]) await visit(path);
+    if (who === "owner") await visit("/demo");
     const ids = { tenant: "r1", manager: "m1", contractor: "c3", owner: "o1" };
-    for (const [role, path] of PAGES) {
+    for (const [role, path] of PAGES.filter(([r]) => r === who)) {
       await page.evaluate((a) => localStorage.setItem("property-manager-actor", JSON.stringify(a)), { role, id: ids[role] });
       await visit(path);
     }

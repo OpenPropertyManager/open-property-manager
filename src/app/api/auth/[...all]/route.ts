@@ -17,5 +17,5 @@ export async function POST(req: Request) {
   if (!maySignIn(email)) return fail("auth.tooOften", 429);
   const res = await auth().handler(new Request(req.url, { method: "POST", headers: req.headers, body }));
   if (res.status === 401) signInFailed(email);
-  return res.status === 429 ? fail("auth.tooOften", 429) : res;
+  return res.status === 429 ? fail("error.busy", 429) : res; // one address of a visitor, for a minute
 }

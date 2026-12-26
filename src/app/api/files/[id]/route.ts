@@ -12,6 +12,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const member = await memberOf(req);
     if (!member) throw new WorkflowError("error.forbidden");
     file = await readFile(member, id);
+    return null; // not used: the file itself is the answer
   });
   if (!file) return problem;
   // The page fetches it and shows it itself. Opened directly, it downloads and never runs as a page of this site.

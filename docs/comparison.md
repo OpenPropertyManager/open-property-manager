@@ -23,7 +23,7 @@ What property management software usually does, and where Open Property Manager 
 - **A direct bank link.** You import a bank file yourself. A link needs a contract with a licensed provider.
 - **Full accounting.** You can export invoices, payments and bills for your accountant. Commercial suites such as Buildium and AppFolio do the bookkeeping too.
 - **Certified electronic signatures.** Signing here means typing your name while signed in.
-- **Automatic refunds and direct debit.** Renters can pay online through Mollie, one invoice at a time.
+- **Direct debit, and refunds from the app.** Renters pay online through Mollie, one invoice at a time. Refunds are made in Mollie, and the invoice follows.
 - **Tools for privacy requests**, such as export and deletion per renter.
 - **Proof in practice.** The others have users. This project has none yet.
 

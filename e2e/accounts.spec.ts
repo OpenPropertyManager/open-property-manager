@@ -26,6 +26,8 @@ test("a new organisation: manager, renter and contractor with their own accounts
   await accept(page, linkIn(setup("--org", "Canal Homes", "--email", `boss-${run}@example.com`)));
   await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
   expect(page.url()).not.toContain("#");
+  await expect(page.getByText("First steps")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add your renters and homes" })).toHaveAttribute("href", "/dashboard/admin/residents");
 
   // Import renters and invite one.
   await page.getByRole("link", { name: "Residents", exact: true }).click();
@@ -115,6 +117,22 @@ test("a new organisation: manager, renter and contractor with their own accounts
   await expect(other.getByTestId("user-menu")).toContainText("Other Homes");
   await expect(other.getByText("Lotte Vermeer")).toHaveCount(0);
 
+  // A colleague gets access, and loses it again.
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Invite a colleague").fill(`kim-${run}@example.com`);
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: `kim-${run}` })).toContainText("Invited");
+  await expect(page.getByRole("listitem").filter({ hasText: `boss-${run}` })).toContainText("you");
+  const kim = await (await browser.newContext(context)).newPage();
+  await accept(kim, await clipboard());
+  await expect(kim.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
+  await accessible(page);
+  await page.getByRole("button", { name: `Take away access: kim-${run}@example.com` }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Take away access" }).click();
+  await expect(page.getByText(`kim-${run}@example.com`)).toHaveCount(0);
+  await kim.reload();
+  await expect(kim.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+
   // Sign out, a used link, and sign in again.
   await page.getByTestId("user-menu").click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
@@ -135,6 +153,9 @@ test("a new organisation: manager, renter and contractor with their own accounts
 
 test("the server refuses strangers, other sites and unused login features", async ({ request }) => {
   expect((await request.get("/api/state")).status()).toBe(403);
+  expect((await request.get("/api/team")).status()).toBe(403);
+  expect((await request.delete("/api/team", { data: { id: "m1" } })).status()).toBe(403);
+  expect(await (await request.get("/api/health")).json()).toEqual({ ok: true });
   expect((await request.post("/api/command", { data: { type: "ticket.submit", ticketId: "T-101" } })).status()).toBe(403);
   expect((await request.post("/api/files", { data: "%PDF-" })).status()).toBe(403);
   expect((await request.get("/api/files/x")).status()).toBe(403);

@@ -7,7 +7,7 @@ Ideas and votes are welcome in the issues.
 1. **Privacy tools.** Retention periods, export and deletion per renter, and an audit screen.
 2. **Password reset by email** and two-factor sign-in.
 3. **Files outside the database.** S3, Azure Blob, Google Cloud Storage or Supabase Storage, and a virus scan.
-4. **Payments, part two.** Refunds and chargebacks, direct debit, and payout lines in the bank file.
+4. **Payments, part two.** Direct debit, refunds from the app, and payout lines in the bank file.
 5. **A direct bank link.** This needs a contract with a licensed provider, so it will be a plug-in for the provider you choose.
 6. **Contractor calendars.** Days off, longer jobs and calendar sync.
 

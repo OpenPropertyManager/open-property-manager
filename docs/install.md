@@ -20,10 +20,18 @@ This includes a database. You need Docker with Compose.
    ```
 
 3. Open the invitation link it prints and choose a password.
-4. In **Settings**, fill in your address, IBAN and time zone. The address and IBAN appear on invoices, statements and documents. You can invite colleagues there too.
+4. In **Settings**, fill in your address, IBAN and time zone. The address and IBAN appear on invoices, statements and documents. You can invite colleagues there too, and take their access away again.
 5. Go to **Residents** and add your renters or import them from a CSV file. If you manage homes for others, add them under **Owners**.
 
-For other people to use it, set `APP_URL` to your address and put a proxy with HTTPS in front of port 3000. The proxy must overwrite the `X-Forwarded-For` header, because the sign-in limit uses it.
+For other people to use it, set `APP_URL` to your address and put a proxy with HTTPS in front of port 3000. The proxy must overwrite the `X-Forwarded-For` header, because the sign-in limit uses it. With [Caddy](https://caddyserver.com), which arranges the certificate too, this is the whole configuration:
+
+```
+homes.example.com {
+  reverse_proxy 127.0.0.1:3000 {
+    header_up X-Forwarded-For {remote_host}
+  }
+}
+```
 
 ## Live, with a hosted database
 
@@ -45,11 +53,42 @@ Deploy the app or the Docker image.
 
 These hosted services have not been tested one by one. Tell us how it went. The setup needs a database user that may create roles, and the app must connect as the user that ran the setup.
 
+## Backups
+
+Everything is in the database, also the files. With Docker, this makes one file with all of it:
+
+```bash
+docker compose exec -T db pg_dump -U postgres -Fc postgres > backup.dump
+```
+
+Run it every day, keep copies on another machine, and practise a restore. To restore into a new installation, start it once so the tables exist, stop the app and put the data back:
+
+```bash
+docker compose up -d --build
+docker compose stop app
+docker compose exec -T db pg_restore -U postgres -d postgres --clean --if-exists < backup.dump
+docker compose start app
+```
+
+This replaces everything in that database. With a hosted database, use the backups of your provider.
+
 ## Updating
 
-Get the new version and run `npm run setup` again. The Docker image does this when it starts. Make a backup first.
+Make a backup, get the new version and run `npm run setup` again. The Docker image does this when it starts.
 
-More options: `--org-id` for an extra manager from the command line, `--reset` for a lost password, `--help`.
+## From the command line
+
+| Command | What it does |
+|---|---|
+| `--org-id <id> --email <address>` | Invites an extra manager |
+| `--reset <address>` | Prints a link to choose a new password |
+| `--remove <address>` | Ends the access of a manager. The last one always stays |
+
+Put it after `npm run setup --`, or after `docker compose exec app node setup.cjs`.
+
+## Is it running?
+
+`/api/health` answers `{"ok":true}` when the app can reach its database. Point your monitor at it.
 
 ## Email
 
@@ -60,7 +99,7 @@ Set `SMTP_URL` and `MAIL_FROM` to use any mail service with SMTP. Then the app e
 - renters about visits, messages, invoices and reminders, in their own language
 - owners about a new statement, without the amounts
 
-An emergency email is repeated every 10 minutes, for at most 2 hours, until someone takes over. If the mail server is down, messages wait and are sent later.
+An emergency email is repeated every 10 minutes, for at most 2 hours, until someone takes over. If the mail server is down, messages wait. The app keeps trying for five days, and managers see a warning in the overview.
 
 **On a serverless host** such as Vercel, nothing runs between requests. Set `CRON_SECRET` and call `/api/cron` every minute with the header `Authorization: Bearer <CRON_SECRET>`. Without that, repeats and retries wait for the next action in the app.
 
@@ -76,13 +115,14 @@ Without this, renters pay by bank transfer and you import the bank file. To let 
 
 The renter pays on Mollie's page, so no card or bank details reach the app. Mollie then calls `/api/payments/webhook`, and the app asks Mollie itself if the payment is real. That call must be able to reach your `APP_URL` over HTTPS, so it does not work on `localhost`.
 
-- **Refunds and chargebacks are not picked up.** Look at them in Mollie and undo the payment on the invoice yourself.
+- Refunds are made in Mollie. The app hears about them, and about chargebacks: the amount comes off the invoice, the invoice opens again and the managers get an email.
+- If you undo an online payment on an invoice, it stays undone.
 - Mollie pays out several payments as one amount. Leave that line open when you import the bank file, or the same rent counts twice.
 - This part is tested against a stand-in for Mollie, not yet with a real account.
 
 ## Documents and photos
 
-Files are stored in the database, up to 4 MB each: PDF, JPG, PNG and WebP. The app looks at the content, not the name, and only shows a file to people who may see the document it belongs to. It does not scan for viruses. Your database backup includes them, so expect it to grow.
+Files are stored in the database, up to 4 MB each: PDF, JPG, PNG and WebP. The app looks at the content, not the name, and only shows a file to people who may see what it belongs to. Photos in a chat and floor plans are kept the same way. It does not scan for viruses. Your database backup includes them, so expect it to grow.
 
 The lease and letter templates are examples, not legal advice. Signing means that a renter who is signed in types their name, and the app keeps the name and time. That is a simple electronic signature. Check if it is enough in your country for what you use it for.
 

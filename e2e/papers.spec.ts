@@ -148,7 +148,9 @@ test("a late fee comes after a reminder, and the export holds it", async ({ page
   await page.getByRole("row", { name: /F-2003/ }).getByRole("button", { name: "Send reminder" }).click();
   await page.evaluate(() => { // fifteen days go by
     const state = JSON.parse(localStorage.getItem("property-manager-demo")!) as State;
-    state.invoices.find((i) => i.id === "F-2003")!.remindedAt = [new Date(Date.now() - 15 * 864e5).toISOString()];
+    const invoice = state.invoices.find((i) => i.id === "F-2003")!;
+    invoice.due = new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10);
+    invoice.remindedAt = [new Date(Date.now() - 15 * 864e5).toISOString()];
     localStorage.setItem("property-manager-demo", JSON.stringify(state));
   });
   await page.reload();

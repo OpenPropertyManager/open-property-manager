@@ -8,6 +8,7 @@ export const accountsEnv = {
   DATABASE_URL: process.env.TEST_DATABASE_URL ?? "",
   BETTER_AUTH_SECRET: "test-only-".repeat(4),
   APP_URL: `http://localhost:${port + 3}`,
+  SIGN_IN_LIMIT: "50",
 };
 
 export default defineConfig({
