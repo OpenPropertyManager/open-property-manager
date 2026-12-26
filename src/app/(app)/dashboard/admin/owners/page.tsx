@@ -19,10 +19,8 @@ import { addressOf } from "@/core/text";
 import type { Owner } from "@/core/types";
 import { statementPath } from "@/lib/paths";
 
-const today = () => new Date().toISOString().slice(0, 10);
-
 function OwnerDialog({ owner, onClose }: { owner?: Owner; onClose: () => void }) {
-  const { t, state, send, busy } = useApp();
+  const { t, state, send, busy, today } = useApp();
   const [homes, setHomes] = useState(() => state.homes.filter((h) => owner && h.ownerId === owner.id).map((h) => h.id));
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -41,7 +39,7 @@ function OwnerDialog({ owner, onClose }: { owner?: Owner; onClose: () => void })
           <Field id="email" label={t("common.email")}><Input id="email" name="email" type="email" required maxLength={120} defaultValue={owner?.email} /></Field>
           <div className="grid items-start gap-4 sm:grid-cols-2">
             <Field id="fee" label={t("own.fee")}><Input id="fee" name="fee" inputMode="decimal" required pattern="[0-9]+([.,][0-9]{1,2})?" defaultValue={owner ? fromCents(owner.feeBp) : ""} /></Field>
-            <Field id="since" label={t("own.since")} help={t("own.sinceHelp")}><Input id="since" name="since" type="date" required defaultValue={owner?.since ?? `${today().slice(0, 7)}-01`} /></Field>
+            <Field id="since" label={t("own.since")} help={t("own.sinceHelp")}><Input id="since" name="since" type="date" required defaultValue={owner?.since ?? `${today.slice(0, 7)}-01`} /></Field>
           </div>
           <fieldset>
             <legend className="mb-1 text-sm font-medium">{t("own.homes")}</legend>
@@ -60,10 +58,10 @@ function OwnerDialog({ owner, onClose }: { owner?: Owner; onClose: () => void })
 }
 
 function StatementDialog({ owner, onClose }: { owner: Owner; onClose: () => void }) {
-  const { t, state, send, busy } = useApp();
+  const { t, state, send, busy, today } = useApp();
   const [month, setMonth] = useState(() => {
-    const before = monthBefore(today());
-    return state.statements.some((s) => s.ownerId === owner.id && s.month >= before) ? today().slice(0, 7) : before;
+    const before = monthBefore(today);
+    return state.statements.some((s) => s.ownerId === owner.id && s.month >= before) ? today.slice(0, 7) : before;
   });
   const lines = /^\d{4}-\d{2}$/.test(month) ? draftStatement(state, owner.id, month) : [];
   const exists = state.statements.some((s) => s.ownerId === owner.id && s.month >= month);
@@ -71,7 +69,7 @@ function StatementDialog({ owner, onClose }: { owner: Owner; onClose: () => void
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader><DialogTitle>{t("stmt.make")}: {owner.name}</DialogTitle><DialogDescription>{t("stmt.text")}</DialogDescription></DialogHeader>
-        <Field id="month" label={t("inv.month")}><Input id="month" type="month" required max={today().slice(0, 7)} value={month} onChange={(e) => setMonth(e.target.value)} className="max-w-52" /></Field>
+        <Field id="month" label={t("inv.month")}><Input id="month" type="month" required max={today.slice(0, 7)} value={month} onChange={(e) => setMonth(e.target.value)} className="max-w-52" /></Field>
         {exists || !lines.length ? <p className="rounded-lg bg-accent p-3 text-sm text-accent-foreground" role="status">{t(exists ? "error.statementExists" : "stmt.nothing")}</p> : <StatementLines lines={lines} />}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>

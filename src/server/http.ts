@@ -14,8 +14,8 @@ export function sameOrigin(req: Request): boolean {
   return URL.canParse(origin) && new URL(origin).host === host;
 }
 
-/** Reads JSON up to `max` bytes, without trusting Content-Length. */
-export async function readJson(req: Request, max: number): Promise<unknown> {
+/** Reads a body up to `max` bytes, without trusting Content-Length. */
+export async function readBytes(req: Request, max: number): Promise<Buffer | null> {
   const reader = req.body?.getReader();
   if (!reader) return null;
   const chunks: Uint8Array[] = [];
@@ -30,8 +30,12 @@ export async function readJson(req: Request, max: number): Promise<unknown> {
     }
     chunks.push(value);
   }
+  return Buffer.concat(chunks);
+}
+
+export async function readJson(req: Request, max: number): Promise<unknown> {
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return JSON.parse((await readBytes(req, max))?.toString("utf8") ?? "null");
   } catch {
     return null;
   }

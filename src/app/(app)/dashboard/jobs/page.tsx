@@ -17,9 +17,10 @@ import { bookableSlots } from "@/core/workflow";
 import { cn } from "@/lib/utils";
 
 function OfferForm({ job, me }: { job: Ticket; me: Contractor }) {
-  const { t, say, send, busy } = useApp();
+  const { t, say, state, send, busy } = useApp();
   const now = new Date().toISOString();
-  const slots = bookableSlots(job, me).sort((a, b) => nextVisit(a.id, now).localeCompare(nextVisit(b.id, now)));
+  const zone = state.settings.timeZone;
+  const slots = bookableSlots(job, me).sort((a, b) => nextVisit(a.id, now, zone).localeCompare(nextVisit(b.id, now, zone)));
   const [slot, setSlot] = useState(slots[0]?.id ?? "");
   return (
     <div className="space-y-4">
@@ -28,7 +29,7 @@ function OfferForm({ job, me }: { job: Ticket; me: Contractor }) {
         <div className="grid gap-2 sm:grid-cols-2">
           {slots.map((s) => (
             <label key={s.id} className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 has-focus-visible:ring-2 has-focus-visible:ring-ring", slot === s.id ? "border-primary bg-primary/10" : "hover:border-primary")}>
-              <input type="radio" name={`slot-${job.id}`} checked={slot === s.id} onChange={() => setSlot(s.id)} className="size-4 accent-primary" /><span className="first-letter:uppercase">{say(slotText(s.id, nextVisit(s.id, now)))}</span>
+              <input type="radio" name={`slot-${job.id}`} checked={slot === s.id} onChange={() => setSlot(s.id)} className="size-4 accent-primary" /><span className="first-letter:uppercase">{say(slotText(s.id, nextVisit(s.id, now, zone)))}</span>
             </label>
           ))}
         </div>
@@ -65,16 +66,17 @@ function FinishForm({ job }: { job: Ticket }) {
 
 /** Another time, or not at all. The renter and the manager hear about both. */
 function ChangeVisit({ job, me }: { job: Ticket; me: Contractor }) {
-  const { t, say, send } = useApp();
+  const { t, say, state, send } = useApp();
   const [dialog, setDialog] = useState<"move" | "cancel">();
   const now = new Date().toISOString();
+  const zone = state.settings.timeZone;
   const slots = bookableSlots(job, me);
   const close = () => setDialog(undefined);
   return (
     <div className="flex flex-wrap gap-2 border-t pt-4">
       {job.urgency !== "emergency" && slots.length > 0 && <Button size="sm" variant="outline" onClick={() => setDialog("move")}>{t("jobs.move")}</Button>}
       <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>{t("jobs.cant")}</Button>
-      {dialog === "move" && <FormDialog title={t("jobs.move")} text={t("jobs.moveText")} onClose={close} onSave={(v) => send({ type: "job.reschedule", ticketId: job.id, slotId: v("slot") })}><Field id="slot" label={t("jobs.when")}><Choice id="slot" options={slots.map((s) => [s.id, say(slotText(s.id, nextVisit(s.id, now)))])} /></Field></FormDialog>}
+      {dialog === "move" && <FormDialog title={t("jobs.move")} text={t("jobs.moveText")} onClose={close} onSave={(v) => send({ type: "job.reschedule", ticketId: job.id, slotId: v("slot") })}><Field id="slot" label={t("jobs.when")}><Choice id="slot" options={slots.map((s) => [s.id, say(slotText(s.id, nextVisit(s.id, now, zone)))])} /></Field></FormDialog>}
       {dialog === "cancel" && <TextDialog title={t("jobs.cant")} text={t("jobs.cantText")} label={t("jobs.reason")} onClose={close} onSave={(reason) => send({ type: "job.cancel", ticketId: job.id, reason })} />}
     </div>
   );

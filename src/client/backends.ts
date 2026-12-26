@@ -1,5 +1,6 @@
 import { viewFor } from "@/core/access";
 import { scriptedAgent, type AgentInput, type AgentTurn } from "@/core/agent";
+import { invoicesOf } from "@/core/rent";
 import { detectHazard } from "@/core/safety";
 import { initialState, STATE_VERSION } from "@/core/seed";
 import type { Actor, Command, State } from "@/core/types";
@@ -8,7 +9,7 @@ import type { Key } from "@/i18n/catalog";
 
 export type Session =
   | { mode: "demo"; model: string | null }
-  | { mode: "live"; mail: boolean; model: string | null; actor: Actor | null };
+  | { mode: "live"; mail: boolean; payments: boolean; model: string | null; actor: Actor | null };
 
 export class AppError extends Error {
   constructor(readonly key: Key) {
@@ -87,7 +88,7 @@ export async function runDemo(read: () => State, actor: Actor, command: Command,
         home: { ...home, planImage: undefined },
         resident: { ...resident, email: "", phone: "" },
         entries: state.entries.slice(0, 60),
-        invoices: state.invoices.filter((i) => i.residentId === resident.id).slice(0, 24),
+        invoices: invoicesOf(state, resident.id).slice(0, 24),
       });
   }
   const next = apply(read(), command, { actor, now: new Date().toISOString(), agent: turn ? { respond: () => turn } : scriptedAgent });

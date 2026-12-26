@@ -5,10 +5,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { toast } from "sonner";
 import type { Actor, Command, Lang, State, Text } from "@/core/types";
 import { initialState, NO_RECORDS } from "@/core/seed";
-import { WorkflowError } from "@/core/workflow";
+import { balanceOf } from "@/core/rent";
+import { dayOf } from "@/core/time";
+import { ONLINE, WorkflowError } from "@/core/workflow";
 import { formatAgo, formatDate, formatMoney, formatMonth, formatTime, say, type Key } from "@/i18n/catalog";
 import { STATIC_DEMO } from "@/lib/project";
 import { usePath } from "@/lib/use-path";
+import { clearDemoFiles } from "./demo-files";
 import { AppError, call, demoStorage, demoView, runDemo, type Session } from "./backends";
 
 type Params = Record<string, Text | number>;
@@ -21,6 +24,8 @@ type App = {
   state: State;
   /** Demo only: everything, so the demo can point at the next step in another role. */
   all: State | null;
+  /** The day it is for the organisation, YYYY-MM-DD. */
+  readonly today: string;
   actor: Actor;
   lang: Lang;
   busy: boolean;
@@ -32,6 +37,8 @@ type App = {
   reset: () => void;
   refresh: () => Promise<void>;
   send: (command: Command) => Promise<State | null>;
+  /** Demo only: records a practice payment, as the payment provider would. */
+  payInDemo: ((invoiceId: string) => Promise<State | null>) | null;
   t: (key: Key, params?: Params) => string;
   say: (text: Text | undefined) => string;
   money: (cents: number) => string;
@@ -141,7 +148,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [session, put, putLive]);
 
   const send = useCallback(
-    async (command: Command) => {
+    async (command: Command, as: Actor = actor) => {
       if (!session || !latest.current) return null;
       setBusy(true);
       try {
@@ -149,7 +156,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           putLive(await call<Live>("/api/command", { method: "POST", body: JSON.stringify(command) }));
           return latest.current;
         }
-        const next = await runDemo(() => latest.current!, actor, command, Boolean(session.model));
+        const next = await runDemo(() => latest.current!, as, command, Boolean(session.model));
         put(next);
         return next;
       } catch (e) {
@@ -172,7 +179,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       session,
       state: demo ? demoView(all, actor) : all,
       all: demo ? all : null,
-      actor, lang, busy, setLang, refresh, send,
+      get today() { return dayOf(new Date().toISOString(), all.settings.timeZone); },
+      actor, lang, busy, setLang, refresh,
+      send: (command) => send(command),
+      payInDemo: !demo ? null : (invoiceId) => {
+        const invoice = all.invoices.find((i) => i.id === invoiceId);
+        if (!invoice) return Promise.resolve(null);
+        const id = crypto.randomUUID();
+        return send({ type: "payments.record", rows: [{ invoiceId, cents: balanceOf(invoice), on: dayOf(new Date().toISOString(), all.settings.timeZone), reference: say({ k: "payo.reference" }, lang), bankId: `${ONLINE}${id}` }] }, { role: "manager", id: "m1" });
+      },
       moving,
       switchTo: (next, path) => {
         setMoving(path.split(/[?#]/)[0] !== pathname);
@@ -183,6 +198,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reset: () => {
         const fresh = initialState();
         demoStorage.save(fresh);
+        void clearDemoFiles();
         put(fresh);
         const first: Actor = { role: "tenant", id: "r1" };
         setActor(first);

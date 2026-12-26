@@ -1,10 +1,13 @@
 "use client";
 
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, CircleCheck, Loader2, Printer } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useApp } from "@/client/app";
 import { Empty } from "@/components/bits";
 import { InvoiceBadge } from "@/components/invoice-badge";
+import { PayButton } from "@/components/pay-button";
 import { RecordPage } from "@/components/record-page";
 import { Button } from "@/components/ui/button";
 import { balanceOf, paidCents } from "@/core/rent";
@@ -17,6 +20,17 @@ export function HowToPay({ invoice }: { invoice: Invoice }) {
   const { iban, orgName } = state.settings;
   if (!iban || balanceOf(invoice) <= 0) return null;
   return <p className="rounded-lg border p-3 text-sm">{t("inv.howToPay", { amount: money(balanceOf(invoice)), iban: iban.replace(/(.{4})(?=.)/g, "$1 "), name: orgName, id: invoice.id, date: date(invoice.due) })}</p>;
+}
+
+/** After the payment page. The provider tells the server, and that can take a moment. */
+function PaymentNotice({ invoice }: { invoice: Invoice }) {
+  const { t } = useApp();
+  const back = useSearchParams().get("paid") === "1";
+  const [late, setLate] = useState(false);
+  useEffect(() => { const timer = setTimeout(() => setLate(true), 45_000); return () => clearTimeout(timer); }, []);
+  if (!back) return null;
+  const paid = balanceOf(invoice) <= 0;
+  return <p role="status" className="flex items-start gap-3 rounded-lg bg-accent p-3 text-accent-foreground print:hidden">{paid ? <CircleCheck className="mt-0.5 size-5 shrink-0 text-success" /> : !late && <Loader2 className="mt-0.5 size-5 shrink-0 animate-spin" />}{paid ? t("payo.done", { id: invoice.id }) : t(late ? "payo.notYet" : "payo.waiting")}</p>;
 }
 
 function Print({ id }: { id: string }) {
@@ -33,8 +47,9 @@ function Print({ id }: { id: string }) {
         <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={PATHS.invoices}><ArrowLeft />{t("inv.back")}</Link></Button>
         <Button variant="outline" onClick={() => window.print()}><Printer />{t("stmt.print")}</Button>
       </div>
+      <PaymentNotice invoice={i} />
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div><h1 className="text-3xl font-bold tracking-tight">{t("inv.one", { id: i.id })}</h1><p className="mb-2 text-muted-foreground"><span className="capitalize">{month(i.month)}</span> · {t("inv.due")} {date(i.due)}</p><InvoiceBadge invoice={i} /></div>
+        <div><h1 className="text-3xl font-bold tracking-tight">{t("inv.one", { id: i.id })}</h1><p className="mb-2 text-muted-foreground"><span className="capitalize">{i.kind ? t("svc.title") : month(i.month)}</span> · {t("inv.due")} {date(i.due)}</p><InvoiceBadge invoice={i} /></div>
         <address className="text-sm text-muted-foreground not-italic"><span className="font-medium text-foreground">{s.orgName}</span><br />{s.address}<br />{s.email}</address>
       </div>
       <address className="not-italic">{renter?.name}{home && <><br />{addressOf(home)}<br />{home.postalCode} {home.city}</>}</address>
@@ -47,6 +62,7 @@ function Print({ id }: { id: string }) {
         </tbody>
       </table>
       {i.status === "open" && <HowToPay invoice={i} />}
+      <div className="print:hidden"><PayButton invoice={i} /></div>
     </div>
   );
 }

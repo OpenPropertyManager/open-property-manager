@@ -1,14 +1,16 @@
 "use client";
 
-import { BellRing, CalendarPlus, CircleCheck, CircleHelp, Clock, FileSpreadsheet, HandCoins, Plus, Receipt, TriangleAlert, Wrench } from "lucide-react";
+import { BellRing, CalendarPlus, CircleCheck, CircleHelp, Clock, Download, FileSpreadsheet, HandCoins, Plus, Receipt, TriangleAlert, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/client/app";
 import { Choice, Empty, Field, PageHeader, SearchInput, StatCard, Tag, useMore } from "@/components/bits";
 import { fromCents, toCents } from "@/client/money";
-import { FormDialog, TextDialog } from "@/components/form-dialog";
+import { ConfirmDialog, FormDialog, TextDialog } from "@/components/form-dialog";
 import { InvoiceBadge } from "@/components/invoice-badge";
+import { LedgerDialog } from "@/components/ledger-dialog";
+import { ServiceCosts } from "@/components/service-costs";
 import { BankDialog, PaymentDialog, RentRunDialog } from "@/components/rent-dialogs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { balanceOf, isOverdue, leaseStatus, monthTotals, paidCents, rentAt } from "@/core/rent";
+import { balanceOf, isOverdue, lateFeeFor, leaseStatus, monthTotals, paidCents, rentAt, rentersOf } from "@/core/rent";
 import { invoiceTotal } from "@/core/text";
 import type { Invoice } from "@/core/types";
 import { billChecks } from "@/core/workflow";
@@ -50,17 +52,16 @@ function AnswerDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => v
 const AMOUNT = "[0-9.,]+";
 
 function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
-  const { t, state, send } = useApp();
+  const { t, state, send, today } = useApp();
   const residents = state.residents.filter((r) => r.status !== "moved_out").sort((a, b) => a.name.localeCompare(b.name));
   const [residentId, setResidentId] = useState(residents[0]?.id ?? "");
   const [kind, setKind] = useState("rent");
-  const today = new Date().toISOString().slice(0, 10);
-  const lease = state.leases.find((l) => l.residentId === residentId && leaseStatus(l, today) === "active");
+  const lease = state.leases.find((l) => rentersOf(l).includes(residentId) && leaseStatus(l, today) === "active");
   return (
     <FormDialog
       title={t("ainv.new")} text={t("ainv.newText")} confirm={t("ainv.new")} disabled={!residentId} onClose={onClose}
       onSave={async (v) => {
-        const lines = kind === "rent" ? [{ label: t("ainv.rentLine"), cents: toCents(v("rent")) }, { label: t("ainv.serviceLine"), cents: toCents(v("service")) }].filter((l) => l.cents) : [{ label: v("what"), cents: toCents(v("amount")) }];
+        const lines = kind === "rent" ? [{ label: t("ainv.rentLine"), cents: toCents(v("rent")) }, { label: t("ainv.serviceLine"), cents: toCents(v("service")), service: true }].filter((l) => l.cents) : [{ label: v("what"), cents: toCents(v("amount")) }];
         const saved = await send({ type: "invoice.create", residentId, rent: kind === "rent", month: v("month"), due: v("due"), lines });
         if (saved) toast.success(t("ainv.created"));
         return saved;
@@ -105,39 +106,41 @@ function ChangeDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => v
 }
 
 export default function AdminInvoicesPage() {
-  const { t, say, state, send, busy, money, date, month, session } = useApp();
+  const { t, say, state, send, busy, money, date, month, session, today } = useApp();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [changing, setChanging] = useState<Invoice>();
   const [rejecting, setRejecting] = useState<string>();
-  const [dialog, setDialog] = useState<"new" | "run" | "bank">();
+  const [dialog, setDialog] = useState<"new" | "run" | "bank" | "ledger">();
   const [paying, setPaying] = useState<string>();
   const [answering, setAnswering] = useState<Invoice>();
   const rank = { disputed: 0, open: 1, paid: 2, cancelled: 3 } as const;
   const invoices = [...state.invoices].sort((a, b) => rank[a.status] - rank[b.status] || a.due.localeCompare(b.due));
   const now = new Date().toISOString();
-  const totals = monthTotals(state, now.slice(0, 7), now.slice(0, 10));
+  const [fee, setFee] = useState<Invoice>();
+  const totals = monthTotals(state, today.slice(0, 7), today);
   const questions = invoices.filter((i) => i.status === "disputed").length;
   const review = state.bills.filter((b) => b.status === "review");
   const bills = [...state.bills].sort((a, b) => Number(a.status !== "review") - Number(b.status !== "review") || b.at.localeCompare(a.at));
-  const late = invoices.filter((i) => isOverdue(i, now.slice(0, 10)) && !(i.remindedAt.length && Date.parse(now) - Date.parse(i.remindedAt.at(-1)!) < 3 * 864e5));
+  const late = invoices.filter((i) => isOverdue(i, today) && !(i.remindedAt.length && Date.parse(now) - Date.parse(i.remindedAt.at(-1)!) < 3 * 864e5));
   const nameOf = (id: string) => state.residents.find((r) => r.id === id)?.name ?? "";
   const found = invoices.filter((i) =>
     `${nameOf(i.residentId)} ${i.id} ${month(i.month)}`.toLowerCase().includes(query.trim().toLowerCase()) &&
-    (filter === "all" || (filter === "late" ? isOverdue(i, now.slice(0, 10)) : i.status === filter)));
+    (filter === "all" || (filter === "late" ? isOverdue(i, today) : i.status === filter)));
   const { shown, more } = useMore(found);
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("ainv.title")} subtitle={t("ainv.subtitle")}><Button variant="outline" onClick={() => setDialog("new")}><Plus />{t("ainv.new")}</Button><Button variant="outline" onClick={() => setDialog("bank")}><FileSpreadsheet />{t("bank.open")}</Button><Button onClick={() => setDialog("run")}><CalendarPlus />{t("run.open")}</Button></PageHeader>
+      <PageHeader title={t("ainv.title")} subtitle={t("ainv.subtitle")}><Button variant="outline" onClick={() => setDialog("new")}><Plus />{t("ainv.new")}</Button><Button variant="outline" onClick={() => setDialog("ledger")}><Download />{t("ledger.open")}</Button><Button variant="outline" onClick={() => setDialog("bank")}><FileSpreadsheet />{t("bank.open")}</Button><Button onClick={() => setDialog("run")}><CalendarPlus />{t("run.open")}</Button></PageHeader>
       <div className="grid grid-cols-2 gap-4 @3xl/main:grid-cols-4">
-        <StatCard title={t("ainv.received")} value={money(totals.received)} sub={t("ainv.receivedSub", { amount: money(totals.charged), month: month(now.slice(0, 7)) })} icon={HandCoins} tone="text-green-500" />
-        <StatCard title={t("ainv.openAmount")} value={money(totals.outstanding)} sub={month(now.slice(0, 7))} icon={Receipt} />
+        <StatCard title={t("ainv.received")} value={money(totals.received)} sub={t("ainv.receivedSub", { amount: money(totals.charged), month: month(today.slice(0, 7)) })} icon={HandCoins} tone="text-green-500" />
+        <StatCard title={t("ainv.openAmount")} value={money(totals.outstanding)} sub={month(today.slice(0, 7))} icon={Receipt} />
         <StatCard title={t("ainv.overdue")} value={money(totals.overdue)} sub={t("ainv.overdueSub", { n: totals.late })} icon={Clock} tone="text-red-500" />
         <StatCard title={t("ainv.waiting")} value={questions + review.length} sub={t("ainv.waitingSub", { q: questions, b: review.length })} icon={questions ? CircleHelp : Wrench} tone="text-yellow-500" />
       </div>
       <Tabs defaultValue="rent">
-        <TabsList className="h-auto flex-wrap"><TabsTrigger value="rent">{t("ainv.rent")} ({invoices.length})</TabsTrigger><TabsTrigger value="bills">{t("ainv.bills")} ({bills.length})</TabsTrigger></TabsList>
+        <TabsList className="h-auto flex-wrap"><TabsTrigger value="rent">{t("ainv.rent")} ({invoices.length})</TabsTrigger><TabsTrigger value="bills">{t("ainv.bills")} ({bills.length})</TabsTrigger><TabsTrigger value="service">{t("svc.title")}</TabsTrigger></TabsList>
+        <TabsContent value="service" className="mt-4"><ServiceCosts /></TabsContent>
         <TabsContent value="rent" className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center gap-3"><SearchInput value={query} onChange={setQuery} label={t("ainv.search")} /><div className="w-44"><Choice id="filter" label={t("common.status")} value={filter} onChange={setFilter} options={[["all", t("phase.all")], ["late", t("invStatus.overdue")], ...(["open", "disputed", "paid", "cancelled"] as const).map((x) => [x, t(`invStatus.${x}`)] as const)]} /></div>
           {late.length > 0 && <Button variant="outline" disabled={busy} onClick={async () => { if (await send({ type: "invoices.remind", invoiceIds: late.map((i) => i.id) })) toast.success(t("ainv.remindedAll")); }}><BellRing />{t("ainv.remindAll")} ({late.length})</Button>}</div>
@@ -149,13 +152,14 @@ export default function AdminInvoicesPage() {
                   {shown.map((i) => (
                     <TableRow key={i.id}>
                       <TableCell className="whitespace-normal"><p className="font-medium">{nameOf(i.residentId)}</p><p className="text-sm text-muted-foreground">{i.id}{i.remindedAt.length > 0 && ` · ${t("inv.reminded", { date: date(i.remindedAt.at(-1)!) })}`}</p></TableCell>
-                      <TableCell className="hidden md:table-cell">{month(i.month)}</TableCell>
+                      <TableCell className="hidden md:table-cell">{i.kind ? t("svc.title") : month(i.month)}</TableCell>
                       <TableCell className="tabular-nums">{money(invoiceTotal(i))}{i.status !== "paid" && i.status !== "cancelled" && paidCents(i) > 0 && <span className="block text-sm text-muted-foreground">{t("pay.left", { amount: money(balanceOf(i)) })}</span>}{balanceOf(i) < 0 && <span className="block text-sm text-muted-foreground">{t("pay.over", { amount: money(-balanceOf(i)) })}</span>}</TableCell>
                       <TableCell className="hidden lg:table-cell">{date(i.due)}</TableCell>
                       <TableCell><InvoiceBadge invoice={i} /></TableCell>
                       <TableCell><div className="flex flex-wrap gap-2 sm:justify-end">
                         {i.status === "disputed" && <Button size="sm" onClick={() => setAnswering(i)}>{t("ainv.answer")}</Button>}
                         {i.status === "open" && <Button size="sm" variant="outline" disabled={busy} onClick={async () => { if (await send({ type: "invoice.remind", invoiceId: i.id })) toast.success(t(session?.mode === "live" ? "ainv.remindedAll" : "ainv.remindedOk")); }}>{t("ainv.remind")}</Button>}
+                        {lateFeeFor(state.settings, i, now) > 0 && <Button size="sm" variant="outline" aria-label={`${t("fee.add")}: ${i.id}`} onClick={() => setFee(i)}>{t("fee.add")}</Button>}
                         {i.status === "open" && <Button size="sm" variant="outline" onClick={() => setPaying(i.id)}>{t("pay.record")}</Button>}
                         {i.status !== "open" && (i.payments?.length ?? 0) > 0 && <Button size="sm" variant="ghost" onClick={() => setPaying(i.id)}>{t("pay.view")}</Button>}
                         {(i.status === "open" || i.status === "paid") && <Button size="sm" variant="ghost" aria-label={`${t("ainv.change")}: ${i.id}`} onClick={() => setChanging(i)}>{t("ainv.change")}</Button>}
@@ -191,6 +195,8 @@ export default function AdminInvoicesPage() {
       {dialog === "new" && <NewInvoiceDialog onClose={() => setDialog(undefined)} />}
       {dialog === "run" && <RentRunDialog onClose={() => setDialog(undefined)} />}
       {dialog === "bank" && <BankDialog onClose={() => setDialog(undefined)} />}
+      {dialog === "ledger" && <LedgerDialog onClose={() => setDialog(undefined)} />}
+      {fee && <ConfirmDialog title={t("fee.title", { amount: money(lateFeeFor(state.settings, fee, now)) })} text={t("fee.text", { name: nameOf(fee.residentId), date: date(fee.remindedAt[0]), id: fee.id })} confirm={t("fee.add")} onClose={() => setFee(undefined)} onConfirm={async () => { if (await send({ type: "invoice.fee", invoiceId: fee.id })) toast.success(t("fee.added")); }} />}
       {paying && <PaymentDialog invoiceId={paying} onClose={() => setPaying(undefined)} />}
       {changing && <ChangeDialog invoice={changing} onClose={() => setChanging(undefined)} />}
       {rejecting && <TextDialog title={t("ainv.rejectTitle")} text={t("ainv.rejectText")} label={t("ainv.rejectReason")} confirm={t("ainv.reject")} onClose={() => setRejecting(undefined)} onSave={(reason) => send({ type: "bill.decide", billId: rejecting, approved: false, reason })} />}

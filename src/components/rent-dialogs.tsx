@@ -13,15 +13,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { balanceOf, increaseChecks, matchPayments, openCharges, paymentRows, readBankFile, sampleStatement, type Match } from "@/core/rent";
 import type { Invoice } from "@/core/types";
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** The first day of a month, some months from a day. */
+const monthFrom = (day: string, n: number) => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 7);
 const box = "size-4 accent-primary";
 
 /** Shows every charge before it is made. Months that were charged already do not come back. */
 export function RentRunDialog({ onClose }: { onClose: () => void }) {
-  const { t, say, state, send, busy, money, date } = useApp();
-  const now = new Date();
+  const { t, say, state, send, busy, money, date, today } = useApp();
   // From the 15th, the next month is the one to prepare.
-  const [month, setMonth] = useState(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + (now.getUTCDate() >= 15 ? 1 : 0), 1)).toISOString().slice(0, 7));
+  const [month, setMonth] = useState(monthFrom(today, Number(today.slice(8)) >= 15 ? 1 : 0));
   const [off, setOff] = useState<string[]>([]);
   const charges = openCharges(state, month);
   const picked = charges.filter((c) => !off.includes(c.lease.id));
@@ -53,21 +53,20 @@ export function RentRunDialog({ onClose }: { onClose: () => void }) {
 
 /** Announces a rent increase. Leases with a warning are left out until someone picks them. */
 export function RaiseDialog({ onClose }: { onClose: () => void }) {
-  const { t, say, state, send, busy, money } = useApp();
-  const now = new Date();
-  const [month, setMonth] = useState(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 1)).toISOString().slice(0, 7));
+  const { t, say, state, send, busy, money, today } = useApp();
+  const [month, setMonth] = useState(monthFrom(today, 2));
   const [percent, setPercent] = useState("");
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const bp = toCents(percent);
   const from = `${month}-01`;
-  const checks = /^\d{4}-\d{2}$/.test(month) && from > today() ? increaseChecks(state, from, bp > 0 ? bp : 0) : [];
+  const checks = /^\d{4}-\d{2}$/.test(month) && from > today ? increaseChecks(state, from, bp > 0 ? bp : 0) : [];
   const chosen = checks.filter((c) => !c.blocked && (picked[c.lease.id] ?? !c.warning));
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader><DialogTitle>{t("raise.open")}</DialogTitle><DialogDescription>{t("raise.text")}</DialogDescription></DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="from" label={t("raise.from")}><Input id="from" type="month" required min={today().slice(0, 7)} value={month} onChange={(e) => { setMonth(e.target.value); setPicked({}); }} /></Field>
+          <Field id="from" label={t("raise.from")}><Input id="from" type="month" required min={today.slice(0, 7)} value={month} onChange={(e) => { setMonth(e.target.value); setPicked({}); }} /></Field>
           <Field id="percent" label={t("raise.percent")}><Input id="percent" inputMode="decimal" placeholder="2,5" value={percent} onChange={(e) => setPercent(e.target.value)} /></Field>
         </div>
         <p className="text-sm text-muted-foreground">{t("raise.law")}</p>
@@ -92,7 +91,7 @@ export function RaiseDialog({ onClose }: { onClose: () => void }) {
 }
 
 export function PaymentDialog({ invoiceId, onClose }: { invoiceId: string; onClose: () => void }) {
-  const { t, state, send, busy, money, date } = useApp();
+  const { t, state, send, busy, money, date, today } = useApp();
   const invoice = state.invoices.find((i) => i.id === invoiceId) as Invoice;
   const balance = balanceOf(invoice);
   return (
@@ -119,7 +118,7 @@ export function PaymentDialog({ invoiceId, onClose }: { invoiceId: string; onClo
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="amount" label={`${t("inv.amount")} (€)`}><Input id="amount" name="amount" required inputMode="decimal" pattern="[0-9.,]+" defaultValue={fromCents(balance)} /></Field>
-              <Field id="on" label={t("pay.date")}><Input id="on" name="on" type="date" required max={today()} defaultValue={today()} /></Field>
+              <Field id="on" label={t("pay.date")}><Input id="on" name="on" type="date" required max={today} defaultValue={today} /></Field>
             </div>
             <Field id="reference" label={`${t("pay.reference")} (${t("common.optional")})`}><Input id="reference" name="reference" maxLength={120} /></Field>
             <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button><Button type="submit" disabled={busy}>{t("pay.record")}</Button></DialogFooter>
@@ -131,7 +130,7 @@ export function PaymentDialog({ invoiceId, onClose }: { invoiceId: string; onClo
 }
 
 export function BankDialog({ onClose }: { onClose: () => void }) {
-  const { t, say, state, send, busy, money, date } = useApp();
+  const { t, say, state, send, busy, money, date, today } = useApp();
   const file = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   /** What the manager changed: another invoice, or "" for none. Untouched lines follow the match. */
@@ -160,7 +159,7 @@ export function BankDialog({ onClose }: { onClose: () => void }) {
         <div className="flex flex-wrap gap-2">
           <input ref={file} type="file" accept=".csv,.xml,text/csv,text/xml,application/xml" className="hidden" tabIndex={-1} data-testid="bank-file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && f.size < 2_000_000) load(await f.text()); else if (f) toast.error(t("error.import")); }} />
           <Button variant="outline" onClick={() => file.current?.click()}><FileSpreadsheet />{t("bank.file")}</Button>
-          <Button variant="outline" onClick={() => load(sampleStatement(state, today()))}>{t("imp.sample")}</Button>
+          <Button variant="outline" onClick={() => load(sampleStatement(state, today))}>{t("imp.sample")}</Button>
         </div>
         {read?.error && <p role="alert" className="text-sm text-destructive">{say(read.error)}</p>}
         {read && !read.error && (

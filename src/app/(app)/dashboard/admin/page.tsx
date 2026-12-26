@@ -10,14 +10,13 @@ import type { Key } from "@/i18n/catalog";
 import { PATHS } from "@/lib/paths";
 
 export default function OverviewPage() {
-  const { t, state, money, month } = useApp();
-  const today = new Date().toISOString().slice(0, 10);
+  const { t, state, money, month, today } = useApp();
   const o = overview(state, today);
   const admin = PATHS.admin;
   // Most urgent first. A line without anything waiting is left out.
   const waiting: [Key, number, string][] = [
     ["over.emergencies", o.emergencies, admin.tickets], ["over.approvals", o.approvals, admin.tickets], ["over.renterQuestions", o.questions, admin.tickets], ["over.questions", o.invoiceQuestions, admin.invoices], ["over.late", o.money.late, admin.invoices],
-    ["over.requests", o.requests, admin.requests], ["over.bills", o.bills, admin.invoices], ["over.unpaidBills", o.unpaidBills, admin.invoices], ["over.tasks", o.tasks, admin.tasks], ["over.statements", o.statements, admin.owners], ["over.withoutLease", o.withoutLease, admin.leases], ["over.ending", o.ending, admin.leases],
+    ["over.requests", o.requests, admin.requests], ["over.bills", o.bills, admin.invoices], ["over.unpaidBills", o.unpaidBills, admin.invoices], ["over.tasks", o.tasks, admin.tasks], ["over.statements", o.statements, admin.owners], ["over.withoutLease", o.withoutLease, admin.leases], ["over.ending", o.ending, admin.leases], ["over.inspections", o.inspections, admin.inspections], ["over.expiring", o.expiring, admin.documents], ["over.refunds", o.refunds, admin.invoices],
   ];
   const list = waiting.filter(([, n]) => n > 0);
   const share = o.money.charged ? Math.round((o.money.received / o.money.charged) * 100) : 0;

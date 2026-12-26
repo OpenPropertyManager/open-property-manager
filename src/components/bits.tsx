@@ -67,6 +67,15 @@ export function Choice({ id, options, value, initial, onChange, label }: { id: s
   );
 }
 
+/** A checkbox with its text, large enough for a thumb. */
+export function Check({ checked, onChange, disabled, children }: { checked: boolean; onChange: (on: boolean) => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm sm:min-h-9">
+      <input type="checkbox" className="size-5 shrink-0 accent-primary sm:size-4" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /><span>{children}</span>
+    </label>
+  );
+}
+
 /** Long lists start short, so a page with hundreds of rows stays quick. */
 export function useMore<T>(list: T[], size = 40) {
   const { t } = useApp();

@@ -6,6 +6,7 @@ import { useApp } from "@/client/app";
 import { useStartChat } from "@/client/use-start-chat";
 import { Empty, PageHeader } from "@/components/bits";
 import { HowToPay } from "@/components/invoice-print";
+import { PayButton } from "@/components/pay-button";
 import { InvoiceBadge } from "@/components/invoice-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,10 +15,9 @@ import { invoiceTotal } from "@/core/text";
 import { invoicePath } from "@/lib/paths";
 
 export default function InvoicesPage() {
-  const { t, say, state, money, date, month, busy } = useApp();
+  const { t, say, state, money, date, month, busy, today } = useApp();
   const { start } = useStartChat();
   const list = [...state.invoices].sort((a, b) => b.month.localeCompare(a.month));
-  const today = new Date().toISOString().slice(0, 10);
   const lease = state.leases.find((l) => leaseStatus(l, today) !== "ended");
   const next = lease?.increases?.find((i) => i.from > today);
   return (
@@ -32,7 +32,7 @@ export default function InvoicesPage() {
           <Card key={i.id} className="gap-4">
             <CardHeader className="flex flex-row items-start justify-between">
               <div>
-                <CardTitle className="first-letter:uppercase">{month(i.month)}</CardTitle>
+                <CardTitle className="first-letter:uppercase">{i.kind ? t("svc.title") : month(i.month)}</CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">{i.id} · {t("inv.due")} {date(i.due)}</p>
               </div>
               <InvoiceBadge invoice={i} />
@@ -50,6 +50,7 @@ export default function InvoicesPage() {
               {i.cancelled && <p className="rounded-lg bg-accent p-3 text-sm text-accent-foreground">{t("inv.cancelled", { reason: i.cancelled.reason })}</p>}
               {i.status === "open" && <HowToPay invoice={i} />}
               <div className="flex flex-wrap gap-2">
+              <PayButton invoice={i} />
               <Button asChild variant="outline"><Link href={invoicePath(i.id)}><Printer />{t("inv.view")}</Link></Button>
               <Button variant="outline" disabled={busy} onClick={() => void start({ text: t("inv.askText", { id: i.id }) }, i.id)}><MessageSquare />{t("inv.ask")}</Button>
               </div>

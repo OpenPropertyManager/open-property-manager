@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { balanceOf } from "@/core/rent";
+import { balanceOf, invoicesOf, leaseStatus, rentersOf } from "@/core/rent";
 import { addressOf } from "@/core/text";
 import { LANGS } from "@/i18n/catalog";
 import type { Lang, Resident, ResidentStatus } from "@/core/types";
@@ -47,13 +47,15 @@ function ResidentDialog({ resident, onClose }: { resident?: Resident; onClose: (
 
 /** Shows what is still open before someone leaves. */
 function MoveOutDialog({ resident, onClose }: { resident: Resident; onClose: () => void }) {
-  const { t, state, send, money, date } = useApp();
-  const today = new Date().toISOString().slice(0, 10);
+  const { t, state, send, money, date, today } = useApp();
   const [on, setOn] = useState(today);
   const visits = state.tickets.filter((x) => x.residentId === resident.id && x.trade && x.status !== "closed").length;
-  const owed = state.invoices.filter((i) => i.residentId === resident.id).reduce((sum, i) => sum + Math.max(0, balanceOf(i)), 0);
-  const deposit = state.leases.filter((l) => l.residentId === resident.id).at(-1)?.depositCents ?? 0;
-  const notes = [visits > 0 && t("out.visits", { n: visits }), owed > 0 && t("out.owed", { amount: money(owed) }), deposit > 0 && t("out.deposit", { amount: money(deposit) })].filter(Boolean);
+  const owed = invoicesOf(state, resident.id).reduce((sum, i) => sum + Math.max(0, balanceOf(i)), 0);
+  const lease = state.leases.filter((l) => rentersOf(l).includes(resident.id)).at(-1);
+  // With others on the lease it goes on, and so does the deposit.
+  const others = lease && leaseStatus(lease, today) !== "ended" ? rentersOf(lease).filter((id) => id !== resident.id).map((id) => state.residents.find((r) => r.id === id)?.name).join(", ") : "";
+  const deposit = others ? 0 : (lease?.depositCents ?? 0);
+  const notes = [visits > 0 && t("out.visits", { n: visits }), owed > 0 && t("out.owed", { amount: money(owed) }), others && t("out.others", { names: others }), deposit > 0 && t("out.deposit", { amount: money(deposit) })].filter(Boolean);
   return (
     <FormDialog
       title={t("res.moveOutTitle", { name: resident.name })} text={on > today ? t("out.later", { date: date(on) }) : t("res.moveOutText")} confirm={t(on > today ? "out.plan" : "res.moveOut")} onClose={onClose}

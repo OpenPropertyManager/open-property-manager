@@ -12,8 +12,7 @@ import { addressOf } from "@/core/text";
 import { statementPath } from "@/lib/paths";
 
 export default function OwnerPage() {
-  const { t, say, state, money, month, date } = useApp();
-  const today = new Date().toISOString().slice(0, 10);
+  const { t, say, state, money, month, date, today } = useApp();
   const received = state.invoices.flatMap((i) => i.payments ?? []).filter((p) => p.on.startsWith(today.slice(0, 7))).reduce((s, p) => s + p.cents, 0);
   const last = state.statements[0];
   const vacant = state.homes.filter((h) => !isLet(state, h.id, today)).length;

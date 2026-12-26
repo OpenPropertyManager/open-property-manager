@@ -17,7 +17,7 @@ const REPEATS: Repeat[] = ["none", "month", "quarter", "year"];
 const ANY = "any";
 
 function TaskDialog({ task, onClose }: { task?: Task; onClose: () => void }) {
-  const { t, say, state, send, busy } = useApp();
+  const { t, say, state, send, busy, today } = useApp();
   const [homeId, setHomeId] = useState(task?.homeId ?? ANY);
   const [repeat, setRepeat] = useState<Repeat>(task?.repeat ?? "none");
   return (
@@ -34,7 +34,7 @@ function TaskDialog({ task, onClose }: { task?: Task; onClose: () => void }) {
           <DialogHeader><DialogTitle>{t(task ? "task.edit" : "task.new")}</DialogTitle><DialogDescription>{t("task.subtitle")}</DialogDescription></DialogHeader>
           <Field id="title" label={t("task.what")}><Input id="title" name="title" required maxLength={120} defaultValue={say(task?.title)} /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="due" label={t("task.due")}><Input id="due" name="due" type="date" required defaultValue={task?.due ?? new Date().toISOString().slice(0, 10)} /></Field>
+            <Field id="due" label={t("task.due")}><Input id="due" name="due" type="date" required defaultValue={task?.due ?? today} /></Field>
             <Field id="repeat" label={t("task.repeat")}><Select value={repeat} onValueChange={(v) => setRepeat(v as Repeat)}><SelectTrigger id="repeat" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{REPEATS.map((r) => <SelectItem key={r} value={r}>{t(`repeat.${r}`)}</SelectItem>)}</SelectContent></Select></Field>
           </div>
           <Field id="home" label={t("task.home")}><Select value={homeId} onValueChange={setHomeId}><SelectTrigger id="home" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={ANY}>{t("task.noHome")}</SelectItem>{state.homes.map((h) => <SelectItem key={h.id} value={h.id}>{addressOf(h)}</SelectItem>)}</SelectContent></Select></Field>
@@ -46,9 +46,8 @@ function TaskDialog({ task, onClose }: { task?: Task; onClose: () => void }) {
 }
 
 export default function TasksPage() {
-  const { t, say, state, send, busy, date } = useApp();
+  const { t, say, state, send, busy, date, today } = useApp();
   const [editing, setEditing] = useState<Task | "new">();
-  const today = new Date().toISOString().slice(0, 10);
   const open = state.tasks.filter((x) => !x.done).sort((a, b) => a.due.localeCompare(b.due));
   const finished = state.tasks.filter((x) => x.done).sort((a, b) => (b.lastDone ?? "").localeCompare(a.lastDone ?? ""));
   const sub = (x: Task) => {

@@ -8,6 +8,7 @@ export const PATHS = {
   tickets: "/dashboard/tickets",
   myHome: "/dashboard/home",
   invoices: "/dashboard/invoices",
+  documents: "/dashboard/documents",
   profile: "/dashboard/profile",
   faq: "/dashboard/faq",
   contact: "/dashboard/contact",
@@ -25,6 +26,8 @@ export const PATHS = {
     contractors: "/dashboard/admin/contractors",
     leases: "/dashboard/admin/leases",
     invoices: "/dashboard/admin/invoices",
+    documents: "/dashboard/admin/documents",
+    inspections: "/dashboard/admin/inspections",
     requests: "/dashboard/admin/contact-requests",
     knowledge: "/dashboard/admin/knowledge",
     settings: "/dashboard/admin/settings",
@@ -35,6 +38,10 @@ export const chatPath = (id: string) => `${PATHS.chat}?ticket=${encodeURICompone
 export const adminTicketPath = (id: string) => `${PATHS.admin.tickets}/view?id=${encodeURIComponent(id)}`;
 export const adminHomePath = (id: string) => `${PATHS.admin.homes}/view?id=${encodeURIComponent(id)}`;
 export const invoicePath = (id: string) => `${PATHS.invoices}/view?id=${encodeURIComponent(id)}`;
+export const payPath = (id: string) => `${PATHS.invoices}/pay?id=${encodeURIComponent(id)}`;
+export const documentPath = (role: Role, id: string) => `${role === "manager" ? PATHS.admin.documents : PATHS.documents}/view?id=${encodeURIComponent(id)}`;
+export const inspectionPath = (role: Role, id: string) => `${role === "manager" ? `${PATHS.admin.inspections}/view` : `${PATHS.documents}/inspection`}?id=${encodeURIComponent(id)}`;
+export const servicePath = (id: string) => `${PATHS.documents}/service?id=${encodeURIComponent(id)}`;
 export const statementPath = (role: Role, id: string) => `${role === "owner" ? PATHS.owner : PATHS.admin.owners}/statement?id=${encodeURIComponent(id)}`;
 export const HOME_OF: Record<Role, string> = { tenant: PATHS.tenant, manager: PATHS.admin.overview, contractor: PATHS.jobs, owner: PATHS.owner };
 

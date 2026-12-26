@@ -1,4 +1,5 @@
 import type { Actor, State, Ticket } from "@/core/types";
+import { mustSign } from "@/core/papers";
 import type { Key } from "@/i18n/catalog";
 import { adminTicketPath, chatPath, PATHS } from "@/lib/paths";
 
@@ -42,3 +43,7 @@ export function waitingFor(state: State, actor: Actor): number {
   if (actor.role === "owner") return 0;
   return state.tickets.filter((t) => t.residentId === actor.id && (t.status === "awaiting_tenant" || Boolean(t.draft?.ready))).length;
 }
+
+/** What a renter still has to sign. */
+export const toSign = (state: State, residentId: string): number =>
+  state.documents.filter((d) => mustSign(d, residentId)).length + state.inspections.filter((i) => i.doneAt && i.renterIds.includes(residentId) && !i.signatures.some((s) => s.residentId === residentId)).length;

@@ -7,16 +7,17 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 type Base = { title: string; text?: string; confirm?: string; onClose: () => void };
 
 /** A dialog with one form. It closes when `onSave` returns something truthy. */
-export function FormDialog({ title, text, confirm, onClose, onSave, disabled, children }: Base & { onSave: (value: (name: string) => string) => Promise<unknown>; disabled?: boolean; children: ReactNode }) {
+export function FormDialog({ title, text, confirm, onClose, onSave, disabled, wide, children }: Base & { onSave: (value: (name: string) => string, form: FormData) => Promise<unknown>; disabled?: boolean; wide?: boolean; children: ReactNode }) {
   const { t, busy } = useApp();
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
-        <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); if (await onSave((k) => String(f.get(k) ?? "").trim())) onClose(); }}>
+      <DialogContent className={cn("max-h-[90dvh] overflow-y-auto", wide && "sm:max-w-2xl")}>
+        <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const f = new FormData(e.currentTarget); if (await onSave((k) => String(f.get(k) ?? "").trim(), f)) onClose(); }}>
           <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription className={text ? undefined : "sr-only"}>{text ?? title}</DialogDescription></DialogHeader>
           {children}
           <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button><Button type="submit" disabled={busy || disabled}>{confirm ?? t("common.save")}</Button></DialogFooter>
