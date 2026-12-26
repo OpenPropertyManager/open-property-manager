@@ -5,6 +5,9 @@ updates:
     schedule: { interval: weekly }
     groups:
       minor-and-patch: { update-types: [minor, patch] }
+    # Big jumps are planned by hand. Security fixes still come through.
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
@@ -13,3 +16,6 @@ updates:
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    # Big jumps are planned by hand. Security fixes still come through.
+    ignore:
+      - { dependency-name: "*", update-types: ["version-update:semver-major"] }
