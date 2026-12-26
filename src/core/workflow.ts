@@ -3,8 +3,11 @@ import { estimateFor, scriptedAgent, STARTERS, type HomeAgent } from "./agent";
 import { checkRow, MAX_ROWS, validDate } from "./csv";
 import { rankContractors, visitsOf } from "./dispatch";
 import { nextDue } from "./overview";
+import { applyPaper, isPaper } from "./papers";
+import { clip, find, need, refuse, replace, WorkflowError } from "./kit";
+import { addDays, dayOf, validZone } from "./time";
 import { draftStatement, statementTotal } from "./owners";
-import { balanceOf, increaseChecks, isOverdue, leaseStatus, openCharges, raise, rentAt, chargeFor, cleanIban, validIban } from "./rent";
+import { balanceOf, increaseChecks, isOverdue, invoicesOf, lateFeeFor, leaseStatus, openCharges, raise, rentersOf, rentAt, chargeFor, cleanIban, validIban } from "./rent";
 import { detectHazard, hazardOf, type Hazard } from "./safety";
 import { defaultRooms, layoutRooms } from "./seed";
 import { fold, nextVisit, NOW, SLOTS, slotText } from "./text";
@@ -17,19 +20,9 @@ import type { Actor, Command, Contractor, Home, Invoice, Lease, Message, Payment
  * the server run exactly this code.
  */
 
-export class WorkflowError extends Error {
-  constructor(readonly key: Key) {
-    super(key);
-  }
-}
-const refuse = (key: Key): never => {
-  throw new WorkflowError(key);
-};
+export { WorkflowError };
 
 export type Context = { actor: Actor; now: string; agent?: HomeAgent };
-
-const clip = (s: string, max: number) => String(s ?? "").trim().slice(0, max);
-const need = (s: string, max: number) => clip(s, max) || refuse("error.required");
 
 const IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 export const MAX_PHOTO = 400_000;
@@ -54,9 +47,6 @@ export function billChecks(state: State, billId: string): { ok: boolean; text: T
   ];
 }
 
-const replace = <T extends { id: string }>(list: T[], id: string, patch: Partial<T>) => list.map((x) => (x.id === id ? { ...x, ...patch } : x));
-const find = <T extends { id: string }>(list: T[], id: string): T => list.find((x) => x.id === id) ?? refuse("error.notFound");
-
 /** Paid in full closes the invoice. A question stays open until a person answers it. */
 function pay(i: Invoice, payment: Payment): Partial<Invoice> {
   const payments = [...(i.payments ?? []), payment];
@@ -64,11 +54,15 @@ function pay(i: Invoice, payment: Payment): Partial<Invoice> {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Marks a payment that came in through a payment provider. */
+export const ONLINE = "online:";
 const VISIT = { contractorId: undefined, slotId: undefined, visitOn: undefined };
 
 export function apply(state: State, command: Command, ctx: Context): State {
   const { actor, now } = ctx;
   if (!mayRun(state, actor, command)) refuse("error.forbidden");
+  const zone = state.settings.timeZone;
+  const today = dayOf(now, zone);
   let seq = state.seq;
   const nextId = () => ++seq;
   const done = (patch: Partial<State>): State => ({ ...state, ...patch, seq });
@@ -141,7 +135,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
     const turn = (ctx.agent ?? scriptedAgent).respond({
       text, choice: said.choice, photo, ticket: t, entries: state.entries,
       home: find(state.homes, t.homeId), resident: find(state.residents, t.residentId),
-      invoices: state.invoices.filter((i) => i.residentId === t.residentId),
+      invoices: invoicesOf(state, t.residentId),
     });
     if (turn.hazard) return alarmed(hazardOf(turn.hazard));
     const raise = turn.worse && t.urgency === "routine";
@@ -162,6 +156,8 @@ export function apply(state: State, command: Command, ctx: Context): State {
     );
   }
 
+  if (isPaper(command)) return applyPaper(state, command, { actor, now, nextId, done });
+
   switch (command.type) {
     // ---- tenant
     case "ticket.start":
@@ -180,7 +176,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
       if (!d?.ready) return refuse("error.notReady");
       if (d.kind === "dispute") {
         const invoice = find(state.invoices, d.invoiceId);
-        if (invoice.status !== "open" || invoice.residentId !== actor.id) return refuse("error.status");
+        if (invoice.status !== "open" || !invoicesOf(state, actor.id).includes(invoice)) return refuse("error.status");
         return withTicket(
           change(t, { status: "awaiting_approval", description: d.reason, invoiceId: invoice.id, title: { k: "ticket.disputeTitle", p: { id: invoice.id } }, draft: null, quickReplies: [] },
             [event("tenant", { k: "event.disputed" })], [update("agent.disputeSent", { id: invoice.id })]),
@@ -321,18 +317,23 @@ export function apply(state: State, command: Command, ctx: Context): State {
     }
     case "resident.moveOut": {
       const leaving = find(state.residents, command.residentId);
-      const today = now.slice(0, 10);
       const on = command.on || today;
       if (!validDate(on)) return refuse("error.dates");
+      // With others on the lease, it goes on in the name of the next one.
+      const stays = (l: Lease): Lease => {
+        const left = rentersOf(l).filter((id) => id !== leaving.id);
+        return { ...l, residentId: left[0], coIds: left.slice(1) };
+      };
+      const joint = (l: Lease) => rentersOf(l).length > 1 && rentersOf(l).includes(leaving.id) && leaseStatus(l, today) !== "ended";
       if (on > today) {
         // The lease ends on that day; a task reminds the manager to hand over the home and close the account.
         const running = state.leases.some((l) => l.residentId === leaving.id && (!l.end || l.end > on) && l.start > on);
         if (running) return refuse("error.dates");
         const task: Task = { id: `t${nextId()}`, title: { k: "task.moveOut", p: { name: leaving.name } }, due: on, homeId: leaving.homeId, repeat: "none", done: false };
-        return done({ leases: state.leases.map((l) => (l.residentId === leaving.id && (!l.end || l.end > on) ? { ...l, end: on } : l)), tasks: [...state.tasks, task] });
+        return done({ leases: state.leases.map((l) => (l.residentId === leaving.id && !joint(l) && (!l.end || l.end > on) ? { ...l, end: on } : l)), tasks: [...state.tasks, task] });
       }
       // The lease stops too, so the next rent run charges nothing after today.
-      const leases = state.leases.map((l) => (l.residentId === command.residentId && (!l.end || l.end > today) ? { ...l, end: today } : l));
+      const leases = state.leases.map((l) => (joint(l) ? stays(l) : l.residentId === command.residentId && (!l.end || l.end > today) ? { ...l, end: today } : l));
       return done({ residents: replace(state.residents, command.residentId, { status: "moved_out" }), leases });
     }
 
@@ -352,7 +353,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
       if (!validDate(r.leaseStart)) return refuse("error.dates");
       find(state.homes, r.homeId);
       // Repairs, leases and invoices belong to the home where they happened.
-      if (old && old.homeId !== r.homeId && [state.leases, state.tickets].some((list: { residentId: string }[]) => list.some((x) => x.residentId === old.id))) return refuse("error.homeInUse");
+      if (old && old.homeId !== r.homeId && [state.leases, state.tickets].some((list: { residentId: string }[]) => list.some((x) => x.residentId === old.id) || state.leases.some((l) => rentersOf(l).includes(old.id)))) return refuse("error.homeInUse");
       const fields = { name: need(r.name, 120), email, phone: clip(r.phone, 30), homeId: r.homeId, leaseStart: r.leaseStart, lang: r.lang };
       if (old) return done({ residents: replace(state.residents, old.id, fields) });
       const made: Resident = { id: `r${nextId()}`, ...fields, status: "imported", contactBy: "email" };
@@ -360,8 +361,8 @@ export function apply(state: State, command: Command, ctx: Context): State {
     }
     case "resident.remove": {
       const r = find(state.residents, command.residentId);
-      if (r.status === "active" || [state.invoices, state.tickets, state.requests].some((list: { residentId: string }[]) => list.some((x) => x.residentId === r.id))) return refuse("error.inUse");
-      return done({ residents: state.residents.filter((x) => x.id !== r.id), leases: state.leases.filter((l) => l.residentId !== r.id) });
+      if (r.status === "active" || [state.invoices, state.tickets, state.requests, state.documents].some((list: { residentId?: string }[]) => list.some((x) => x.residentId === r.id)) || state.inspections.some((i) => i.renterIds.includes(r.id))) return refuse("error.inUse");
+      return done({ residents: state.residents.filter((x) => x.id !== r.id), leases: state.leases.filter((l) => l.residentId !== r.id || l.coIds?.length).map((l) => (rentersOf(l).includes(r.id) ? { ...l, residentId: rentersOf(l).find((id) => id !== r.id)!, coIds: rentersOf(l).filter((id) => id !== r.id).slice(1) } : l)) });
     }
 
     case "home.save": {
@@ -375,7 +376,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
     }
     case "home.remove": {
       const h = find(state.homes, command.homeId);
-      if ([state.residents, state.leases, state.tickets, state.tasks].some((list: { homeId?: string }[]) => list.some((x) => x.homeId === h.id))) return refuse("error.inUse");
+      if ([state.residents, state.leases, state.tickets, state.tasks, state.documents, state.inspections].some((list: { homeId?: string }[]) => list.some((x) => x.homeId === h.id))) return refuse("error.inUse");
       return done({ homes: state.homes.filter((x) => x.id !== h.id) });
     }
     case "home.rooms": {
@@ -435,10 +436,10 @@ export function apply(state: State, command: Command, ctx: Context): State {
     case "invoice.create": {
       const r = find(state.residents, command.residentId);
       if (r.status === "moved_out" || !validDate(command.due) || !validDate(`${command.month}-01`)) return refuse("error.required");
-      const lines = command.lines.map((l) => ({ label: need(l.label, 60), cents: l.cents }));
+      const lines = command.lines.map((l) => ({ label: need(l.label, 60), cents: l.cents, ...(l.service && command.rent && { service: true }) }));
       if (!lines.length || lines.length > 10 || lines.some((l) => !(Number.isInteger(l.cents) && l.cents > 0 && l.cents <= 10_000_000))) return refuse("error.amount");
-      const lease = command.rent ? state.leases.find((l) => l.residentId === r.id && chargeFor(l, command.month)) : undefined;
-      if (command.rent && state.invoices.some((i) => i.month === command.month && i.residentId === r.id && i.status !== "cancelled" && (i.rent || i.leaseId))) return refuse("error.alreadyCharged");
+      const lease = command.rent ? state.leases.find((l) => rentersOf(l).includes(r.id) && chargeFor(l, command.month)) : undefined;
+      if (command.rent && state.invoices.some((i) => i.month === command.month && !i.kind && i.status !== "cancelled" && ((i.residentId === r.id && (i.rent || i.leaseId)) || (lease && i.leaseId === lease.id)))) return refuse("error.alreadyCharged");
       return done({ invoices: [{ id: `F-${3000 + nextId()}`, residentId: r.id, month: command.month, due: command.due, lines, status: "open", remindedAt: [], ...(command.rent && { rent: true }), ...(lease && { leaseId: lease.id }) }, ...state.invoices] });
     }
     case "lease.save": {
@@ -449,15 +450,16 @@ export function apply(state: State, command: Command, ctx: Context): State {
       if (!validDate(l.start) || (l.end && (!validDate(l.end) || l.end < l.start))) return refuse("error.dates");
       if (![l.rentCents, l.serviceCents, l.depositCents].every((c) => Number.isInteger(c) && c >= 0 && c <= 10_000_000) || !l.rentCents) return refuse("error.amount");
       if (!(Number.isInteger(l.dueDay) && l.dueDay >= 1 && l.dueDay <= 28)) return refuse("error.dueDay");
+      const coIds = [...new Set(l.coIds ?? [])].filter((id) => id !== r.id);
+      if (coIds.length > 7 || coIds.some((id) => { const x = find(state.residents, id); return x.status === "moved_out" || x.homeId !== (old?.homeId ?? r.homeId); })) return refuse("error.coRenter");
       // One lease at a time per renter, so nobody pays twice for the same month.
-      const clash = state.leases.some((x) => x.id !== old?.id && x.residentId === r.id && leaseStatus(x, x.start) !== "ended" && (!x.end || x.end >= l.start) && (!l.end || l.end >= x.start));
+      const clash = state.leases.some((x) => x.id !== old?.id && rentersOf(x).some((id) => id === r.id || coIds.includes(id)) && leaseStatus(x, x.start) !== "ended" && (!x.end || x.end >= l.start) && (!l.end || l.end >= x.start));
       if (clash) return refuse("error.leaseOverlap");
       const saved: Lease = {
-        id: old?.id ?? `L-${nextId()}`, residentId: r.id, homeId: old?.homeId ?? r.homeId, start: l.start, end: l.end,
+        id: old?.id ?? `L-${nextId()}`, residentId: r.id, ...(coIds.length && { coIds }), homeId: old?.homeId ?? r.homeId, start: l.start, end: l.end,
         rentCents: l.rentCents, serviceCents: l.serviceCents, depositCents: l.depositCents, dueDay: l.dueDay,
       };
       if (old?.increases) {
-        const today = now.slice(0, 10);
         if (l.rentCents === rentAt(old, today)) Object.assign(saved, { rentCents: old.rentCents, increases: old.increases });
         else {
           // A new rent now: announced percentages apply to it.
@@ -485,8 +487,9 @@ export function apply(state: State, command: Command, ctx: Context): State {
       for (const row of command.rows) {
         if (row.bankId && known.has(row.bankId)) continue; // this bank line was imported before
         const i = find(invoices, row.invoiceId);
-        if (i.status === "paid" || i.status === "cancelled") return refuse("error.status");
-        if (!validDate(row.on) || row.on > new Date(Date.parse(now) + 864e5).toISOString().slice(0, 10)) return refuse("error.dates");
+        // Money from an online payment is there, whatever happened to the invoice in the meantime.
+        if ((i.status === "paid" || i.status === "cancelled") && !row.bankId?.startsWith(ONLINE)) return refuse("error.status");
+        if (!validDate(row.on) || row.on > addDays(today, 1)) return refuse("error.dates");
         // Paying too much happens. The invoice then shows what the renter can get back.
         if (!(Number.isInteger(row.cents) && row.cents > 0 && row.cents <= 10_000_000)) return refuse("error.amount");
         invoices = replace(invoices, i.id, pay(i, { id: `p${nextId()}`, cents: row.cents, on: row.on, reference: clip(row.reference, 120), ...(row.bankId && { bankId: row.bankId }), ...(row.iban && validIban(row.iban) && { iban: row.iban }) }));
@@ -501,7 +504,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
     }
     case "rent.increase": {
       const { from, bp } = command;
-      if (!validDate(from) || !from.endsWith("-01") || from <= now.slice(0, 10)) return refuse("error.raiseDate");
+      if (!validDate(from) || !from.endsWith("-01") || from <= today) return refuse("error.raiseDate");
       if (!(Number.isInteger(bp) && bp >= 1 && bp <= 2500)) return refuse("error.percent");
       const checks = increaseChecks(state, from, bp).filter((c) => command.leaseIds.includes(c.lease.id));
       if (!checks.length || checks.length !== new Set(command.leaseIds).size || checks.some((c) => c.blocked)) return refuse("error.raise");
@@ -512,12 +515,12 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const l = find(state.leases, command.leaseId);
       const last = l.increases?.at(-1);
       if (last?.from !== command.from) return refuse("error.notFound");
-      if (last.from <= now.slice(0, 10) || state.invoices.some((i) => i.leaseId === l.id && i.month >= last.from.slice(0, 7))) return refuse("error.raiseCharged");
+      if (last.from <= today || state.invoices.some((i) => i.leaseId === l.id && i.month >= last.from.slice(0, 7))) return refuse("error.raiseCharged");
       return done({ leases: replace(state.leases, l.id, { increases: l.increases!.slice(0, -1) }) });
     }
     case "invoices.remind": {
       // Everyone who is late and has had no reminder in the last three days.
-      const due = state.invoices.filter((i) => command.invoiceIds.includes(i.id) && isOverdue(i, now.slice(0, 10)) && !(i.remindedAt.length && Date.parse(now) - Date.parse(i.remindedAt.at(-1)!) < 3 * 864e5));
+      const due = state.invoices.filter((i) => command.invoiceIds.includes(i.id) && isOverdue(i, today) && !(i.remindedAt.length && Date.parse(now) - Date.parse(i.remindedAt.at(-1)!) < 3 * 864e5));
       if (!due.length) return refuse("error.nobodyLate");
       return done({ invoices: state.invoices.map((i) => (due.includes(i) ? { ...i, remindedAt: [...i.remindedAt, now] } : i)) });
     }
@@ -565,7 +568,6 @@ export function apply(state: State, command: Command, ctx: Context): State {
     case "task.done": {
       const x = find(state.tasks, command.taskId);
       if (x.done) return refuse("error.status");
-      const today = now.slice(0, 10);
       return done({ tasks: replace(state.tasks, x.id, x.repeat === "none" ? { done: true, lastDone: today } : { due: nextDue(x.due, x.repeat, today), lastDone: today }) });
     }
     case "task.remove":
@@ -577,15 +579,21 @@ export function apply(state: State, command: Command, ctx: Context): State {
       if (last && Date.parse(now) - Date.parse(last) < 3 * 864e5) return refuse("error.reminded");
       return done({ invoices: replace(state.invoices, i.id, { remindedAt: [...i.remindedAt, now] }) });
     }
+    case "invoice.fee": {
+      const i = find(state.invoices, command.invoiceId);
+      const fee = lateFeeFor(state.settings, i, now);
+      return fee ? done({ invoices: replace(state.invoices, i.id, { lines: [...i.lines, { label: { k: "line.late" }, cents: fee }] }) }) : refuse("error.lateFee");
+    }
     case "invoice.paid": {
       const i = find(state.invoices, command.invoiceId);
-      return i.status === "open" ? done({ invoices: replace(state.invoices, i.id, pay(i, { id: `p${nextId()}`, cents: balanceOf(i), on: now.slice(0, 10), reference: "" })) }) : refuse("error.status");
+      return i.status === "open" ? done({ invoices: replace(state.invoices, i.id, pay(i, { id: `p${nextId()}`, cents: balanceOf(i), on: today, reference: "" })) }) : refuse("error.status");
     }
     case "invoice.cancel": {
       const i = find(state.invoices, command.invoiceId);
       if (i.status !== "open") return refuse(i.status === "disputed" ? "error.disputeFirst" : "error.status");
       if (i.payments?.length) return refuse("error.hasPayments");
-      return done({ invoices: replace(state.invoices, i.id, { status: "cancelled", cancelled: { reason: need(command.reason, 280), at: now } }) });
+      // The settlement it came from can then be made again.
+      return done({ settlements: state.settlements.some((s) => s.invoiceId === i.id) ? state.settlements.filter((s) => s.invoiceId !== i.id) : state.settlements, invoices: replace(state.invoices, i.id, { status: "cancelled", cancelled: { reason: need(command.reason, 280), at: now } }) });
     }
     case "invoice.lower": {
       const i = find(state.invoices, command.invoiceId);
@@ -647,7 +655,10 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const s = command.settings;
       const iban = cleanIban(s.iban ?? "");
       if (iban && !validIban(iban)) return refuse("error.iban");
-      return done({ settings: { iban, orgName: need(s.orgName, 80), email: need(s.email, 120), phone: need(s.phone, 40), address: need(s.address, 160) } });
+      if (s.timeZone && !validZone(s.timeZone)) return refuse("error.zone");
+      const lateFeeCents = s.lateFeeCents ?? 0, lateFeeDays = s.lateFeeDays ?? 14;
+      if (!(Number.isInteger(lateFeeCents) && lateFeeCents >= 0 && lateFeeCents <= 50_000 && Number.isInteger(lateFeeDays) && lateFeeDays >= 1 && lateFeeDays <= 90)) return refuse("error.amount");
+      return done({ settings: { timeZone: s.timeZone || undefined, lateFeeCents, lateFeeDays, iban, orgName: need(s.orgName, 80), email: need(s.email, 120), phone: need(s.phone, 40), address: need(s.address, 160) } });
     }
 
     // ---- contractor
@@ -666,7 +677,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const contractor = find(state.contractors, actor.id);
       if (!bookableSlots(t, contractor).some((s) => s.id === command.slotId)) return refuse("error.slot");
       const contractors = replace(state.contractors, contractor.id, { freeSlots: contractor.freeSlots.filter((s) => s !== command.slotId) });
-      const visitOn = nextVisit(command.slotId, now);
+      const visitOn = nextVisit(command.slotId, now, zone);
       const when = slotText(command.slotId, visitOn);
       return withTicket(
         change(t, { status: "accepted", slotId: command.slotId, visitOn }, [event("contractor", { k: "event.accepted", p: { when } })], [update("agent.booked", { name: contractor.name, when, id: t.id })]),
@@ -678,7 +689,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const contractor = find(state.contractors, actor.id);
       if (!bookableSlots(t, contractor).some((s) => s.id === command.slotId && s.id !== NOW.id)) return refuse("error.slot");
       const contractors = replace(release(t), actor.id, { freeSlots: find(release(t), actor.id).freeSlots.filter((x) => x !== command.slotId) });
-      const visitOn = nextVisit(command.slotId, now);
+      const visitOn = nextVisit(command.slotId, now, zone);
       const when = slotText(command.slotId, visitOn);
       return withTicket(change(t, { slotId: command.slotId, visitOn }, [event("contractor", { k: "event.moved", p: { when } })], [update("agent.moved", { name: contractor.name, when, id: t.id })]), { contractors });
     }

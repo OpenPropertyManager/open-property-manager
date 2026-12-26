@@ -13,7 +13,7 @@ create table if not exists property_manager.orgs (
 -- One row per home, renter, ticket and so on. The shape is defined in src/core/types.ts.
 create table if not exists property_manager.records (
   org_id text not null references property_manager.orgs (id) on delete cascade,
-  kind text not null check (kind in ('homes', 'residents', 'contractors', 'tickets', 'leases', 'invoices', 'bills', 'entries', 'requests', 'owners', 'statements', 'tasks')),
+  kind text not null check (kind in ('homes', 'residents', 'contractors', 'tickets', 'leases', 'invoices', 'bills', 'entries', 'requests', 'owners', 'statements', 'tasks', 'documents', 'templates', 'inspections', 'settlements')),
   id text not null,
   pos bigint not null,
   data jsonb not null,
@@ -23,7 +23,17 @@ create table if not exists property_manager.records (
 -- Older databases know fewer kinds.
 alter table property_manager.records drop constraint if exists records_kind_check;
 alter table property_manager.records add constraint records_kind_check
-  check (kind in ('homes', 'residents', 'contractors', 'tickets', 'leases', 'invoices', 'bills', 'entries', 'requests', 'owners', 'statements', 'tasks'));
+  check (kind in ('homes', 'residents', 'contractors', 'tickets', 'leases', 'invoices', 'bills', 'entries', 'requests', 'owners', 'statements', 'tasks', 'documents', 'templates', 'inspections', 'settlements'));
+
+-- Uploaded documents and photos of inspections. Records only hold their id.
+create table if not exists property_manager.files (
+  org_id text not null references property_manager.orgs (id) on delete cascade,
+  id text not null,
+  mime text not null,
+  bytes bytea not null,
+  created_at timestamptz not null default now(),
+  primary key (org_id, id)
+);
 
 -- Who did what. Never contains what people wrote.
 create table if not exists property_manager.audit (
@@ -90,11 +100,13 @@ end $$;
 grant usage on schema property_manager to property_manager_app;
 grant select, update on property_manager.orgs to property_manager_app;
 grant select, insert, update, delete on property_manager.records to property_manager_app;
+grant select, insert, delete on property_manager.files to property_manager_app;
 grant insert on property_manager.audit to property_manager_app;
 grant insert on property_manager.outbox to property_manager_app;
 
 alter table property_manager.orgs enable row level security;
 alter table property_manager.records enable row level security;
+alter table property_manager.files enable row level security;
 alter table property_manager.audit enable row level security;
 alter table property_manager.outbox enable row level security;
 alter table property_manager.members enable row level security;
@@ -105,6 +117,9 @@ create policy own_org on property_manager.orgs to property_manager_app
   using (id = current_setting('app.org', true)) with check (id = current_setting('app.org', true));
 drop policy if exists own_org on property_manager.records;
 create policy own_org on property_manager.records to property_manager_app
+  using (org_id = current_setting('app.org', true)) with check (org_id = current_setting('app.org', true));
+drop policy if exists own_org on property_manager.files;
+create policy own_org on property_manager.files to property_manager_app
   using (org_id = current_setting('app.org', true)) with check (org_id = current_setting('app.org', true));
 drop policy if exists own_org on property_manager.audit;
 create policy own_org on property_manager.audit for insert to property_manager_app

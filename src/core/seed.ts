@@ -1,11 +1,18 @@
 import { STARTERS } from "./agent";
 import { draftStatement } from "./owners";
 import { nextVisit } from "./text";
-import type { Bill, Contractor, Home, Invoice, Lease, Owner, Resident, Room, State, Task, Text, Ticket } from "./types";
+import { dayOf } from "./time";
+import type { Bill, Contractor, Doc, Home, Inspection, Invoice, Lease, Owner, Resident, Room, State, Task, Text, Ticket } from "./types";
 
 /** Everything here is fictional: city, people and companies. */
 
-export const STATE_VERSION = 5;
+export const STATE_VERSION = 6;
+
+/** Every list, empty. Add a new kind of record here, in the types and in src/server/db. */
+export const NO_RECORDS = {
+  homes: [], residents: [], contractors: [], tickets: [], leases: [], invoices: [], bills: [], entries: [], requests: [], owners: [], statements: [], tasks: [],
+  documents: [], templates: [], inspections: [], settlements: [],
+} satisfies Omit<State, "version" | "seq" | "settings">;
 
 export const defaultRooms = (): Room[] => [
   { id: "living", name: { k: "room.living" }, x: 2, y: 2, w: 54, h: 36 },
@@ -83,8 +90,9 @@ export const NOOR = "r1";
 
 export function initialState(now: Date = new Date()): State {
   const at = (days: number, hours = 0) => new Date(now.getTime() + days * 864e5 + hours * 36e5).toISOString();
-  const day = (days: number) => at(days).slice(0, 10);
-  const month = (offset: number) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1)).toISOString().slice(0, 7);
+  const day = (days: number) => dayOf(at(days));
+  const [year, monthNow] = day(0).split("-").map(Number);
+  const month = (offset: number) => new Date(Date.UTC(year, monthNow - 1 + offset, 1)).toISOString().slice(0, 7);
 
   const homes = [
     home("h1", "Lindengracht", "42B", "1015 KH", 4.4, 2.2),
@@ -111,6 +119,7 @@ export function initialState(now: Date = new Date()): State {
     resident("r4", "Marcus Reed", "h4", "active", -95),
     resident("r5", "Sofia Marino", "h5", "invited", -3),
     resident("r6", "Tim Bos", "h6", "imported", 12, "nl"),
+    resident("r7", "Lena Reed", "h4", "active", -95),
   ];
 
   const ticket = (t: Pick<Ticket, "id" | "residentId" | "homeId" | "title" | "description" | "status"> & Partial<Ticket>, days: number): Ticket => ({
@@ -135,7 +144,7 @@ export function initialState(now: Date = new Date()): State {
     id, residentId, leaseId: `L-${residentId.slice(1)}`, month: month(offset), due: day(due), status, remindedAt: [],
     lines: [
       { label: { k: "line.rent" }, cents: 98500 },
-      { label: { k: "line.service" }, cents: service },
+      { label: { k: "line.service" }, cents: service, service: true },
       { label: { k: "line.heating" }, cents: 7200 },
     ],
     ...(status === "paid" && { payments: [{ id: `p-${id}`, cents: 98500 + service + 7200, on: day(Math.min(due, 0) - 1), reference: id }] }),
@@ -147,6 +156,7 @@ export function initialState(now: Date = new Date()): State {
   // One renter still needs a lease and one contract ends soon, so there is something to do.
   const leases = [lease(NOOR, "h1", -640, 15850), lease("r2", "h2", -410, 13600), lease("r3", "h3", -220, 13600), lease("r4", "h4", -95, 15850, 52), lease("r5", "h5", -3, 13600)];
   leases[0].increases = [{ from: `${month(2)}-01`, bp: 310, rentCents: 101554, at: at(-6) }];
+  leases[3].coIds = ["r7"];
   const invoices = [
     rent("F-2001", NOOR, 0, 9, 8650, "open"),
     rent("F-1901", NOOR, -1, -21, 6400, "paid", { payments: [{ id: "p-F-1901", cents: 112100, on: `${month(-1)}-02`, reference: "F-1901" }] }),
@@ -166,11 +176,24 @@ export function initialState(now: Date = new Date()): State {
     { id: "t3", title: { k: "seed.task3" }, due: day(41), repeat: "year", done: false },
   ];
 
+  const documents: Doc[] = [
+    { id: "D-3", name: { k: "seed.addendum" }, kind: "lease", homeId: "h1", residentId: NOOR, at: at(-2), shared: true, body: { k: "tpl.addendum.body" }, signers: [NOOR], signatures: [] },
+    { id: "D-2", name: { k: "seed.certificate" }, kind: "certificate", homeId: "h3", at: at(-345), expires: day(20), shared: true, body: { k: "seed.certificateText" } },
+    { id: "D-1", name: { k: "tpl.lease" }, kind: "lease", homeId: "h1", residentId: NOOR, at: at(-645), shared: true, body: { k: "tpl.lease.body" }, signers: [NOOR], signatures: [{ residentId: NOOR, name: "Noor Jansen", at: at(-643) }] },
+  ];
+  /** The move-in inspection: everything fine, except the rooms that are named. */
+  const moveIn = (id: string, homeId: string, renterIds: string[], days: number, fair: Record<string, Text>): Inspection => ({
+    id, homeId, renterIds, kind: "in", on: day(days), keys: "3", note: "", doneAt: at(days, 1), meters: { electricity: "18402", gas: "7731", water: "409" },
+    items: [...defaultRooms().map((r) => ({ id: r.id, name: r.name })), { id: "general", name: { k: "insp.general" } as Text }].map((r) => ({ ...r, condition: fair[r.id] ? ("fair" as const) : ("good" as const), note: fair[r.id] ?? "", photos: [] })),
+    signatures: renterIds.slice(0, 1).map((r) => ({ residentId: r, name: residents.find((x) => x.id === r)!.name, at: at(days, 2) })),
+  });
+  const inspections = [moveIn("V-2", "h4", ["r4", "r7"], -95, { living: { k: "seed.floor" } }), moveIn("V-1", "h1", [NOOR], -640, { bathroom: { k: "seed.tile" } })];
+
   const state: State = structuredClone({
     version: STATE_VERSION,
     seq: 100,
-    settings: { orgName: "Waterstad Homes", email: "office@example.com", phone: "020 555 0100", address: "Stationsplein 1, Waterstad", iban: "NL91ABNA0417164300" },
-    homes, residents, contractors, tickets, leases, invoices, bills, owners, statements: [], tasks,
+    settings: { orgName: "Waterstad Homes", email: "office@example.com", phone: "020 555 0100", address: "Stationsplein 1, Waterstad", iban: "NL91ABNA0417164300", lateFeeCents: 4000, lateFeeDays: 14 },
+    homes, residents, contractors, tickets, leases, invoices, bills, owners, statements: [], tasks, documents, inspections, templates: [], settlements: [],
     entries: [
       entry(1, { k: "category.power" }, ["tripped fuse", "reset a fuse", "breaker", "zekering", "stop omgeslagen", "sigorta att", "sigorta"]),
       entry(2, { k: "category.heating" }, ["bleed", "ontlucht", "havasini al", "hava alma"]),

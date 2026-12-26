@@ -32,7 +32,7 @@ async function askModel({ org, actor }: Member, command: Command): Promise<Agent
   });
 }
 
-const targetOf = (c: Command) => ("ticketId" in c && c.ticketId) || ("invoiceId" in c && c.invoiceId) || ("residentId" in c && c.residentId) || ("billId" in c && c.billId) || ("homeId" in c && c.homeId) || undefined;
+const targetOf = (c: Command) => ("ticketId" in c && c.ticketId) || ("invoiceId" in c && c.invoiceId) || ("residentId" in c && c.residentId) || ("billId" in c && c.billId) || ("documentId" in c && c.documentId) || ("inspectionId" in c && c.inspectionId) || ("settlementId" in c && c.settlementId) || ("homeId" in c && c.homeId) || undefined;
 
 export async function runCommand(member: Member, command: Command): Promise<Live> {
   const { org, actor } = member;

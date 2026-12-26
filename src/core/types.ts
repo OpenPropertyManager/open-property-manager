@@ -19,7 +19,74 @@ export type Trade = "plumbing" | "heating" | "electrical" | "locks" | "general";
 export type Urgency = "emergency" | "urgent" | "routine";
 export type Point = { x: number; y: number }; // kilometres on the city map
 
-export type Settings = { orgName: string; email: string; phone: string; address: string; /** Where renters pay to. */ iban?: string };
+export type Settings = { orgName: string; email: string; phone: string; address: string; /** Where renters pay to. */ iban?: string;
+  /** Decides when a day starts, for example Europe/Amsterdam. */
+  timeZone?: string;
+  /** A fee for paying late. Zero or empty: none. Only after a reminder and this many days. */
+  lateFeeCents?: number; lateFeeDays?: number };
+
+/** A file that is stored outside the records, so lists stay small. */
+export type FileRef = { id: string; mime: string; size: number };
+
+export type DocKind = "lease" | "letter" | "certificate" | "report" | "other";
+export type Signature = { residentId: string; name: string; at: string };
+/** An uploaded file, or a text made from a template. */
+export type Doc = {
+  id: string;
+  name: Text;
+  kind: DocKind;
+  homeId?: string;
+  residentId?: string;
+  at: string;
+  /** The last day it is valid, for certificates and insurance. */
+  expires?: string;
+  /** The renter can see it. */
+  shared: boolean;
+  file?: FileRef;
+  body?: Text;
+  /** Renters who are asked to agree, and who did. A signed text never changes. */
+  signers?: string[];
+  signatures?: Signature[];
+};
+/** Text with {{fields}} that are filled in from a renter, a home and a lease. */
+export type Template = { id: string; name: Text; kind: DocKind; body: Text; sign: boolean };
+
+export type Condition = "good" | "fair" | "bad";
+export type InspectionItem = { id: string; name: Text; condition?: Condition; note: Text; photos: FileRef[] };
+export type Meter = "electricity" | "gas" | "water";
+export type Inspection = {
+  id: string;
+  homeId: string;
+  /** Everyone on the lease at that moment. */
+  renterIds: string[];
+  kind: "in" | "out" | "check";
+  on: string;
+  items: InspectionItem[];
+  meters: Partial<Record<Meter, string>>;
+  keys: string;
+  note: string;
+  /** Finished: the renter sees it and it no longer changes. */
+  doneAt?: string;
+  signatures: (Signature & { remark?: string })[];
+};
+
+/** What one renter used of the service costs in a year, against what they paid in advance. */
+export type ServiceCost = { label: string; cents: number; homeIds: string[] };
+export type Settlement = {
+  id: string;
+  leaseId: string;
+  homeId: string;
+  year: number;
+  at: string;
+  days: number;
+  of: number;
+  lines: { label: string; total: number; homes: number; cents: number }[];
+  advanceCents: number;
+  /** The renter pays the difference on this invoice... */
+  invoiceId?: string;
+  /** ...or gets money back, and this is when. */
+  refundedOn?: string;
+};
 
 /** Floor plan units: a plan is 100 wide and 70 high. */
 export type Room = { id: string; name: Text; x: number; y: number; w: number; h: number };
@@ -173,6 +240,8 @@ export type Ticket = {
 export type Lease = {
   id: string;
   residentId: string;
+  /** Others on the same lease. They see the same invoices and share the rent. */
+  coIds?: string[];
   homeId: string;
   start: string;
   /** The last day. Empty while the lease has no end date. */
@@ -192,7 +261,7 @@ export type RentIncrease = { from: string; bp: number; rentCents: number; at: st
 export type Payment = { id: string; cents: number; on: string; reference: string; bankId?: string; /** The account it came from, to recognise the next one. */ iban?: string };
 export type PaymentRow = Omit<Payment, "id"> & { invoiceId: string };
 
-export type InvoiceLine = { label: Text; cents: number };
+export type InvoiceLine = { label: Text; cents: number; /** An advance on the service costs, settled once a year. */ service?: boolean };
 export type Invoice = {
   id: string;
   residentId: string;
@@ -200,9 +269,11 @@ export type Invoice = {
   due: string;
   lines: InvoiceLine[];
   status: "open" | "paid" | "disputed" | "cancelled";
-  cancelled?: { reason: string; at: string };
+  cancelled?: { reason: Text; at: string };
   /** The rent for that month, so the monthly run leaves it out. */
   rent?: boolean;
+  /** Not the rent of a month: the yearly settlement of service costs. */
+  kind?: "service";
   dispute?: { reason: Text; at: string; answer?: string; outcome?: "corrected" | "upheld" };
   remindedAt: string[];
   /** Set when it came from the monthly rent run. */
@@ -241,6 +312,10 @@ export type State = {
   owners: Owner[];
   statements: Statement[];
   tasks: Task[];
+  documents: Doc[];
+  templates: Template[];
+  inspections: Inspection[];
+  settlements: Settlement[];
 };
 
 export type ImportRow = {
@@ -270,7 +345,23 @@ export type Command =
   | { type: "profile.save"; phone: string; lang: Lang; contactBy: "email" | "phone" }
   | { type: "onboarding.complete"; phone: string; lang: Lang; contactBy: "email" | "phone" }
   | { type: "request.send"; message: string }
+  | { type: "document.sign"; documentId: string; name: string }
+  | { type: "inspection.sign"; inspectionId: string; name: string; remark: string }
   // manager
+  | { type: "document.save"; document: { id?: string; name: string; kind: DocKind; homeId?: string; residentId?: string; expires?: string; shared: boolean; file?: FileRef; body?: string; sign: boolean } }
+  | { type: "document.remove"; documentId: string }
+  | { type: "template.save"; template: { id?: string; name: string; kind: DocKind; body: string; sign: boolean } }
+  | { type: "template.remove"; templateId: string }
+  | { type: "inspection.start"; homeId: string; kind: Inspection["kind"]; on: string }
+  | { type: "inspection.item"; inspectionId: string; itemId: string; condition?: Condition; note: string; photos: FileRef[] }
+  | { type: "inspection.save"; inspectionId: string; on: string; meters: Partial<Record<Meter, string>>; keys: string; note: string }
+  | { type: "inspection.finish"; inspectionId: string }
+  | { type: "inspection.reopen"; inspectionId: string }
+  | { type: "inspection.remove"; inspectionId: string }
+  | { type: "service.settle"; year: number; costs: ServiceCost[]; advances: { leaseId: string; cents: number }[] }
+  | { type: "service.cancel"; settlementId: string }
+  | { type: "service.refunded"; settlementId: string }
+  | { type: "invoice.fee"; invoiceId: string }
   | { type: "ticket.acknowledge"; ticketId: string }
   | { type: "ticket.offer"; ticketId: string; contractorId: string }
   | { type: "ticket.withdraw"; ticketId: string }
@@ -294,7 +385,7 @@ export type Command =
   | { type: "asset.remove"; homeId: string; assetId: string }
   | { type: "contractor.save"; contractor: Pick<Contractor, "name" | "trades" | "gasCertified" | "roundTheClock" | "hourlyRate" | "email" | "phone"> & { id?: string } }
   | { type: "contractor.archive"; contractorId: string; archived: boolean }
-  | { type: "invoice.create"; residentId: string; rent?: boolean; month: string; due: string; lines: { label: string; cents: number }[] }
+  | { type: "invoice.create"; residentId: string; rent?: boolean; month: string; due: string; lines: { label: string; cents: number; service?: boolean }[] }
   | { type: "lease.save"; lease: Omit<Lease, "id" | "homeId" | "increases"> & { id?: string } }
   | { type: "lease.remove"; leaseId: string }
   | { type: "rent.run"; month: string; leaseIds: string[] }

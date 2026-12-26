@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getMigrations } from "better-auth/db/migration";
-import { initialState } from "@/core/seed";
+import { initialState, NO_RECORDS } from "@/core/seed";
 import type { Role, State } from "@/core/types";
 import { authOptions } from "./auth";
 import { pool, transaction } from "./db/pool";
@@ -20,7 +20,7 @@ export async function migrate(schema: string) {
 export async function createOrg(name: string, email: string, from?: State) {
   const id = randomUUID();
   const seed = initialState();
-  const empty: State = { ...seed, homes: [], residents: [], contractors: [], tickets: [], leases: [], invoices: [], bills: [], entries: [], requests: [], owners: [], statements: [], tasks: [] };
+  const empty: State = { ...seed, ...NO_RECORDS };
   const start: State = from ?? { ...empty, entries: seed.entries, settings: { orgName: name, email, phone: "-", address: "-" } };
   await transaction(async (db) => {
     await db.query("insert into property_manager.orgs (id, settings, seq) values ($1, $2, $3)", [id, JSON.stringify(start.settings), start.seq]);

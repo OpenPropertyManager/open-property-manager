@@ -1,3 +1,5 @@
+import { refundOf } from "./papers";
+import { dayOf } from "./time";
 import type { Invoice, Statement, StatementLine, State } from "./types";
 
 /**
@@ -13,7 +15,7 @@ export const sumOf = (s: Pick<Statement, "lines">, ...kinds: StatementLine["kind
 const homeOfInvoice = (state: Pick<State, "leases" | "residents">, i: Invoice) =>
   state.leases.find((l) => l.id === i.leaseId)?.homeId ?? state.residents.find((r) => r.id === i.residentId)?.homeId;
 
-type Money = Pick<State, "owners" | "homes" | "leases" | "residents" | "invoices" | "bills" | "tickets" | "statements">;
+type Money = Pick<State, "owners" | "homes" | "leases" | "residents" | "invoices" | "bills" | "tickets" | "statements" | "settlements" | "settings">;
 
 /** Everything up to the end of this month that is not on a statement yet. */
 export function draftStatement(state: Money, ownerId: string, month: string): StatementLine[] {
@@ -36,8 +38,13 @@ export function draftStatement(state: Money, ownerId: string, month: string): St
   }
   for (const b of state.bills) {
     const job = state.tickets.find((t) => t.id === b.ticketId);
-    const on = b.at.slice(0, 10);
+    const on = dayOf(b.at, state.settings.timeZone);
     if ((b.status === "approved" || b.status === "paid") && job && homes.has(job.homeId) && now(on) && !settled.has(b.id)) lines.push({ kind: "cost", ref: b.id, homeId: job.homeId, on, label: { k: "stmt.cost", p: { title: job.title, id: b.reference } }, cents: -b.cents });
+  }
+  // Service costs a renter paid too much for go back to the renter.
+  for (const s of state.settlements) {
+    const ref = `refund:${s.id}`;
+    if (s.refundedOn && homes.has(s.homeId) && now(s.refundedOn) && !settled.has(ref)) lines.push({ kind: "correction", ref, homeId: s.homeId, on: s.refundedOn, label: { k: "stmt.refund", p: { year: String(s.year) } }, cents: -refundOf(s) });
   }
   lines.sort((a, b) => a.on!.localeCompare(b.on!));
   // A payment that was undone after it was settled.

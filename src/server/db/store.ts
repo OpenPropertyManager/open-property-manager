@@ -1,19 +1,20 @@
 import type { PoolClient } from "pg";
 import { noticesFor } from "@/core/notices";
-import { STATE_VERSION } from "@/core/seed";
+import { NO_RECORDS, STATE_VERSION } from "@/core/seed";
 import type { Settings, State } from "@/core/types";
 import { WorkflowError } from "@/core/workflow";
 import { queue } from "../mail";
 import { inOrg } from "./pool";
 
-const KINDS = ["homes", "residents", "contractors", "tickets", "leases", "invoices", "bills", "entries", "requests", "owners", "statements", "tasks"] as const;
+const KINDS = Object.keys(NO_RECORDS) as (keyof typeof NO_RECORDS)[];
+type Kind = (typeof KINDS)[number];
 type Loaded = { state: State; rev: number; pos: Map<string, number> };
 
 async function load(db: PoolClient, org: string, lock: boolean): Promise<Loaded> {
   const head = await db.query<{ settings: Settings; seq: number; rev: string }>(`select settings, seq, rev from property_manager.orgs where id = $1 ${lock ? "for update" : ""}`, [org]);
   if (!head.rows[0]) throw new WorkflowError("error.forbidden");
-  const { rows } = await db.query<{ kind: (typeof KINDS)[number]; id: string; pos: string; data: unknown }>("select kind, id, pos, data from property_manager.records where org_id = $1 order by pos", [org]);
-  const lists = Object.fromEntries(KINDS.map((k) => [k, rows.filter((r) => r.kind === k).map((r) => r.data)])) as unknown as Pick<State, (typeof KINDS)[number]>;
+  const { rows } = await db.query<{ kind: Kind; id: string; pos: string; data: unknown }>("select kind, id, pos, data from property_manager.records where org_id = $1 order by pos", [org]);
+  const lists = Object.fromEntries(KINDS.map((k) => [k, rows.filter((r) => r.kind === k).map((r) => r.data)])) as unknown as Pick<State, Kind>;
   return {
     state: { version: STATE_VERSION, seq: head.rows[0].seq, settings: head.rows[0].settings, ...lists },
     rev: Number(head.rows[0].rev),

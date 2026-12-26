@@ -1,9 +1,10 @@
 import { core } from "./core";
 import { office } from "./office";
+import { papers } from "./papers";
 import { ui } from "./ui";
 import type { Lang, Text } from "@/core/types";
 
-const catalog = { ...core, ...ui, ...office };
+const catalog = { ...core, ...ui, ...office, ...papers };
 export type Key = keyof typeof catalog;
 export const isKey = (k: string): k is Key => Object.hasOwn(catalog, k);
 

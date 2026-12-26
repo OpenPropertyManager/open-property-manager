@@ -196,7 +196,7 @@ describe("bank statement", () => {
 describe("visit dates", () => {
   it.each([
     ["2-pm", "2027-01-13T08:00:00Z", "2027-01-13"], ["2-am", "2027-01-13T10:00:00Z", "2027-01-20"], ["3-am", "2027-01-13T10:00:00Z", "2027-01-14"],
-    ["0-am", "2027-01-17T10:00:00Z", "2027-01-18"], ["now", "2027-01-16T23:00:00Z", "2027-01-16"],
+    ["0-am", "2027-01-17T10:00:00Z", "2027-01-18"], ["now", "2027-01-16T23:00:00Z", "2027-01-17"],
   ])("%s seen on %s is %s", (slot, now, day) => expect(nextVisit(slot, now)).toBe(day));
 });
 
@@ -231,7 +231,7 @@ describe("notices", () => {
   });
 
   it("tells renters about invoices and reminders, not about their own payments", () => {
-    expect(noticesFor(start(), run(start(), "2027-02"))).toHaveLength(5);
+    expect(noticesFor(start(), run(start(), "2027-02"))).toHaveLength(6);
     expect(tell(start(), { type: "invoice.remind", invoiceId: "F-2003" }).notices.map(subject)).toEqual(["Reminder: invoice F-2003"]);
     expect(tell(start(), { type: "invoice.paid", invoiceId: "F-2003" }).notices).toEqual([]);
   });

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { say as render } from "@/i18n/catalog";
 import { core } from "@/i18n/core";
 import { office } from "@/i18n/office";
+import { papers } from "@/i18n/papers";
 import { ui } from "@/i18n/ui";
 import { mayRun, viewFor } from "./access";
 import { STARTERS } from "./agent";
@@ -293,7 +294,7 @@ describe("onboarding", () => {
     expect(rows.map((r) => (r.problem ? r.problem.k : "ok"))).toEqual(["ok", "ok", "import.badEmail"]);
     expect(() => run([[manager, { type: "residents.import", rows: rows.map((r) => r.row) }]])).toThrow("error.import");
     const s = run([[manager, { type: "residents.import", rows: rows.slice(0, 2).map((r) => r.row) }]]);
-    expect(s.residents).toHaveLength(8);
+    expect(s.residents).toHaveLength(9);
     expect(s.homes).toHaveLength(9);
   });
 
@@ -367,7 +368,7 @@ describe("access", () => {
 });
 
 describe("translations", () => {
-  const rows = Object.entries({ ...core, ...ui, ...office }) as [string, readonly string[]][];
+  const rows = Object.entries({ ...core, ...ui, ...office, ...papers }) as [string, readonly string[]][];
   it("has a text in every language, with the same placeholders", () => {
     const names = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
     for (const [key, row] of rows) {

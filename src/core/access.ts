@@ -1,3 +1,6 @@
+import { documentsOf } from "./papers";
+import { invoicesOf, rentersOf } from "./rent";
+import { NO_RECORDS } from "./seed";
 import type { Actor, Command, Role, State, Ticket } from "./types";
 
 /**
@@ -7,6 +10,10 @@ import type { Actor, Command, Role, State, Ticket } from "./types";
 
 const ALLOWED: Record<Command["type"], Role> = {
   "ticket.start": "tenant", "ticket.say": "tenant", "ticket.submit": "tenant", "ticket.discard": "tenant", "ticket.verify": "tenant",
+  "document.sign": "tenant", "inspection.sign": "tenant",
+  "document.save": "manager", "document.remove": "manager", "template.save": "manager", "template.remove": "manager",
+  "inspection.start": "manager", "inspection.item": "manager", "inspection.save": "manager", "inspection.finish": "manager", "inspection.reopen": "manager", "inspection.remove": "manager",
+  "service.settle": "manager", "service.cancel": "manager", "service.refunded": "manager", "invoice.fee": "manager",
   "profile.save": "tenant", "onboarding.complete": "tenant", "request.send": "tenant",
   "ticket.acknowledge": "manager", "ticket.offer": "manager", "ticket.withdraw": "manager", "ticket.urgency": "manager",
   "ticket.reply": "manager", "ticket.handback": "manager", "ticket.close": "manager", "ticket.log": "manager", "ticket.confirm": "manager",
@@ -30,7 +37,9 @@ export function mayRun(state: State, actor: Actor, command: Command): boolean {
     if (command.type === "onboarding.complete") return me.status === "invited";
     if (me.status !== "active") return false;
     if (command.type === "ticket.start" && command.invoiceId)
-      return state.invoices.some((i) => i.id === command.invoiceId && i.residentId === actor.id);
+      return invoicesOf(state, actor.id).some((i) => i.id === command.invoiceId);
+    if (command.type === "document.sign") return documentsOf(state, actor.id).some((d) => d.id === command.documentId);
+    if (command.type === "inspection.sign") return state.inspections.some((i) => i.id === command.inspectionId && i.doneAt && i.renterIds.includes(actor.id));
     if ("ticketId" in command) return state.tickets.some((t) => t.id === command.ticketId && t.residentId === actor.id);
     return true;
   }
@@ -52,24 +61,31 @@ function ticketForContractor(t: Ticket): Ticket {
 
 export function viewFor(state: State, actor: Actor): State {
   if (actor.role === "manager") return state;
-  const empty: State = { ...state, homes: [], residents: [], contractors: [], tickets: [], leases: [], invoices: [], bills: [], entries: [], requests: [], owners: [], statements: [], tasks: [] };
+  const empty: State = { ...state, ...NO_RECORDS };
 
   if (actor.role === "tenant") {
     const me = state.residents.find((r) => r.id === actor.id);
     if (!me || me.status === "moved_out" || me.status === "imported") return empty;
     const tickets = state.tickets.filter((t) => t.residentId === me.id).map((t) => ({ ...t, declinedBy: [], estimate: undefined }));
     const names = new Set(tickets.map((t) => t.contractorId));
+    const leases = state.leases.filter((l) => rentersOf(l).includes(me.id));
+    const housemates = new Set(leases.flatMap(rentersOf));
+    const mine = new Set(leases.map((l) => l.id));
     return {
       ...empty,
       homes: state.homes.filter((h) => h.id === me.homeId).map((h) => ({ ...h, ownerId: undefined })),
-      residents: [me],
+      // First the renter, then who else is on the lease: only their names.
+      residents: [me, ...state.residents.filter((r) => r.id !== me.id && housemates.has(r.id)).map((r) => ({ ...r, email: "", phone: "", leaseStart: "" }))],
       // Only the name of whoever is coming: no rates, planning or scores.
       contractors: state.contractors
         .filter((c) => names.has(c.id))
         .map((c) => ({ ...c, base: undefined, email: undefined, phone: undefined, hourlyRate: 0, planned: [], freeSlots: [], visits: 0, firstTimeFixes: 0, ratingSum: 0, ratingCount: 0 })),
       tickets,
-      leases: state.leases.filter((l) => l.residentId === me.id),
-      invoices: state.invoices.filter((i) => i.residentId === me.id),
+      leases,
+      invoices: invoicesOf(state, me.id),
+      documents: documentsOf(state, me.id),
+      inspections: state.inspections.filter((i) => i.doneAt && i.renterIds.includes(me.id)),
+      settlements: state.settlements.filter((s) => mine.has(s.leaseId) && s.year >= Number(me.leaseStart.slice(0, 4))),
       entries: state.entries,
       requests: state.requests.filter((r) => r.residentId === me.id),
     };
@@ -82,7 +98,7 @@ export function viewFor(state: State, actor: Actor): State {
     const ids = new Set(homes.map((h) => h.id));
     const leases = state.leases.filter((l) => ids.has(l.homeId));
     const mine = new Set(leases.map((l) => l.id));
-    const renters = new Set([...leases.map((l) => l.residentId), ...state.residents.filter((r) => ids.has(r.homeId)).map((r) => r.id)]);
+    const renters = new Set([...leases.flatMap(rentersOf), ...state.residents.filter((r) => ids.has(r.homeId)).map((r) => r.id)]);
     return {
       ...empty,
       owners: [me],
@@ -109,3 +125,7 @@ export function viewFor(state: State, actor: Actor): State {
     bills: state.bills.filter((b) => b.contractorId === actor.id),
   };
 }
+
+/** Files this person may open: the ones attached to something they can see. */
+export const fileIds = (view: Pick<State, "documents" | "inspections">) =>
+  new Set([...view.documents.flatMap((d) => (d.file ? [d.file.id] : [])), ...view.inspections.flatMap((i) => i.items.flatMap((x) => x.photos.map((p) => p.id)))]);

@@ -1,3 +1,4 @@
+import { addDays, dayOf, hourOf } from "./time";
 import type { Home, Msg, Room, Slot, Text, Ticket } from "./types";
 
 /** Lowercase, without accents or the Turkish dotless i, so one pattern matches every spelling. */
@@ -16,14 +17,14 @@ const DAY = ["day.0", "day.1", "day.2", "day.3", "day.4"] as const;
 export const dayText = (day: number): Msg => ({ k: DAY[day] ?? "day.0" });
 
 /** The first day this weekly time comes round again. A time that already started today is next week. */
-export function nextVisit(slotId: string, now: string): string {
-  if (slotId === NOW.id) return now.slice(0, 10);
+export function nextVisit(slotId: string, now: string, zone?: string): string {
+  const day = dayOf(now, zone);
+  if (slotId === NOW.id) return day;
   const slot = SLOTS.find((s) => s.id === slotId)!;
-  const from = new Date(now);
-  const today = (from.getUTCDay() + 6) % 7; // Monday is 0
+  const today = (new Date(day).getUTCDay() + 6) % 7; // Monday is 0
   let days = (slot.day - today + 7) % 7;
-  if (days === 0 && from.getUTCHours() >= (slot.part === "am" ? 7 : 11)) days = 7;
-  return new Date(from.getTime() + days * 864e5).toISOString().slice(0, 10);
+  if (days === 0 && hourOf(now, zone) >= (slot.part === "am" ? 9 : 13)) days = 7;
+  return addDays(day, days);
 }
 
 export function slotText(id?: string, on?: string): Text {

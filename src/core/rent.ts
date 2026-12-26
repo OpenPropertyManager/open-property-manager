@@ -1,6 +1,7 @@
 import { parseCsv, readAmount, validDate } from "./csv";
 import { fold, invoiceTotal } from "./text";
-import type { Invoice, InvoiceLine, Lease, Msg, PaymentRow, State } from "./types";
+import { dayOf } from "./time";
+import type { Invoice, InvoiceLine, Lease, Msg, PaymentRow, Settings, State } from "./types";
 
 /** Leases, monthly charges, payments and matching them to a bank statement. Pure functions, like the rest of the core. */
 
@@ -10,9 +11,29 @@ export function leaseStatus(l: Pick<Lease, "start" | "end">, today: string): Lea
   return l.start > today ? "upcoming" : "active";
 }
 
+/** Everyone on the lease, the main renter first. */
+export const rentersOf = (l: Pick<Lease, "residentId" | "coIds">) => [l.residentId, ...(l.coIds ?? [])];
+/** Invoices of a renter, also the ones in the name of someone they rent with, since they moved in. */
+export function invoicesOf(state: Pick<State, "invoices" | "leases" | "residents">, residentId: string): Invoice[] {
+  const since = state.residents.find((r) => r.id === residentId)?.leaseStart.slice(0, 7) ?? "";
+  const shared = new Set(state.leases.filter((l) => rentersOf(l).includes(residentId)).map((l) => l.id));
+  return state.invoices.filter((i) => i.residentId === residentId || (i.leaseId && shared.has(i.leaseId) && i.month >= since));
+}
+/** The rent of a month, not a settlement of service costs. */
+const isRent = (i: Invoice) => !i.kind && i.status !== "cancelled";
+
+/** May a fee for paying late be added? Only once, after a reminder and the days that were given. */
+export function lateFeeFor(settings: Settings, i: Invoice, now: string): number {
+  const fee = settings.lateFeeCents ?? 0;
+  const first = i.remindedAt[0];
+  if (!fee || !first || !isOverdue(i, dayOf(now, settings.timeZone)) || i.lines.some(isLateFee)) return 0;
+  return Date.parse(now) - Date.parse(first) >= (settings.lateFeeDays ?? 14) * 864e5 ? fee : 0;
+}
+const isLateFee = (l: InvoiceLine) => typeof l.label !== "string" && l.label.k === "line.late";
+
 export const paidCents = (i: Pick<Invoice, "payments">) => (i.payments ?? []).reduce((sum, p) => sum + p.cents, 0);
 /** What is still owed. Below zero when a correction came after the payment. */
-export const balanceOf = (i: Invoice) => (i.status === "cancelled" ? 0 : i.status === "paid" && !i.payments ? 0 : invoiceTotal(i) - paidCents(i));
+export const balanceOf = (i: Invoice) => (i.status === "cancelled" ? 0 - paidCents(i) : i.status === "paid" && !i.payments ? 0 : invoiceTotal(i) - paidCents(i));
 export const isOverdue = (i: Invoice, today: string) => i.status === "open" && i.due < today;
 
 const daysIn = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
@@ -36,7 +57,7 @@ export function increaseChecks(state: Pick<State, "leases" | "invoices">, from: 
     const now = rentAt(lease, month);
     const last = lease.increases?.at(-1);
     const blocked: Msg | undefined = last && last.from >= from ? { k: "raise.planned", p: { date: `#date:${last.from}` } }
-      : state.invoices.some((i) => i.leaseId === lease.id && i.month >= month && i.status !== "cancelled") ? { k: "raise.charged" } : undefined;
+      : state.invoices.some((i) => i.leaseId === lease.id && i.month >= month && isRent(i)) ? { k: "raise.charged" } : undefined;
     // Raising the rent more than once a year is not allowed in many places, so nobody does it by accident.
     const since = last?.from ?? lease.start;
     const warning: Msg | undefined = since > yearBefore ? { k: last ? "raise.recent" : "raise.new", p: { date: `#date:${since}` } } : undefined;
@@ -57,7 +78,7 @@ export function chargeFor(lease: Lease, month: string): Charge | null {
   const label = (k: "line.rent" | "line.service"): Msg => (days === of ? { k } : { k: "line.days", p: { line: { k }, days, of } });
   const lines = [
     { label: label("line.rent"), cents: part(rentAt(lease, month)) },
-    { label: label("line.service"), cents: part(lease.serviceCents) },
+    { label: label("line.service"), cents: part(lease.serviceCents), service: true },
   ].filter((l) => l.cents > 0);
   // Someone who moves in on the 20th cannot pay by the 1st.
   const due = `${month}-${String(Math.max(lease.dueDay, from)).padStart(2, "0")}`;
@@ -67,7 +88,7 @@ export function chargeFor(lease: Lease, month: string): Charge | null {
 /** Charges that do not exist yet. Running a month twice never charges anyone twice. */
 export function openCharges(state: Pick<State, "leases" | "invoices">, month: string): Charge[] {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return [];
-  const made = state.invoices.filter((i) => i.month === month && i.status !== "cancelled");
+  const made = state.invoices.filter((i) => i.month === month && isRent(i));
   // Rent that was typed in by hand counts too, also from before there was a lease.
   return state.leases.filter((l) => !made.some((i) => i.leaseId === l.id || (i.rent && !i.leaseId && i.residentId === l.residentId))).flatMap((l) => chargeFor(l, month) ?? []);
 }
@@ -216,7 +237,7 @@ export type Match = { line: BankLine; parts: { invoiceId: string; cents: number 
  * and the exact amount fit. Everything else is a
  * suggestion for a person to confirm.
  */
-export function matchPayments(state: Pick<State, "invoices" | "residents">, lines: BankLine[]): Match[] {
+export function matchPayments(state: Pick<State, "invoices" | "residents" | "leases">, lines: BankLine[]): Match[] {
   const used = new Set(state.invoices.flatMap((i) => (i.payments ?? []).map((p) => p.bankId)));
   /** Accounts that paid for exactly one renter before. */
   const accounts = new Map<string, string | null>();
@@ -238,7 +259,8 @@ export function matchPayments(state: Pick<State, "invoices" | "residents">, line
     const known = line.iban && accounts.get(line.iban);
     const payers = known ? state.residents.filter((r) => r.id === known) : state.residents.filter((r) => { const parts = fold(r.name).split(/[^a-z0-9]+/).filter((w) => w.length > 1); return parts.length > 1 && parts.every((w) => words.has(w)); });
     if (payers.length === 1) {
-      const mine = free.filter((i) => i.residentId === payers[0].id);
+      const ids = new Set(invoicesOf(state, payers[0].id).map((i) => i.id));
+      const mine = free.filter((i) => ids.has(i.id));
       const exact = mine.filter((i) => left.get(i.id) === line.cents);
       if (exact[0]) return found([{ invoiceId: exact[0].id, cents: line.cents }], true, { k: known ? "match.account" : "match.nameAmount" });
       const all = mine.reduce((s, i) => s + left.get(i.id)!, 0);

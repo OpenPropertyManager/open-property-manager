@@ -1,5 +1,6 @@
 import { statementsDue } from "./owners";
-import { leaseStatus, monthTotals } from "./rent";
+import { refundOf } from "./papers";
+import { leaseStatus, monthTotals, rentersOf } from "./rent";
 import type { Repeat, State } from "./types";
 
 /** When a repeating task comes back: the first time after today, on the same day of the month where possible. */
@@ -36,9 +37,12 @@ export function overview(state: State, today: string) {
     unpaidBills: state.bills.filter((b) => b.status === "approved").length,
     bills: state.bills.filter((b) => b.status === "review").length,
     ending: active.filter((l) => l.end && l.end <= soon).length,
-    withoutLease: state.residents.filter((r) => r.status !== "moved_out" && !state.leases.some((l) => l.residentId === r.id && leaseStatus(l, today) !== "ended")).length,
+    withoutLease: state.residents.filter((r) => r.status !== "moved_out" && !state.leases.some((l) => rentersOf(l).includes(r.id) && leaseStatus(l, today) !== "ended")).length,
     requests: state.requests.filter((r) => !r.resolved).length,
     tasks: state.tasks.filter((t) => !t.done && t.due <= plus(7)).length,
+    expiring: state.documents.filter((d) => d.expires && d.expires <= plus(60)).length,
+    inspections: state.inspections.filter((i) => !i.doneAt).length,
+    refunds: state.settlements.filter((s) => refundOf(s) > 0 && !s.refundedOn).length,
     statements: statementsDue(state, today).length,
   };
 }

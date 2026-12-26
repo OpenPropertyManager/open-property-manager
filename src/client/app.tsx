@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import type { Actor, Command, Lang, State, Text } from "@/core/types";
-import { initialState } from "@/core/seed";
+import { initialState, NO_RECORDS } from "@/core/seed";
 import { WorkflowError } from "@/core/workflow";
 import { formatAgo, formatDate, formatMoney, formatMonth, formatTime, say, type Key } from "@/i18n/catalog";
 import { STATIC_DEMO } from "@/lib/project";
@@ -106,7 +106,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       putLive(await call<Live>("/api/state"));
       setActor(s.actor);
     } else {
-      put({ ...initialState(new Date(0)), homes: [], residents: [], contractors: [], tickets: [], leases: [], invoices: [], bills: [], entries: [], requests: [], owners: [], statements: [], tasks: [] });
+      put({ ...initialState(new Date(0)), ...NO_RECORDS });
       setActor(NOBODY);
     }
     setSession(s);

@@ -1,5 +1,6 @@
 import { slotText } from "./text";
-import type { Msg, Role, State } from "./types";
+import { rentersOf } from "./rent";
+import type { Invoice, Msg, Role, State } from "./types";
 
 /**
  * Who should hear about a change. Compares the data before and after a command,
@@ -19,6 +20,10 @@ export type Notice = {
 export function noticesFor(before: State, after: State): Notice[] {
   const notices: Notice[] = [];
   const homeOf = (id: string) => { const h = after.homes.find((x) => x.id === id); return h ? `${h.street} ${h.number}` : ""; };
+
+  const tenants = (ids: string[]) => ids.map((id) => ({ role: "tenant" as const, id }));
+  /** Everyone who has to know about an invoice. */
+  const payers = (i: Invoice) => { const lease = after.leases.find((l) => l.id === i.leaseId); return tenants(lease ? [...new Set([i.residentId, ...rentersOf(lease)])] : [i.residentId]); };
 
   if (before.tickets !== after.tickets) {
     const old = new Map(before.tickets.map((t) => [t.id, t]));
@@ -63,11 +68,11 @@ export function noticesFor(before: State, after: State): Notice[] {
     for (const i of after.invoices) {
       const was = old.get(i.id);
       if (was === i) continue;
-      const to = { role: "tenant" as const, id: i.residentId };
       const p = { id: i.id, due: `#date:${i.due}` };
       const path = "/dashboard/invoices";
-      if (!was) notices.push({ to, path, subject: { k: "mail.invoice", p }, body: { k: "mail.invoiceText", p } });
+      for (const to of payers(i)) if (!was) notices.push({ to, path, subject: { k: "mail.invoice", p }, body: { k: "mail.invoiceText", p } });
       else if (i.status === "cancelled" && was.status !== "cancelled") notices.push({ to, path, subject: { k: "mail.invoiceOff", p }, body: { k: "mail.invoiceOffText", p } });
+      else if (i.lines.length > was.lines.length && i.lines.some((l) => typeof l.label !== "string" && l.label.k === "line.late") && !was.lines.some((l) => typeof l.label !== "string" && l.label.k === "line.late")) notices.push({ to, path, subject: { k: "mail.fee", p }, body: { k: "mail.feeText", p } });
       else if (i.remindedAt.length > was.remindedAt.length) notices.push({ to, path, subject: { k: "mail.reminder", p }, body: { k: "mail.reminderText", p } });
     }
   }
@@ -79,15 +84,45 @@ export function noticesFor(before: State, after: State): Notice[] {
       if (!was || was === l) continue;
       const last = l.increases?.at(-1);
       const before = was.increases?.at(-1);
-      const to = { role: "tenant" as const, id: l.residentId };
       const path = "/dashboard/invoices";
-      if (last && (l.increases!.length > (was.increases?.length ?? 0))) {
+      for (const to of tenants(rentersOf(l))) if (last && (l.increases!.length > (was.increases?.length ?? 0))) {
         const p = { date: `#date:${last.from}`, rent: `#eur:${last.rentCents}`, old: `#eur:${l.increases!.at(-2)?.rentCents ?? l.rentCents}` };
         notices.push({ to, path, subject: { k: "mail.raise", p }, body: { k: "mail.raiseText", p } });
       } else if (before && (l.increases?.length ?? 0) < was.increases!.length && l.rentCents === was.rentCents) {
         const p = { date: `#date:${before.from}` };
         notices.push({ to, path, subject: { k: "mail.raiseOff", p }, body: { k: "mail.raiseOffText", p } });
       }
+    }
+  }
+
+  // Papers: shared for the first time, to sign, signed, or ready to read.
+  if (before.documents !== after.documents) {
+    const old = new Map(before.documents.map((d) => [d.id, d]));
+    for (const d of after.documents) {
+      const was = old.get(d.id);
+      if (was === d) continue;
+      const p = { name: d.name };
+      const signed = (d.signatures?.length ?? 0) > (was?.signatures?.length ?? 0);
+      if (signed) notices.push({ to: { role: "manager" }, path: `/dashboard/admin/documents/view?id=${d.id}`, subject: { k: "mail.signed", p }, body: { k: "mail.signedText", p } });
+      else if (d.shared && d.residentId && (!was?.shared || (d.signers && !was.signers))) for (const to of tenants(d.signers ?? [d.residentId])) notices.push({ to, path: `/dashboard/documents/view?id=${d.id}`, subject: { k: d.signers ? "mail.sign" : "mail.document", p }, body: { k: d.signers ? "mail.signText" : "mail.documentText", p } });
+    }
+  }
+  if (before.inspections !== after.inspections) {
+    const old = new Map(before.inspections.map((i) => [i.id, i]));
+    for (const i of after.inspections) {
+      const was = old.get(i.id);
+      const p = { address: homeOf(i.homeId) };
+      if (i.doneAt && !was?.doneAt) for (const to of tenants(i.renterIds)) notices.push({ to, path: `/dashboard/documents/inspection?id=${i.id}`, subject: { k: "mail.inspection", p }, body: { k: "mail.inspectionText", p } });
+      else if (was && i.signatures.length > was.signatures.length) notices.push({ to: { role: "manager" }, path: `/dashboard/admin/inspections/view?id=${i.id}`, subject: { k: "mail.inspected", p }, body: { k: "mail.inspectedText", p } });
+    }
+  }
+  if (after.settlements.length > before.settlements.length) {
+    const old = new Set(before.settlements.map((s) => s.id));
+    // Who has to pay extra already hears about the invoice.
+    for (const s of after.settlements) if (!old.has(s.id) && !s.invoiceId) {
+      const lease = after.leases.find((l) => l.id === s.leaseId);
+      const p = { year: String(s.year) };
+      for (const to of tenants(lease ? rentersOf(lease) : [])) notices.push({ to, path: `/dashboard/documents/service?id=${s.id}`, subject: { k: "mail.service", p }, body: { k: "mail.serviceText", p } });
     }
   }
 
