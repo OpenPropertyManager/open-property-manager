@@ -180,7 +180,7 @@ describe("after moving out", () => {
   const gone = () => go(start(), manager, { type: "resident.moveOut", residentId: "r1" });
   it("keeps a renter's own invoices and papers, and nothing about the home", () => {
     const v = viewFor(gone(), noor);
-    expect(v.invoices.map((i) => i.id).sort()).toEqual(["F-1901", "F-2001"]);
+    expect(v.invoices.map((i) => i.id).sort()).toEqual(["F-1501", "F-1601", "F-1701", "F-1801", "F-1901", "F-2001"]);
     expect(v.homes[0]).toMatchObject({ assets: [], rooms: [], planImage: undefined });
     expect(v.documents.every((d) => d.residentId === "r1" || d.signers?.includes("r1"))).toBe(true);
     expect(v.invoices.flatMap((i) => i.payments ?? []).every((p) => !p.iban && !p.bankId)).toBe(true);

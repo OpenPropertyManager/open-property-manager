@@ -71,8 +71,8 @@ export default function ResidentsPage() {
       <PageHeader title={t("res.title")} subtitle={t("res.subtitle")}><Button variant="outline" onClick={() => setEditing("new")}><Plus />{t("res.add")}</Button><Button onClick={() => setImporting(true)}><Import />{t("res.import")}</Button></PageHeader>
       <div className="grid grid-cols-2 gap-4 max-md:gap-2 @3xl/main:grid-cols-3 @max-3xl/main:[&>*:nth-child(3)]:col-span-2">
         <StatCard title={t("res.total")} value={current.length} sub={t("res.totalSub")} icon={Users} />
-        <StatCard title={t("res.active")} value={current.filter((r) => r.status === "active").length} sub={t("res.activeSub")} icon={UserCheck} tone="text-green-500" />
-        <StatCard title={t("res.pending")} value={current.filter((r) => r.status !== "active").length} sub={t("res.pendingSub")} icon={UserPlus} tone="text-yellow-500" />
+        <StatCard title={t("res.active")} value={current.filter((r) => r.status === "active").length} sub={t("res.activeSub")} icon={UserCheck} tone="green" />
+        <StatCard title={t("res.pending")} value={current.filter((r) => r.status !== "active").length} sub={t("res.pendingSub")} icon={UserPlus} tone="yellow" />
       </div>
       <Card>
         <CardHeader className="flex flex-wrap items-center gap-3"><SearchInput value={query} onChange={setQuery} label={t("res.search")} />{waiting.length > 1 && (session?.mode === "demo" || session?.mail) && <Button variant="outline" disabled={busy} onClick={inviteAll}><Mail />{t("res.inviteAll")} ({waiting.length})</Button>}</CardHeader>

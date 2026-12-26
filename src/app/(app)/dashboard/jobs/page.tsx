@@ -105,7 +105,7 @@ export default function JobsPage() {
       <PageHeader title={t("jobs.title")} subtitle={`${me.name} · ${t("jobs.subtitle")}`} />
       <div className="grid grid-cols-2 gap-4 max-md:gap-2">
         <StatCard title={t("jobs.record")} value={me.visits ? `${Math.round((me.firstTimeFixes / me.visits) * 100)}%` : "–"} sub={t("jobs.recordSub", { n: me.visits })} icon={Target} />
-        <StatCard title={t("jobs.rating")} value={rating ? rating.toFixed(1) : "–"} sub={t("jobs.ratingSub", { n: me.ratingCount })} icon={Star} tone="text-yellow-500" />
+        <StatCard title={t("jobs.rating")} value={rating ? rating.toFixed(1) : "–"} sub={t("jobs.ratingSub", { n: me.ratingCount })} icon={Star} tone="yellow" />
       </div>
       {jobs.length === 0 && <Empty>{t("jobs.empty")}</Empty>}
       {jobs.map((j) => <JobCard key={`${j.id}-${j.status}-${j.reopened}`} job={j} me={me} />)}

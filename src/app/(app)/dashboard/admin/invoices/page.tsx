@@ -146,10 +146,10 @@ function AdminInvoices({ search }: { search: string }) {
     <div className="space-y-6">
       <PageHeader title={t("ainv.title")} subtitle={t("ainv.subtitle")}><Button variant="outline" onClick={() => setDialog("new")}><Plus />{t("ainv.new")}</Button><Button variant="outline" onClick={() => setDialog("ledger")}><Download />{t("ledger.open")}</Button><Button variant="outline" onClick={() => setDialog("bank")}><FileSpreadsheet />{t("bank.open")}</Button><Button onClick={() => setDialog("run")}><CalendarPlus />{t("run.open")}</Button></PageHeader>
       <div className="grid grid-cols-2 gap-4 max-md:gap-2 @3xl/main:grid-cols-4">
-        <StatCard title={t("ainv.received")} value={money(totals.received)} sub={t("ainv.receivedSub", { amount: money(totals.charged), month: month(today.slice(0, 7)) })} icon={HandCoins} tone="text-green-500" />
+        <StatCard title={t("ainv.received")} value={money(totals.received)} sub={t("ainv.receivedSub", { amount: money(totals.charged), month: month(today.slice(0, 7)) })} icon={HandCoins} tone="green" />
         <StatCard title={t("ainv.openAmount")} value={money(totals.outstanding)} sub={month(today.slice(0, 7))} icon={Receipt} />
-        <StatCard title={t("ainv.overdue")} value={money(totals.overdue)} sub={t("ainv.overdueSub", { n: totals.late })} icon={Clock} tone="text-red-500" />
-        <StatCard title={t("ainv.waiting")} value={questions + review.length} sub={t("ainv.waitingSub", { q: questions, b: review.length })} icon={questions ? CircleHelp : Wrench} tone="text-yellow-500" />
+        <StatCard title={t("ainv.overdue")} value={money(totals.overdue)} sub={t("ainv.overdueSub", { n: totals.late })} icon={Clock} tone="red" />
+        <StatCard title={t("ainv.waiting")} value={questions + review.length} sub={t("ainv.waitingSub", { q: questions, b: review.length })} icon={questions ? CircleHelp : Wrench} tone="yellow" />
       </div>
       <Tabs defaultValue="rent">
         <TabsList><TabsTrigger value="rent">{t("ainv.rent")} ({invoices.length})</TabsTrigger><TabsTrigger value="bills">{t("ainv.bills")} ({bills.length})</TabsTrigger><TabsTrigger value="service">{t("svc.title")}</TabsTrigger></TabsList>

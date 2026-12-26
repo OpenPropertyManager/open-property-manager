@@ -51,15 +51,15 @@ function RenterDetails({ id }: { id: string }) {
 
   return (
     <div className="space-y-6">
-      <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={PATHS.admin.residents}><ArrowLeft />{t("renter.back")}</Link></Button>
+      <Button asChild variant="ghost" size="sm" className="-ml-2 lg:hidden"><Link href={PATHS.admin.residents}><ArrowLeft />{t("renter.back")}</Link></Button>
       <PageHeader title={renter.name} subtitle={[t(`resStatus.${renter.status}`), renter.leavingOn && t("res.leaves", { date: date(renter.leavingOn) })].filter(Boolean).join(" · ")}>
         {here && home && <Button onClick={() => setDialog("repair")}><Wrench />{t("log.title")}</Button>}
         {here && <Button variant="outline" onClick={() => setDialog("edit")}><Pencil />{t("common.edit")}</Button>}
         {renter.status === "active" && <Button variant="outline" onClick={() => setDialog("leave")}>{t("res.moveOut")}</Button>}
       </PageHeader>
       <div className="grid grid-cols-2 gap-4 max-md:gap-2 @3xl/main:grid-cols-3 @max-3xl/main:[&>*:nth-child(3)]:col-span-2">
-        <StatCard title={t("renter.toPay")} value={money(sum(invoices))} sub={late > 0 ? t("renter.lateSub", { amount: money(late) }) : t("renter.nothingLate")} icon={HandCoins} tone={late > 0 ? "text-red-500" : "text-green-500"} />
-        <StatCard title={t("over.repairs")} value={tickets.filter((x) => x.trade && isOpen(x)).length} sub={t("renter.openRepairs", { n: tickets.filter((x) => x.trade).length })} icon={Wrench} tone="text-yellow-500" />
+        <StatCard title={t("renter.toPay")} value={money(sum(invoices))} sub={late > 0 ? t("renter.lateSub", { amount: money(late) }) : t("renter.nothingLate")} icon={HandCoins} tone={late > 0 ? "red" : "green"} />
+        <StatCard title={t("over.repairs")} value={tickets.filter((x) => x.trade && isOpen(x)).length} sub={t("renter.openRepairs", { n: tickets.filter((x) => x.trade).length })} icon={Wrench} tone="yellow" />
         <StatCard title={t("lease.perMonth")} value={lease ? money(rentAt(lease, today) + lease.serviceCents) : "–"} sub={lease ? `${date(lease.start)} – ${lease.end ? date(lease.end) : t("lease.open")}` : t("renter.noLease")} icon={KeyRound} />
       </div>
       <div className="grid items-start gap-6 @4xl/main:grid-cols-2">

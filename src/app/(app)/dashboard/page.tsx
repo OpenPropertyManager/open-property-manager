@@ -36,8 +36,8 @@ export default function DashboardPage() {
 
         <div className="mb-8 grid grid-cols-2 gap-3 max-md:order-last max-md:mt-6 max-md:mb-0 max-md:gap-2">
           {actions.map(({ href, icon: Icon, label }) => (
-            <Button key={href} asChild size="lg" variant="secondary" className="h-auto min-h-12 w-full justify-start gap-3 p-4 text-left whitespace-normal shadow-sm transition-shadow hover:shadow-md max-lg:h-auto max-lg:min-h-14 max-md:p-3">
-              <Link href={href}><Icon className="opacity-80" />{label}</Link>
+            <Button key={href} asChild size="lg" variant="outline" className="h-auto min-h-12 w-full justify-start gap-3 p-3.5 text-left whitespace-normal transition-colors hover:border-primary max-lg:h-auto max-lg:min-h-14 max-md:p-3">
+              <Link href={href}><span className="tile tint-blue"><Icon className="size-4.5" /></span>{label}</Link>
             </Button>
           ))}
         </div>

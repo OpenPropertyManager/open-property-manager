@@ -14,7 +14,7 @@ import { ratingOf, slotText } from "@/core/text";
 import type { Home, Ticket } from "@/core/types";
 import { cn } from "@/lib/utils";
 
-const COLOR: Record<Factor, string> = { travel: "bg-[#003f5c] dark:bg-[#48cae4]", nearby: "bg-[#2a9d8f]", availability: "bg-[#5b8ff9]", quality: "bg-[#e9a23b]", price: "bg-[#8a6bb1]" };
+const COLOR: Record<Factor, string> = { travel: "bg-[#2159d9] dark:bg-[#48cae4]", nearby: "bg-[#2a9d8f]", availability: "bg-[#5b8ff9]", quality: "bg-[#e9a23b]", price: "bg-[#8a6bb1]" };
 
 function CandidateCard({ c, used, max, badge, active, onSelect }: { c: Candidate; used: Factor[]; max: Record<Factor, number>; badge?: string; active: boolean; onSelect: () => void }) {
   const { t, say } = useApp();

@@ -3,6 +3,7 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import { ThemeProvider } from "next-themes";
 import { AppProvider } from "@/client/app";
+import { LOOK_SCRIPT } from "@/lib/look-script";
 import { Toaster } from "@/components/ui/sonner";
 import "../globals.css";
 
@@ -18,14 +19,15 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = {
   viewportFit: "cover",
-  themeColor: "#ffffff",
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#121a2c" }],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased`}>
-        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
+        <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <AppProvider>{children}</AppProvider>
           <Toaster />
         </ThemeProvider>

@@ -72,7 +72,7 @@ function HomeDetails({ homeId }: { homeId: string }) {
 
   return (
     <div className="space-y-6">
-      <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={PATHS.admin.homes}><ArrowLeft />{t("homes.back")}</Link></Button>
+      <Button asChild variant="ghost" size="sm" className="-ml-2 lg:hidden"><Link href={PATHS.admin.homes}><ArrowLeft />{t("homes.back")}</Link></Button>
       <PageHeader title={addressOf(home)} subtitle={`${home.postalCode} ${home.city} · ${people.length ? people.map((p) => p.name).join(", ") : t("homes.vacant")}`}>
         <Button onClick={() => setDialog("repair")}><Wrench />{t("log.title")}</Button><Button variant="outline" onClick={() => setDialog("address")}><Pencil />{t("homes.editAddress")}</Button>{!used && <Button variant="outline" onClick={() => setDialog("remove")}><Trash2 />{t("common.remove")}</Button>}
       </PageHeader>

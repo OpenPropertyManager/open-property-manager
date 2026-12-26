@@ -44,13 +44,13 @@ function Statement({ id }: { id: string }) {
   if (!s) return <Empty>{t("error.notFound")}</Empty>;
   const { settings } = state;
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
+    <div className="mx-auto w-full max-w-3xl space-y-6 sheet">
       <div className="flex flex-wrap justify-between gap-2 print:hidden">
-        <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={actor.role === "owner" ? HOME_OF.owner : PATHS.admin.owners}><ArrowLeft />{t("stmt.back")}</Link></Button>
+        <Button asChild variant="ghost" size="sm" className="-ml-2 lg:hidden"><Link href={actor.role === "owner" ? HOME_OF.owner : PATHS.admin.owners}><ArrowLeft />{t("stmt.back")}</Link></Button>
         <Button variant="outline" onClick={() => window.print()}><Printer />{t("stmt.print")}</Button>
       </div>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div><h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("stmt.one", { month: month(s.month) })}</h1><p className="text-muted-foreground">{state.owners.find((o) => o.id === s.ownerId)?.name} · {s.id} · {t("stmt.at", { date: date(s.at) })}</p></div>
+        <div><h1 className="text-2xl font-bold tracking-tight">{t("stmt.one", { month: month(s.month) })}</h1><p className="text-muted-foreground">{state.owners.find((o) => o.id === s.ownerId)?.name} · {s.id} · {t("stmt.at", { date: date(s.at) })}</p></div>
         <address className="text-sm text-muted-foreground not-italic"><span className="font-medium text-foreground">{settings.orgName}</span><br />{settings.address}<br />{settings.email}</address>
       </div>
       <StatementLines lines={s.lines} />

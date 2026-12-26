@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Brain, Clock, MapPin, MessageSquare, Send, TriangleAlert, User } from "lucide-react";
+import { ArrowLeft, Brain, Clock, MapPin, MessageSquare, Send, TriangleAlert, User, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "@/client/app";
@@ -118,16 +118,17 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
   if (!ticket || !home) return <Empty>{t("detail.notFound")}<div className="mt-4"><Button asChild><Link href={PATHS.admin.tickets}>{t("detail.back")}</Link></Button></div></Empty>;
   const room = roomOf(home, ticket.roomId);
   const now = new Date().toISOString();
+  const Icon = ticket.trade ? Wrench : MessageSquare;
   const stall = stalled(ticket, now, state.settings.timeZone);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-1">
-          <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={PATHS.admin.tickets}><ArrowLeft />{t("detail.back")}</Link></Button>
-          <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{say(ticket.title)}</h1>
+      <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2 self-start lg:hidden"><Link href={PATHS.admin.tickets}><ArrowLeft />{t("detail.back")}</Link></Button>
+      <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs max-md:p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 items-center gap-4"><span className="tile tint-blue size-12! max-md:hidden"><Icon aria-hidden className="size-6" /></span><div className="min-w-0 space-y-1.5">
+          <h1 className="text-2xl font-bold tracking-tight">{say(ticket.title)}</h1>
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">{ticket.id}<StatusBadge ticket={ticket} />{ticket.trade && <UrgencyBadge urgency={ticket.urgency} />}{ticket.reopened > 0 && <span className="font-medium text-destructive">{t("detail.reopened", { n: ticket.reopened })}</span>}</p>
-        </div>
+        </div></div>
         {ticket.status !== "closed" && (
           <div className="flex flex-wrap items-center gap-2">
             {ticket.status === "awaiting_approval" && ticket.trade && ticket.acknowledged && (
@@ -195,8 +196,8 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
         <Card>
           <CardHeader><CardTitle>{t("detail.history")}</CardTitle></CardHeader>
           <CardContent>
-            <ol className="space-y-3 border-l-2 pl-4 text-sm">
-              {ticket.events.map((e, i) => <li key={i}><span className="font-medium">{t(`role.${e.by}`)}</span>: {say(e.text)}<span className="block text-xs text-muted-foreground">{time(e.at)}</span></li>)}
+            <ol className="ml-1.5 border-l-2 text-sm">
+              {ticket.events.map((e, i) => <li key={i} className="relative pb-5 pl-5 last:pb-0 before:absolute before:top-1 before:-left-[0.4375rem] before:size-3 before:rounded-full before:border-2 before:border-card before:bg-primary"><span className="font-medium">{t(`role.${e.by}`)}</span>: {say(e.text)}<span className="block text-xs text-muted-foreground">{time(e.at)}</span></li>)}
             </ol>
           </CardContent>
         </Card>

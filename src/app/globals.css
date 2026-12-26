@@ -1,92 +1,120 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));
 
+/* The accent: a strong step for buttons and text on light pages, a light step for dark pages.
+   Every step has at least 4.5:1 contrast with white, the page and its own tint. */
+:root { --strong: #2159d9; --soft: #7ba7ff; }
+[data-accent="indigo"] { --strong: #4f46d8; --soft: #a3a0ff; }
+[data-accent="violet"] { --strong: #7a35d6; --soft: #c09bff; }
+[data-accent="ocean"] { --strong: #0b6386; --soft: #5cc6ea; }
+[data-accent="teal"] { --strong: #0b7068; --soft: #4fd0c0; }
+[data-accent="green"] { --strong: #16743a; --soft: #5fd38a; }
+[data-accent="orange"] { --strong: #b3430b; --soft: #ffa066; }
+[data-accent="pink"] { --strong: #c01c63; --soft: #ff8fbb; }
+
 :root {
-  --background: #f0f4f8; /* Soft blue-gray background */
-  --foreground: #0f172a;
+  --background: #f5f7fb;
+  --foreground: #131c2e;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #131c2e;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  
-  --primary: #003f5c; /* Deep Ocean */
+  --popover-foreground: #131c2e;
+  --primary: var(--strong);
   --primary-foreground: #ffffff;
-  
-  --secondary: #2f4b7c; /* Muted Ocean */
-  --secondary-foreground: #ffffff;
-  
-  --muted: #e2e8f0;
-  --muted-foreground: #55657c; /* darker than the first design, for readable contrast */
-  
-  --accent: #e0f2f1; /* Shallow Waters */
-  --accent-foreground: #003f5c;
-  
-  --success: #1c7f73; /* Seaweed Green */
+  --secondary: #e9eef6;
+  --secondary-foreground: #131c2e;
+  --muted: #eaeff6;
+  --muted-foreground: #55657c;
+  --accent: color-mix(in srgb, var(--primary) 8%, var(--card));
+  --accent-foreground: var(--primary);
+  --success: #15803d;
   --success-foreground: #ffffff;
-  
-  --destructive: #d12c3a;
+  --destructive: #cf2436;
   --destructive-foreground: #ffffff;
-  
-  --border: #cbd5e1;
-  --input: #cbd5e1;
-  --ring: #003f5c;
-  
-  --radius: 0.5rem;
-  
-  --sidebar: #ffffff; /* Crisp white sidebar */
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #003f5c;
+  --border: #e1e7f0;
+  --input: #cfd8e5;
+  --ring: var(--primary);
+  --radius: 0.75rem;
+
+  /* Repairs by phase, in charts. */
+  --phase-open: #2a78d6;
+  --phase-progress: #d97706;
+  --phase-closed: #15925a;
+
+  --sidebar: #0f1729;
+  --sidebar-foreground: #dbe3f0;
+  --sidebar-muted: #93a0b8;
+  --sidebar-primary: var(--strong);
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f1f5f9;
-  --sidebar-accent-foreground: #003f5c;
-  --sidebar-border: #e2e8f0;
-  --sidebar-ring: #003f5c;
+  --sidebar-accent: #1d2840;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #1d2840;
+  --sidebar-ring: #ffffff;
 }
 
 .dark {
-  --background: #0b1320; /* Deepest Ocean */
-  --foreground: #f8fafc;
-  --card: #0f172a;
-  --card-foreground: #f8fafc;
-  --popover: #0f172a;
-  --popover-foreground: #f8fafc;
-  
-  --primary: #48cae4; /* Bioluminescence */
-  --primary-foreground: #0b1320;
-  
-  --secondary: #0077b6; /* Middle Ocean */
-  --secondary-foreground: #f8fafc;
-  
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  
-  --accent: #1e293b;
-  --accent-foreground: #48cae4;
-  
-  --success: #2a9d8f;
-  --success-foreground: #ffffff;
-  
+  --background: #0b1020;
+  --foreground: #eef2f9;
+  --card: #121a2c;
+  --card-foreground: #eef2f9;
+  --popover: #151e33;
+  --popover-foreground: #eef2f9;
+  --primary: var(--soft);
+  --primary-foreground: #0b1020;
+  --secondary: #1f2a42;
+  --secondary-foreground: #eef2f9;
+  --muted: #1c2639;
+  --muted-foreground: #9aa8bf;
+  --accent: color-mix(in srgb, var(--primary) 14%, var(--card));
+  --accent-foreground: var(--primary);
+  --success: #4cc38a;
+  --success-foreground: #0b1020;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  
-  --border: #1e293b;
-  --input: #1e293b;
-  --ring: #48cae4;
-  
-  --sidebar: #0f172a;
-  --sidebar-foreground: #f8fafc;
-  --sidebar-primary: #48cae4;
-  --sidebar-primary-foreground: #0f172a;
-  --sidebar-accent: #1e293b;
-  --sidebar-accent-foreground: #48cae4;
-  --sidebar-border: #1e293b;
-  --sidebar-ring: #48cae4;
+  --border: #243049;
+  --input: #33415f;
+  --phase-open: #5b9bf0;
+  --phase-progress: #d98a1f;
+  --phase-closed: #2fa56d;
+}
+
+[data-side="light"]:not(.dark) {
+  --sidebar: #ffffff;
+  --sidebar-foreground: #27344b;
+  --sidebar-muted: #5b6b83;
+  --sidebar-accent: #eef2f8;
+  --sidebar-accent-foreground: #131c2e;
+  --sidebar-border: #e1e7f0;
+  --sidebar-ring: var(--strong);
+}
+[data-side="accent"] {
+  --sidebar: color-mix(in srgb, var(--strong) 82%, #000000);
+  --sidebar-foreground: #ffffff;
+  --sidebar-muted: #ffffffe0;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #131c2e;
+  --sidebar-accent: #ffffff24;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #ffffff30;
+}
+
+:root { --app-font: "Inter Variable", ui-sans-serif, system-ui, sans-serif; }
+[data-font="geist"] { --app-font: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif; }
+[data-font="system"] { --app-font: ui-sans-serif, system-ui, sans-serif; }
+[data-radius="medium"] { --radius: 0.5rem; }
+[data-radius="sharp"] { --radius: 0.25rem; }
+[data-size="large"] { font-size: 112.5%; }
+/* Smaller only with a mouse: on a phone everything must stay large enough to tap. */
+@media (width >= 64rem) {
+  [data-size="small"] { font-size: 93.75%; }
+  [data-density="compact"] { --spacing: 0.215rem; }
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--app-font);
   --font-mono: var(--font-geist-mono);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -111,13 +139,14 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 2px);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 }
@@ -172,3 +201,25 @@ button,
   .stack td { padding: 0; }
   .stack td:first-child { flex-basis: 100%; }
 }
+
+/* Colour of a small icon tile or a figure: a tint with a readable icon. */
+.tint-blue { --tone: #1d5fd0; }
+.tint-green { --tone: #15803d; }
+.tint-yellow { --tone: #a15c07; }
+.tint-red { --tone: #c81e33; }
+.tint-purple { --tone: #7039c9; }
+.dark .tint-blue { --tone: #7ba7ff; }
+.dark .tint-green { --tone: #5fd38a; }
+.dark .tint-yellow { --tone: #f0b04f; }
+.dark .tint-red { --tone: #ff8a92; }
+.dark .tint-purple { --tone: #c09bff; }
+@layer components { .tile { display: flex; width: 2.25rem; height: 2.25rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: calc(var(--radius) - 2px); color: var(--tone); background: color-mix(in srgb, var(--tone) 13%, transparent); } }
+
+/* A paper to read or print. */
+@media screen and (width >= 64rem) {
+  .sheet { padding: 2rem; border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); background: var(--card); }
+}
+
+/* Search opens at the top, also on a phone: the keyboard needs the lower half. */
+.finder { top: 10dvh !important; bottom: auto !important; translate: -50% 0 !important; }
+@media (width < 40rem) { .finder { inset: 0.5rem 0.5rem auto !important; width: auto !important; max-width: none !important; translate: none !important; border-radius: var(--radius) !important; } }

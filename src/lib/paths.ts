@@ -31,8 +31,13 @@ export const PATHS = {
     requests: "/dashboard/admin/contact-requests",
     knowledge: "/dashboard/admin/knowledge",
     settings: "/dashboard/admin/settings",
+    team: "/dashboard/admin/settings/team",
+    integrations: "/dashboard/admin/settings/integrations",
+    appearance: "/dashboard/admin/settings/appearance",
   },
 } as const;
+
+export const REPO = "https://github.com/OpenPropertyManager/open-property-manager";
 
 export const chatPath = (id: string) => `${PATHS.chat}?ticket=${encodeURIComponent(id)}`;
 export const adminTicketPath = (id: string) => `${PATHS.admin.tickets}/view?id=${encodeURIComponent(id)}`;

@@ -12,8 +12,8 @@
 <p align="center">
   <a href="https://github.com/OpenPropertyManager/open-property-manager/actions/workflows/ci.yml"><img src="https://github.com/OpenPropertyManager/open-property-manager/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://github.com/OpenPropertyManager/open-property-manager/actions/workflows/codeql.yml"><img src="https://github.com/OpenPropertyManager/open-property-manager/actions/workflows/codeql.yml/badge.svg?branch=main" alt="CodeQL"></a>
-  <a href="https://github.com/OpenPropertyManager/open-property-manager/releases"><img src="https://img.shields.io/github/v/release/OpenPropertyManager/open-property-manager?color=003f5c" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-003f5c" alt="MIT licence"></a>
+  <a href="https://github.com/OpenPropertyManager/open-property-manager/releases"><img src="https://img.shields.io/github/v/release/OpenPropertyManager/open-property-manager?color=2159d9" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2159d9" alt="MIT licence"></a>
 </p>
 
 <p align="center">
@@ -96,6 +96,10 @@ Open http://localhost:3000/demo and choose a role: renter, manager, contractor o
 - Floor plans with rooms and equipment. Renters tap a room to say where the problem is.
 - The agent explains each invoice and what changed. A question pauses reminders until a person answers.
 - A knowledge base that the agent answers from, and tasks for checks and deadlines.
+
+**Your own view**
+- Search everything with Ctrl K, see what waits under the bell, and create something new from any page.
+- Light or dark, eight colours, the menu, text size and spacing: everyone chooses their own.
 
 **On a phone**
 - Every screen is made for a phone too, and the app can be added to the home screen.

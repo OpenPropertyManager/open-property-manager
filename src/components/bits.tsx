@@ -16,8 +16,8 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   return (
     <div className="flex flex-col gap-x-6 gap-y-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{title}</h1>
-        {subtitle && <p className="text-muted-foreground max-lg:text-sm">{subtitle}</p>}
+        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       {/* On a phone the actions are one row you can push aside, with the main one first. */}
       {children && <div className="no-scrollbar flex flex-wrap items-center gap-2 max-sm:-mx-3 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-3 max-sm:py-1 max-sm:[&>.bg-primary]:-order-1">{children}</div>}
@@ -25,16 +25,17 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   );
 }
 
-export function StatCard({ title, value, sub, icon: Icon, tone }: { title: string; value: ReactNode; sub: string; icon: LucideIcon; tone?: string }) {
+export type Tint = "blue" | "green" | "yellow" | "red" | "purple";
+export function StatCard({ title, value, sub, icon: Icon, tone = "blue" }: { title: string; value: ReactNode; sub: string; icon: LucideIcon; tone?: Tint }) {
   return (
-    <Card className="gap-2 py-5 max-md:gap-0 max-md:py-3">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 max-md:px-3">
-        <CardTitle className="text-sm font-medium max-md:text-xs">{title}</CardTitle>
-        <Icon aria-hidden className={cn("h-4 w-4 text-muted-foreground", tone)} />
+    <Card className={cn("relative gap-1 overflow-hidden py-5 before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-(--tone) max-md:gap-0 max-md:py-3.5", `tint-${tone}`)}>
+      <CardHeader className="flex flex-row items-center justify-between gap-2 max-md:px-3">
+        <CardTitle className="text-sm font-medium text-muted-foreground max-md:text-xs">{title}</CardTitle>
+        <span className="tile max-md:size-7"><Icon aria-hidden className="size-4.5 text-current! max-md:size-4" /></span>
       </CardHeader>
       <CardContent className="max-md:px-3">
-        <div className="text-2xl font-bold tabular-nums max-md:text-xl">{value}</div>
-        <p className="text-xs text-muted-foreground">{sub}</p>
+        <div className="text-2xl font-bold tracking-tight tabular-nums max-md:text-xl">{value}</div>
+        <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>
       </CardContent>
     </Card>
   );
@@ -62,7 +63,7 @@ export function Field({ id, label, help, children }: { id: string; label: string
 /** The browser's own list: works on every phone and stays usable with hundreds of options. */
 export function Choice({ id, options, value, initial, onChange, label }: { id: string; options: readonly (readonly [string, string])[]; value?: string; initial?: string; onChange?: (v: string) => void; label?: string }) {
   return (
-    <select id={id} name={id} aria-label={label} className="h-9 w-full min-w-0 rounded-md border border-input bg-card px-2 max-lg:h-11 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring lg:text-sm" {...(onChange ? { value, onChange: (e) => onChange(e.target.value) } : { defaultValue: initial })}>
+    <select id={id} name={id} aria-label={label} className="h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2 max-lg:h-11 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring lg:text-sm" {...(onChange ? { value, onChange: (e) => onChange(e.target.value) } : { defaultValue: initial })}>
       {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
     </select>
   );

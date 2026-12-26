@@ -6,7 +6,7 @@ import type { Bill, Contractor, Doc, Home, Inspection, Invoice, Lease, Owner, Re
 
 /** Everything here is fictional: city, people and companies. */
 
-export const STATE_VERSION = 9;
+export const STATE_VERSION = 10;
 
 /** Every list, empty. Add a new kind of record here, in the types and in src/server/db. */
 export const NO_RECORDS = {
@@ -104,8 +104,8 @@ export function initialState(now: Date = new Date()): State {
     home("h7", "Molenpad", "9", "1016 GL", 3.5, 3),
   ].map((h) => ({ ...h, ownerId: ["h1", "h2", "h4", "h5"].includes(h.id) ? "o1" : h.id === "h3" ? "o2" : undefined }));
   const owners: Owner[] = [
-    { id: "o1", name: "Van Dijk Family", email: "vandijk@example.com", feeBp: 600, since: day(-400), archived: false },
-    { id: "o2", name: "Harbour Invest", email: "harbour@example.com", feeBp: 550, since: day(-400), archived: false },
+    { id: "o1", name: "Van Dijk Family", email: "vandijk@example.com", feeBp: 600, since: `${month(-1)}-01`, archived: false },
+    { id: "o2", name: "Harbour Invest", email: "harbour@example.com", feeBp: 550, since: `${month(-1)}-01`, archived: false },
   ];
 
   const resident = (id: string, name: string, homeId: string, status: Resident["status"], leaseDays: number, lang: Resident["lang"] = "en"): Resident => ({
@@ -180,6 +180,14 @@ export function initialState(now: Date = new Date()): State {
     rent("F-2003", "r3", 0, -4, 6400, "open", { payments: [{ id: "p-F-2003", cents: 50000, on: day(-5), reference: "Elif Kaya" }] }),
     rent("F-2004", "r4", 0, 9, 8650, "disputed", { dispute: { reason: { k: "seed.dispute" }, at: at(-1) } }),
   ];
+
+  // Earlier months, all paid on time, so the overview shows how the rent came in.
+  for (const [r, residentId] of [NOOR, "r2", "r3", "r4"].entries())
+    for (let back = 1; back <= (residentId === "r4" ? 2 : 5); back++) {
+      const id = `F-${20 - back}0${r + 1}`;
+      if (invoices.some((i) => i.id === id)) continue;
+      invoices.push(rent(id, residentId, -back, 0, 6400, "paid", { due: `${month(-back)}-05`, payments: [{ id: `p-${id}`, cents: 112100, on: `${month(-back)}-0${r + 1}`, reference: id }] }));
+    }
 
   const bills: Bill[] = [
     { id: "b1", contractorId: "c1", ticketId: "T-101", reference: "DV-2201", cents: 14850, status: "approved", at: at(-42) },

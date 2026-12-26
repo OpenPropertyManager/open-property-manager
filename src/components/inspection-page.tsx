@@ -159,13 +159,13 @@ function View({ id }: { id: string }) {
   const manager = actor.role === "manager";
   const names = i.renterIds.map((r) => state.residents.find((x) => x.id === r)?.name).filter(Boolean).join(", ");
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4">
+    <div className="mx-auto w-full max-w-3xl space-y-4 sheet">
       <div className="flex flex-wrap justify-between gap-2 print:hidden">
-        <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={manager ? PATHS.admin.inspections : PATHS.documents}><ArrowLeft />{t(manager ? "insp.back" : "doc.back")}</Link></Button>
+        <Button asChild variant="ghost" size="sm" className="-ml-2 lg:hidden"><Link href={manager ? PATHS.admin.inspections : PATHS.documents}><ArrowLeft />{t(manager ? "insp.back" : "doc.back")}</Link></Button>
         {i.doneAt && <div className="flex gap-2">{manager && !i.signatures.length && <Button variant="outline" disabled={busy} onClick={() => send({ type: "inspection.reopen", inspectionId: i.id })}><Pencil />{t("insp.reopen")}</Button>}<Button variant="outline" size="icon" aria-label={t("stmt.print")} onClick={() => window.print()}><Printer /></Button></div>}
       </div>
       <header>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("insp.report", { kind: t(`inspKind.${i.kind}`), address: addressOf(home) })}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t("insp.report", { kind: t(`inspKind.${i.kind}`), address: addressOf(home) })}</h1>
         <p className="text-muted-foreground">{[date(i.on), names].filter(Boolean).join(" · ")}</p>
       </header>
       {i.doneAt ? <Report inspection={i} /> : <Draft key={i.id} inspection={i} />}

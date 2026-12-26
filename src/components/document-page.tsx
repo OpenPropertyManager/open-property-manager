@@ -25,9 +25,9 @@ function DocumentView({ id }: { id: string }) {
   const manager = actor.role === "manager";
   const list = manager ? PATHS.admin.documents : PATHS.documents;
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
+    <div className="mx-auto w-full max-w-3xl space-y-6 sheet">
       <div className="flex flex-wrap justify-between gap-2 print:hidden">
-        <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={list}><ArrowLeft />{t("doc.back")}</Link></Button>
+        <Button asChild variant="ghost" size="sm" className="-ml-2 lg:hidden"><Link href={list}><ArrowLeft />{t("doc.back")}</Link></Button>
         <div className="flex gap-2">
           {manager && !doc.signatures?.length && <Button variant="outline" onClick={() => setDialog("edit")}><Pencil />{t("common.edit")}</Button>}
           {body && <Button variant="outline" size="icon" aria-label={t("stmt.print")} onClick={() => window.print()}><Printer /></Button>}
@@ -35,7 +35,7 @@ function DocumentView({ id }: { id: string }) {
         </div>
       </div>
       <header>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{say(doc.name)}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{say(doc.name)}</h1>
         <p className="mb-2 text-muted-foreground">{[about(doc), date(doc.at)].filter(Boolean).join(" · ")}</p>
         <div className="flex flex-wrap gap-2 print:hidden"><DocTags doc={doc} /></div>
       </header>

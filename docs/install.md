@@ -20,7 +20,7 @@ This includes a database. You need Docker with Compose.
    ```
 
 3. Open the invitation link it prints and choose a password.
-4. In **Settings**, fill in your address, IBAN and time zone. The address and IBAN appear on invoices, statements and documents. You can invite colleagues there too, and take their access away again.
+4. In **Settings**, fill in your address, IBAN and time zone. The address and IBAN appear on invoices, statements and documents. You invite colleagues under **Settings**, **Team & roles**, and take their access away again there.
 5. Go to **Residents** and add your renters or import them from a CSV file. If you manage homes for others, add them under **Owners**.
 
 For other people to use it, set `APP_URL` to your address and put a proxy with HTTPS in front of port 3000. The proxy must overwrite the `X-Forwarded-For` header, because the sign-in limit uses it. With [Caddy](https://caddyserver.com), which arranges the certificate too, this is the whole configuration:

@@ -2,6 +2,25 @@
 
 This project follows [semantic versioning](https://semver.org). Before 1.0, a minor version may contain breaking changes.
 
+## 0.6.0
+
+A new design, with the same pages in a clearer order.
+
+**Finding your way**
+- The menu is grouped by subject: repairs, homes and people, money, office. It folds to icons
+- Search everything with Ctrl K: pages, renters, homes, contractors, tickets, invoices and documents. It runs in the browser, over what you may already see
+- A bell with everything that waits for you, and a button to create a repair, renter, home, lease, rent invoices or document from any page
+- Shows where you are above every page
+
+**Overview**
+- Rent per month, received and still open, and repairs by status
+- The latest repairs, and shortcuts for what you do most
+
+**Settings**
+- Four pages: general, team and roles, integrations, and appearance
+- A table of what each role may do, checked against the real rules by a test
+- Appearance: light, dark or like your device, eight colours, menu colour, font, text size, corners, spacing, page width and six presets. Saved in your own browser. Every colour keeps enough contrast to read
+
 ## 0.5.1
 
 - The Docker image is ready within minutes, for Intel, AMD and ARM

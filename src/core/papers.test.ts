@@ -166,7 +166,7 @@ describe("several renters on one lease", () => {
     const s = start();
     const view = viewFor(s, lena);
     expect(view.residents.map((r) => [r.name, r.email])).toEqual([["Lena Reed", "lena@example.com"], ["Marcus Reed", ""]]);
-    expect(view.invoices.map((i) => i.id)).toEqual(["F-2004"]);
+    expect(view.invoices.map((i) => i.id)).toEqual(["F-2004", "F-1904", "F-1804"]);
     s.residents.find((r) => r.id === "r7")!.leaseStart = "2027-02-01";
     expect(invoicesOf(s, "r7")).toEqual([]);
     expect(invoicesOf(s, "r1").every((i) => i.residentId === "r1")).toBe(true);
@@ -184,7 +184,7 @@ describe("several renters on one lease", () => {
     expect(later.leases.find((l) => l.id === "L-4")).toMatchObject({ residentId: "r4", coIds: ["r7"], end: start().leases[3].end });
     const gone = run(start(), manager, { type: "resident.moveOut", residentId: "r4" });
     expect(gone.leases.find((l) => l.id === "L-4")).toMatchObject({ residentId: "r7", coIds: [], end: start().leases[3].end });
-    expect(viewFor(gone, lena).invoices.map((i) => i.id)).toEqual(["F-2004"]);
+    expect(viewFor(gone, lena).invoices.map((i) => i.id)).toEqual(["F-2004", "F-1904", "F-1804"]);
     expect(run(gone, manager, { type: "resident.moveOut", residentId: "r7" }).leases.find((l) => l.id === "L-4")!.end).toBe("2027-01-13");
   });
 

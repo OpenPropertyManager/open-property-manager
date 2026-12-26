@@ -20,8 +20,8 @@ export default function OwnerPage() {
     <div className="space-y-6">
       <PageHeader title={t("myh.title")} subtitle={t("myh.subtitle", { org: state.settings.orgName })} />
       <div className="grid grid-cols-2 gap-4 max-md:gap-2 @3xl/main:grid-cols-3 @max-3xl/main:[&>*:nth-child(3)]:col-span-2">
-        <StatCard title={t("myh.received")} value={money(received)} sub={month(today.slice(0, 7))} icon={HandCoins} tone="text-green-500" />
-        <StatCard title={t("over.let")} value={t("over.homesOf", { let: state.homes.length - vacant, homes: state.homes.length })} sub={t("over.letSub", { n: vacant })} icon={House} tone="text-blue-500" />
+        <StatCard title={t("myh.received")} value={money(received)} sub={month(today.slice(0, 7))} icon={HandCoins} tone="green" />
+        <StatCard title={t("over.let")} value={t("over.homesOf", { let: state.homes.length - vacant, homes: state.homes.length })} sub={t("over.letSub", { n: vacant })} icon={House} tone="blue" />
         <StatCard title={t("myh.lastStatement")} value={last ? money(statementTotal(last)) : "–"} sub={last ? month(last.month) : t("stmt.empty")} icon={FileText} />
       </div>
       {state.homes.length === 0 && <Empty>{t("myh.none")}</Empty>}
