@@ -11,3 +11,5 @@ export function getInitialsOfString(str: string) {
     .map((word) => word[0])
     .join("");
 }
+
+export const telLink = (phone: string) => `tel:${phone.replace(/[^+\d]/g, "")}`;

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Brain, MapPin, MessageSquare, Send, TriangleAlert, User } from "lucide-react";
+import { ArrowLeft, Brain, Clock, MapPin, MessageSquare, Send, TriangleAlert, User } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "@/client/app";
@@ -16,9 +16,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { related, stalled } from "@/core/followup";
 import { addressOf, needsTakeover, roomOf } from "@/core/text";
 import type { Home, Ticket, Trade, Urgency } from "@/core/types";
-import { adminHomePath, adminResidentPath, PATHS } from "@/lib/paths";
+import { adminHomePath, adminResidentPath, adminTicketPath, PATHS } from "@/lib/paths";
 
 function CloseDialog({ ticket }: { ticket: Ticket }) {
   const { t, send, busy } = useApp();
@@ -83,6 +84,32 @@ function Conversation({ ticket, resident }: { ticket: Ticket; resident: string }
   );
 }
 
+/** Before sending someone: was this repaired before, and do the neighbours have the same problem? */
+function Related({ ticket, now }: { ticket: Ticket; now: string }) {
+  const { t, say, state, date } = useApp();
+  const found = related(state, ticket, now);
+  const groups = ([["rel.building", found.building], ["rel.home", found.home]] as const).filter(([, list]) => list.length);
+  if (!groups.length) return null;
+  return (
+    <Card className="gap-3">
+      <CardHeader><CardTitle>{t("rel.title")}</CardTitle></CardHeader>
+      <CardContent className="grid gap-6 md:grid-cols-2">
+        {groups.map(([key, list]) => (
+          <div key={key}>
+            <h2 className="mb-1 text-sm font-medium">{t(key)}</h2>
+            <ul className="divide-y">
+              {list.slice(0, 5).map((x) => {
+                const at = state.homes.find((h) => h.id === x.homeId);
+                return <li key={x.id}><Link href={adminTicketPath(x.id)} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-md py-2 hover:bg-accent"><span className="flex-1">{say(x.title)}<span className="block text-sm text-muted-foreground">{x.id} · {date(x.createdAt)}{key === "rel.building" && at && ` · ${addressOf(at)}`}</span></span><StatusBadge ticket={x} /></Link></li>;
+              })}
+            </ul>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
 function TicketDetails({ ticketId }: { ticketId: string }) {
   const { t, say, state, send, busy, ago, time } = useApp();
   const ticket = state.tickets.find((x) => x.id === ticketId);
@@ -90,6 +117,8 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
   const home = state.homes.find((h) => h.id === ticket?.homeId);
   if (!ticket || !home) return <Empty>{t("detail.notFound")}<div className="mt-4"><Button asChild><Link href={PATHS.admin.tickets}>{t("detail.back")}</Link></Button></div></Empty>;
   const room = roomOf(home, ticket.roomId);
+  const now = new Date().toISOString();
+  const stall = stalled(ticket, now, state.settings.timeZone);
 
   return (
     <div className="space-y-6">
@@ -122,6 +151,7 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
       )}
       {ticket.status === "intake" && <p className="rounded-xl border bg-accent p-4 text-accent-foreground">{t("detail.intake")}</p>}
       {!ticket.trade && !ticket.invoiceId && ticket.status === "awaiting_approval" && <p className="rounded-xl border bg-accent p-4 text-accent-foreground">{t("detail.question")}</p>}
+      {stall && <p className="flex items-center gap-2 rounded-xl border border-yellow-600 bg-yellow-50 p-4 text-yellow-950 dark:bg-yellow-950 dark:text-yellow-50"><Clock aria-hidden className="size-5 shrink-0" />{t(stall)}</p>}
       {ticket.status === "awaiting_tenant" && (
         <div className="flex flex-col gap-3 rounded-xl border bg-accent p-4 text-accent-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>{t(resident ? "detail.confirmText" : "detail.confirmEmpty")}</p>
@@ -157,6 +187,7 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
         )}
       </div>
 
+      {ticket.trade && <Related ticket={ticket} now={now} />}
       {ticket.trade && <ContractorAssignment key={`${ticket.id}-${ticket.reopened}-${ticket.declinedBy.length}`} ticket={ticket} home={home} />}
 
       <div className="grid items-start gap-6 @4xl/main:grid-cols-[3fr_2fr]">

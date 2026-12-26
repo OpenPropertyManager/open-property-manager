@@ -105,8 +105,8 @@ async function take(lang: Lang) {
     await steps.waitFor();
     await quiet(page);
     const log = (await page.locator('[role="log"]').boundingBox())!;
-    const end = (await steps.boundingBox())!;
-    await save(page, name("safety"), small ? 780 : 1200, { x: log.x, y: log.y, width: log.width, height: end.y + end.height + 36 - log.y });
+    const end = (await steps.locator("..").boundingBox())!;
+    await save(page, name("safety"), small ? 780 : 1200, { x: log.x, y: log.y, width: log.width, height: end.y + end.height + 14 - log.y });
   }
 }
 

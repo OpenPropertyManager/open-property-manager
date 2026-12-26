@@ -76,7 +76,7 @@ function ChangeVisit({ job, me }: Props) {
     <div className="flex flex-wrap gap-2 border-t pt-4">
       {job.urgency !== "emergency" && slots.length > 0 && <Button size="sm" variant="outline" onClick={() => setDialog("move")}>{t("jobs.move")}</Button>}
       <Button size="sm" variant="ghost" onClick={() => setDialog("cancel")}>{t("jobs.cant")}</Button>
-      {dialog === "move" && <FormDialog title={t("jobs.move")} text={t("jobs.moveText")} onClose={close} onSave={(v) => send({ type: "job.reschedule", ticketId: job.id, slotId: v("slot") })}><Field id="slot" label={t("jobs.when")}><Choice id="slot" options={slots.map((s) => [s.id, say(slotText(s.id, nextVisit(s.id, now, zone)))])} /></Field></FormDialog>}
+      {dialog === "move" && <FormDialog title={t("jobs.move")} text={t("jobs.moveText")} onClose={close} onSave={(v) => send({ type: "job.reschedule", ticketId: job.id, slotId: v("slot"), reason: v("reason") || undefined })}><Field id="slot" label={t("jobs.when")}><Choice id="slot" options={slots.map((s) => [s.id, say(slotText(s.id, nextVisit(s.id, now, zone)))])} /></Field><Field id="reason" label={t("jobs.moveReason")} help={t("jobs.moveReasonHelp")}><Input id="reason" name="reason" maxLength={280} /></Field></FormDialog>}
       {dialog === "cancel" && <TextDialog title={t("jobs.cant")} text={t("jobs.cantText")} label={t("jobs.reason")} onClose={close} onSave={(reason) => send({ type: "job.cancel", ticketId: job.id, reason })} />}
     </div>
   );

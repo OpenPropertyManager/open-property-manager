@@ -17,6 +17,8 @@ const MAX_ATTEMPTS = 126;
 const LONGEST_WAIT = 60;
 /** An emergency is sent again every 10 minutes, for at most 2 hours, until someone takes over. */
 const ALARM_MINUTES = 10;
+/** After this many without anyone taking over, the backup address hears it too. */
+const ALARMS_ALONE = 2;
 const MAX_ALARMS = 12;
 
 let transport: { url: string; mailer: Transporter } | undefined;
@@ -79,9 +81,11 @@ const sendNext = () =>
       const waiting = await db.query("select 1 from property_manager.records where org_id = $1 and kind = 'tickets' and id = $2 and data->>'acknowledged' = 'false' and data->>'status' <> 'closed'", [row.org_id, alarm]);
       if (!waiting.rowCount) { await drop(); return true; }
     }
+    const org = await db.query<{ name: string; backup: string | null }>("select settings->>'orgName' as name, settings->>'backupEmail' as backup from property_manager.orgs where id = $1", [row.org_id]);
     const { to, lang } = await recipients(db, row);
+    const backup = org.rows[0]?.backup;
+    if (alarm && backup && !to.includes(backup) && (row.alarms >= ALARMS_ALONE || !to.length)) to.push(backup);
     if (!to.length) { await drop(); return true; }
-    const org = await db.query<{ name: string }>("select settings->>'orgName' as name from property_manager.orgs where id = $1", [row.org_id]);
     const t = (text: Text) => say(text, lang);
     try {
       await sendMail(to, t(row.notice.subject), `${t(row.notice.body)}\n\n${link(row.notice.path, lang)}\n\n${org.rows[0]?.name ?? ""}`);

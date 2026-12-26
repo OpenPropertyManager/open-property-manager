@@ -14,6 +14,8 @@ Ideas and votes are welcome in the issues.
 **Later**
 
 - Handling deposits, and certified electronic signatures
+- One outage reported by several renters handled as one job
+- Colleagues with fewer rights, for example only repairs or only money
 - Your own fields on homes and renters
 - Notifications on your phone, and text messages for emergencies
 - A public API and webhooks, and a chat widget for other websites

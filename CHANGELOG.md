@@ -4,6 +4,12 @@ This project follows [semantic versioning](https://semver.org). Before 1.0, a mi
 
 ## Unreleased
 
+- Settings has an emergency number, which renters see with the safety steps, and a backup email address that also hears about an emergency nobody takes over
+- Repairs that stand still are marked: no answer to an offer, a visit that passed, or a renter who doesn't confirm
+- A repair shows earlier repairs in the home, and the same kind of problem elsewhere in the building
+- How long repairs take, counted from their history, below the list of tickets
+- A gas certificate can have an end date. After it, the contractor can't get gas work
+- A contractor can say why a visit moves, for example because a part has to be ordered
 - The app and the website are in English and Dutch. Turkish is gone, except that danger described in Turkish is still recognised
 - Everything starts in English. Links in Dutch emails and invitations open the app in Dutch
 - The website and the demo can link to your own contact page for property managers who want help (`NEXT_PUBLIC_HELP_URL`)

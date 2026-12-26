@@ -1,6 +1,6 @@
 "use client";
 
-import { Mail, MapPin, Phone } from "lucide-react";
+import { Mail, MapPin, Phone, Siren } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -16,14 +16,14 @@ export default function ContactPage() {
   const router = useRouter();
   const [message, setMessage] = useState("");
   const s = state.settings;
-  const tiles = [{ icon: Mail, label: t("common.email"), value: s.email }, { icon: Phone, label: t("common.phone"), value: s.phone }, { icon: MapPin, label: t("common.address"), value: s.address }];
+  const tiles = [{ icon: Mail, label: t("common.email"), value: s.email }, { icon: Phone, label: t("common.phone"), value: s.phone }, ...(s.emergencyPhone ? [{ icon: Siren, label: t("set.emergencyPhone"), value: s.emergencyPhone }] : []), { icon: MapPin, label: t("common.address"), value: s.address }];
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 py-4">
       <div className="space-y-3 text-center">
         <h1 className="text-4xl font-extrabold tracking-tight">{t("contact.title")}</h1>
         <p className="mx-auto max-w-2xl text-lg text-muted-foreground">{t("contact.subtitle")}</p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
         {tiles.map(({ icon: Icon, label, value }) => <Card key={label} className="items-center gap-2 px-3 text-center"><Icon className="text-primary" /><p className="text-sm text-muted-foreground">{label}</p><p className="font-medium break-words">{value}</p></Card>)}
       </div>
       <Card>

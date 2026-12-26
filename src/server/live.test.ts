@@ -232,17 +232,21 @@ describe.runIf(url)("accounts and database", () => {
       await later(); await deliver();
       expect(smtp.mails.map((m) => m.to)).toEqual([[mail("boss")], [mail("boss")]]); // repeated, and never to the other organisation
       expect(smtp.mails[0].data).toContain("Subject: EMERGENCY at Molenpad 7: Possible gas leak");
+      // Still nobody after 20 minutes: the backup address hears it too, also without an account.
+      await runCommand(boss, { type: "settings.save", settings: { ...(await currentState(boss, -1)).state!.settings, backupEmail: "backup@example.com" } });
+      await later(); await deliver();
+      expect(smtp.mails[2].to).toEqual(expect.arrayContaining([mail("boss"), "backup@example.com"]));
       await runCommand(boss, { type: "ticket.acknowledge", ticketId: state!.tickets.find((t) => t.urgency === "emergency")!.id });
       await later(); await deliver();
-      expect(smtp.mails).toHaveLength(2);
+      expect(smtp.mails).toHaveLength(3);
       expect(await waitingMail()).toBe(0);
       // In the renter's own language, once.
       await runCommand(boss, { type: "invoice.remind", invoiceId: "F-2003" });
       await Promise.all([deliver(), deliver()]);
-      expect(smtp.mails).toHaveLength(3);
-      expect(smtp.mails[2].to).toEqual([mail("r3")]);
-      expect(smtp.mails[2].data).toContain("Herinnering");
-      expect(smtp.mails[2].data).toContain("lang=3Dnl"); // the link opens the app in Dutch
+      expect(smtp.mails).toHaveLength(4);
+      expect(smtp.mails[3].to).toEqual([mail("r3")]);
+      expect(smtp.mails[3].data).toContain("Herinnering");
+      expect(smtp.mails[3].data).toContain("lang=3Dnl"); // the link opens the app in Dutch
     } finally {
       smtp.close();
       error.mockRestore();

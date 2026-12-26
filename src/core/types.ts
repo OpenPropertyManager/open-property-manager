@@ -23,7 +23,11 @@ export type Settings = { orgName: string; email: string; phone: string; address:
   /** Decides when a day starts, for example Europe/Amsterdam. */
   timeZone?: string;
   /** A fee for paying late. Zero or empty: none. Only after a reminder and this many days. */
-  lateFeeCents?: number; lateFeeDays?: number };
+  lateFeeCents?: number; lateFeeDays?: number;
+  /** Someone answers it day and night. Renters see it with the safety steps. */
+  emergencyPhone?: string;
+  /** Also hears about an emergency that nobody takes over. Only managers see it. */
+  backupEmail?: string };
 
 /** A file that is stored outside the records, so lists stay small. */
 export type FileRef = { id: string; mime: string; size: number };
@@ -150,6 +154,8 @@ export type Contractor = {
   name: string;
   trades: Trade[];
   gasCertified: boolean;
+  /** The last day the gas certificate is valid, when known. */
+  gasUntil?: string;
   roundTheClock: boolean;
   /** Unknown until a location is known; then distance does not count. */
   base?: Point;
@@ -391,7 +397,7 @@ export type Command =
   | { type: "home.plan"; homeId: string; image: string | null }
   | { type: "asset.save"; homeId: string; asset: { id?: string; name: string; detail: string; roomId: string } }
   | { type: "asset.remove"; homeId: string; assetId: string }
-  | { type: "contractor.save"; contractor: Pick<Contractor, "name" | "trades" | "gasCertified" | "roundTheClock" | "hourlyRate" | "email" | "phone"> & { id?: string } }
+  | { type: "contractor.save"; contractor: Pick<Contractor, "name" | "trades" | "gasCertified" | "gasUntil" | "roundTheClock" | "hourlyRate" | "email" | "phone"> & { id?: string } }
   | { type: "contractor.archive"; contractorId: string; archived: boolean }
   | { type: "invoice.create"; residentId: string; rent?: boolean; month: string; due: string; lines: { label: string; cents: number; service?: boolean }[] }
   | { type: "lease.save"; lease: Omit<Lease, "id" | "homeId" | "increases"> & { id?: string } }
@@ -429,7 +435,7 @@ export type Command =
   | { type: "slots.save"; slots: string[] }
   | { type: "job.accept"; ticketId: string; slotId: string }
   | { type: "job.decline"; ticketId: string }
-  | { type: "job.reschedule"; ticketId: string; slotId: string }
+  | { type: "job.reschedule"; ticketId: string; slotId: string; /** For example: nobody was home, or a part has to be ordered. */ reason?: string }
   | { type: "job.cancel"; ticketId: string; reason: string }
   | { type: "bill.correct"; billId: string; cents: number; reference: string }
   | { type: "job.complete"; ticketId: string; note: string; cents: number; reference: string };

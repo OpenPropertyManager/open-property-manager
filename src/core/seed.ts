@@ -1,12 +1,12 @@
 import { STARTERS } from "./agent";
 import { draftStatement } from "./owners";
-import { nextVisit } from "./text";
+import { nextVisit, slotText } from "./text";
 import { dayOf } from "./time";
 import type { Bill, Contractor, Doc, Home, Inspection, Invoice, Lease, Owner, Resident, Room, State, Task, Text, Ticket } from "./types";
 
 /** Everything here is fictional: city, people and companies. */
 
-export const STATE_VERSION = 8;
+export const STATE_VERSION = 9;
 
 /** Every list, empty. Add a new kind of record here, in the types and in src/server/db. */
 export const NO_RECORDS = {
@@ -133,11 +133,27 @@ export function initialState(now: Date = new Date()): State {
     ...t,
   });
 
+  /** What happened to a repair before today, so its page and the figures tell the same story. The visit is on the first weekday from then on. */
+  const past = (reported: number, contractorId: string, offered: number, visit: { slotId: string; on: string } | number, note?: Text): Pick<Ticket, "events" | "updatedAt"> => {
+    let days = typeof visit === "number" ? visit : 0;
+    while (typeof visit === "number" && (new Date(day(days)).getUTCDay() + 6) % 7 > 4) days++;
+    const { slotId, on } = typeof visit === "number" ? { slotId: `${(new Date(day(days)).getUTCDay() + 6) % 7}-am`, on: day(days) } : visit;
+    const line = (when: number, hours: number, by: Ticket["events"][number]["by"], text: Text) => ({ at: at(when, hours), by, text });
+    const events = [
+      line(reported, 0, "tenant", { k: "event.sent" }),
+      line(reported, offered, "manager", { k: "event.offered", p: { name: contractors.find((c) => c.id === contractorId)!.name } }),
+      line(reported, offered + 2, "contractor", { k: "event.accepted", p: { when: slotText(slotId, on) } }),
+      ...(note ? [line(days, 0, "contractor", { k: "event.completed", p: { note } }), line(days, 20, "tenant", { k: "event.solved" })] : []),
+    ];
+    return { events, updatedAt: events.at(-1)!.at };
+  };
+  const booked = { slotId: "3-am", on: nextVisit("3-am", at(-1)) };
+
   const tickets: Ticket[] = [
     ticket({ id: "T-104", residentId: "r3", homeId: "h3", title: { k: "topic.lock" }, description: { k: "seed.lock" }, roomId: "hallway", trade: "locks", urgency: "urgent", why: { k: "seed.lockWhy" }, estimate: [75, 170], status: "awaiting_approval" }, -0.15),
-    ticket({ id: "T-103", residentId: "r4", homeId: "h4", title: { k: "topic.power" }, description: { k: "seed.power" }, roomId: "living", trade: "electrical", why: { k: "seed.powerWhy" }, estimate: [85, 190], status: "accepted", contractorId: "c3", slotId: "3-am", visitOn: nextVisit("3-am", at(-1)) }, -2),
-    ticket({ id: "T-102", residentId: "r2", homeId: "h2", title: { k: "topic.heating" }, description: { k: "seed.heating" }, roomId: "living", trade: "heating", needsGasCertificate: true, urgency: "urgent", estimate: [95, 220], status: "closed", contractorId: "c6", completionNote: { k: "seed.heatingDone" }, rating: 4 }, -19),
-    ticket({ id: "T-101", residentId: NOOR, homeId: "h1", title: { k: "topic.leak" }, description: { k: "seed.leak" }, roomId: "bathroom", trade: "plumbing", estimate: [90, 180], status: "closed", contractorId: "c1", completionNote: { k: "seed.leakDone" }, rating: 5 }, -47),
+    ticket({ id: "T-103", residentId: "r4", homeId: "h4", title: { k: "topic.power" }, description: { k: "seed.power" }, roomId: "living", trade: "electrical", why: { k: "seed.powerWhy" }, estimate: [85, 190], status: "accepted", contractorId: "c3", slotId: booked.slotId, visitOn: booked.on, ...past(-2, "c3", 22, booked) }, -2),
+    ticket({ id: "T-102", residentId: "r2", homeId: "h2", title: { k: "topic.heating" }, description: { k: "seed.heating" }, roomId: "living", trade: "heating", needsGasCertificate: true, urgency: "urgent", estimate: [95, 220], status: "closed", contractorId: "c6", completionNote: { k: "seed.heatingDone" }, rating: 4, ...past(-19, "c6", 1, -18, { k: "seed.heatingDone" }) }, -19),
+    ticket({ id: "T-101", residentId: NOOR, homeId: "h1", title: { k: "topic.leak" }, description: { k: "seed.leak" }, roomId: "bathroom", trade: "plumbing", estimate: [90, 180], status: "closed", contractorId: "c1", completionNote: { k: "seed.leakDone" }, rating: 5, ...past(-47, "c1", 5, -45, { k: "seed.leakDone" }) }, -47),
   ];
 
   const rent = (id: string, residentId: string, offset: number, due: number, service: number, status: Invoice["status"], extra: Partial<Invoice> = {}): Invoice => ({
@@ -166,8 +182,8 @@ export function initialState(now: Date = new Date()): State {
   ];
 
   const bills: Bill[] = [
-    { id: "b1", contractorId: "c1", ticketId: "T-101", reference: "DV-2201", cents: 14850, status: "approved", at: at(-44) },
-    { id: "b2", contractorId: "c6", ticketId: "T-102", reference: "BC-0418", cents: 26900, status: "review", at: at(-16) },
+    { id: "b1", contractorId: "c1", ticketId: "T-101", reference: "DV-2201", cents: 14850, status: "approved", at: at(-42) },
+    { id: "b2", contractorId: "c6", ticketId: "T-102", reference: "BC-0418", cents: 26900, status: "review", at: at(-15) },
   ];
 
   const tasks: Task[] = [
@@ -192,13 +208,13 @@ export function initialState(now: Date = new Date()): State {
   const state: State = structuredClone({
     version: STATE_VERSION,
     seq: 100,
-    settings: { orgName: "Waterstad Homes", email: "office@example.com", phone: "020 555 0100", address: "Stationsplein 1, Waterstad", iban: "NL91ABNA0417164300", lateFeeCents: 4000, lateFeeDays: 14 },
+    settings: { orgName: "Waterstad Homes", email: "office@example.com", phone: "020 555 0100", emergencyPhone: "020 555 0199", address: "Stationsplein 1, Waterstad", iban: "NL91ABNA0417164300", lateFeeCents: 4000, lateFeeDays: 14 },
     homes, residents, contractors, tickets, leases, invoices, bills, owners, statements: [], tasks, documents, inspections, templates: [], settlements: [],
     entries: [
-      entry(1, { k: "category.power" }, ["tripped fuse", "reset a fuse", "breaker", "zekering", "stop omgeslagen", "sigorta att", "sigorta"]),
-      entry(2, { k: "category.heating" }, ["bleed", "ontlucht", "havasini al", "hava alma"]),
-      entry(3, { k: "category.water" }, ["shut-off", "shut off", "main valve", "turn off the water", "hoofdkraan", "water afsluiten", "ana vana"]),
-      entry(4, { k: "category.home" }, ["light bulb", "lamp vervangen", "ampul"]),
+      entry(1, { k: "category.power" }, ["tripped fuse", "reset a fuse", "breaker", "zekering", "stop omgeslagen"]),
+      entry(2, { k: "category.heating" }, ["bleed", "ontlucht"]),
+      entry(3, { k: "category.water" }, ["shut-off", "shut off", "main valve", "turn off the water", "hoofdkraan", "water afsluiten"]),
+      entry(4, { k: "category.home" }, ["light bulb", "lamp vervangen"]),
       entry(5, { k: "category.home" }, ["mould", "mold", "ventilat", "schimmel", "kuf"]),
       entry(6, { k: "category.moving" }, ["move out", "end my lease", "cancel my lease", "huur opzeggen", "verhuiz", "tasin", "kira sozlesme"]),
     ],

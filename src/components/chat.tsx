@@ -17,7 +17,7 @@ import { STARTERS } from "@/core/agent";
 import { roomOf } from "@/core/text";
 import type { QuickReply, Said, Ticket } from "@/core/types";
 import { PATHS } from "@/lib/paths";
-import { cn } from "@/lib/utils";
+import { cn, telLink } from "@/lib/utils";
 
 const MAX_PHOTO = 160_000; // characters; keeps the browser demo well under its storage limit
 
@@ -183,7 +183,7 @@ export function Chat({ ticketId }: { ticketId?: string }) {
               />
               <Button type="submit" className="h-11 px-4" aria-label={t("chat.send")} disabled={busy || (!text.trim() && !photo)}><Send /></Button>
             </form>
-            <p className="mt-2 text-xs max-lg:mt-1.5 max-lg:text-[0.6875rem] max-lg:leading-tight text-muted-foreground">{t(session?.mode === "live" ? "chat.dangerLive" : "chat.danger")}</p>
+            <p className="mt-2 text-xs max-lg:mt-1.5 max-lg:text-[0.6875rem] max-lg:leading-tight text-muted-foreground">{t(session?.mode === "live" ? "chat.dangerLive" : "chat.danger")}{state.settings.emergencyPhone && <> {t("chat.emergencyPhone")} <a className="-my-4 inline-block py-4 font-medium whitespace-nowrap underline underline-offset-2" href={telLink(state.settings.emergencyPhone)}>{state.settings.emergencyPhone}</a></>}</p>
           </div>
         )}
       </div>

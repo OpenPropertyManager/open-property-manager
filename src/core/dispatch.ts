@@ -36,10 +36,11 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 /** Fixing it the first time counts most; the tenant's rating is the smaller part. */
 export const quality = (c: Contractor) => 0.7 * clamp((fixRate(c) - 0.7) / 0.25) + 0.3 * clamp((smoothRating(c) - 3) / 2);
 
-function exclusion(c: Contractor, job: Job): Text | null {
+function exclusion(c: Contractor, job: Job, today: string): Text | null {
   if (c.archived) return { k: "why.archived" };
   if (!job.trade || !c.trades.includes(job.trade)) return { k: "why.trade", p: { trade: { k: `trade.${job.trade ?? "general"}` } } };
   if (job.needsGasCertificate && !c.gasCertified) return { k: "why.gas" };
+  if (job.needsGasCertificate && c.gasUntil && c.gasUntil < today) return { k: "why.gasExpired", p: { date: `#date:${c.gasUntil}` } };
   if (job.urgency === "emergency" && !c.roundTheClock) return { k: "why.clock" };
   if (job.declinedBy.includes(c.id)) return { k: "why.declined" };
   if (job.urgency !== "emergency" && c.freeSlots.length === 0) return { k: "why.full" };
@@ -61,16 +62,16 @@ export function visitsOf(state: Pick<State, "tickets" | "homes">, c: Contractor)
  * Otherwise nobody gets points for it, and the other factors make up the score.
  */
 export function rankContractors(job: Job, at: Point | undefined, contractors: Contractor[], now: string, zone?: string) {
-  const located = Boolean(at) && contractors.every((c) => exclusion(c, job) || c.base);
+  const today = dayOf(now, zone);
+  const located = Boolean(at) && contractors.every((c) => exclusion(c, job, today) || c.base);
   const used = FACTORS.filter((f) => located || (f !== "travel" && f !== "nearby"));
   const total = used.reduce((sum, f) => sum + WEIGHTS[f], 0);
   const max = Object.fromEntries(FACTORS.map((f) => [f, used.includes(f) ? Math.round((WEIGHTS[f] / total) * 100) : 0])) as Record<Factor, number>;
-  const today = dayOf(now, zone);
   const excluded: Excluded[] = [];
   const candidates: Candidate[] = [];
 
   for (const c of contractors) {
-    const reason = exclusion(c, job);
+    const reason = exclusion(c, job, today);
     if (reason) {
       if (!c.archived) excluded.push({ contractor: c, reason });
       continue;

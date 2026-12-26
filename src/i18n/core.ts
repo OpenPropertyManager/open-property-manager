@@ -120,6 +120,9 @@ export const core = {
   "event.handedBack": ["Handed the conversation back to the agent", "Gaf het gesprek terug aan de agent"],
   "event.closed": ["Closed: {reason}", "Gesloten: {reason}"],
   "event.declined": ["Offer declined, back to the manager", "Aanbod afgewezen, terug naar de beheerder"],
+  "stall.offer": ["No answer to this job yet. Call the contractor, or offer it to someone else.", "Nog geen antwoord op deze klus. Bel de vakman, of bied de klus aan iemand anders aan."],
+  "stall.visit": ["The visit should have happened, but the work is not reported as done. Ask the contractor how it went.", "Het bezoek had al moeten zijn, maar het werk is niet afgemeld. Vraag de vakman hoe het ging."],
+  "stall.renter": ["The renter hasn't confirmed for a week. Ask if it is solved.", "De huurder heeft een week niets bevestigd. Vraag of het is opgelost."],
   "event.accepted": ["Accepted: {when}", "Geaccepteerd: {when}"],
   "event.completed": ["Work done: {note}", "Werk afgerond: {note}"],
 
@@ -133,6 +136,7 @@ export const core = {
   "why.archived": ["Archived", "Gearchiveerd"],
   "why.trade": ["Does not do this work: {trade}", "Doet dit werk niet: {trade}"],
   "why.gas": ["No gas certificate", "Geen gascertificaat"],
+  "why.gasExpired": ["Gas certificate expired on {date}", "Gascertificaat verlopen op {date}"],
   "why.clock": ["No 24/7 service", "Geen 24/7-dienst"],
   "why.declined": ["Declined this job", "Wees deze klus af"],
   "why.full": ["No free time slots", "Geen vrije tijden"],

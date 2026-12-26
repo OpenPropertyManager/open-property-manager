@@ -67,7 +67,7 @@ function ticketForContractor(t: Ticket): Ticket {
 
 export function viewFor(state: State, actor: Actor): State {
   if (actor.role === "manager") return state;
-  const empty: State = { ...state, ...NO_RECORDS };
+  const empty: State = { ...state, ...NO_RECORDS, settings: { ...state.settings, backupEmail: undefined } };
 
   if (actor.role === "tenant") {
     const me = state.residents.find((r) => r.id === actor.id);

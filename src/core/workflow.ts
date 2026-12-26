@@ -450,7 +450,8 @@ export function apply(state: State, command: Command, ctx: Context): State {
       if (!(c.hourlyRate >= 1 && c.hourlyRate <= 500)) return refuse("error.amount");
       const email = clip(c.email ?? "", 120);
       if (email && !EMAIL.test(email)) return refuse("error.email");
-      const fields = { email, phone: clip(c.phone ?? "", 30), name: need(c.name, 80), trades: c.trades, gasCertified: c.gasCertified, roundTheClock: c.roundTheClock, hourlyRate: Math.round(c.hourlyRate) };
+      if (c.gasUntil && !validDate(c.gasUntil)) return refuse("error.dates");
+      const fields = { email, phone: clip(c.phone ?? "", 30), name: need(c.name, 80), trades: c.trades, gasCertified: c.gasCertified, gasUntil: (c.gasCertified && c.gasUntil) || undefined, roundTheClock: c.roundTheClock, hourlyRate: Math.round(c.hourlyRate) };
       if (c.id) {
         find(state.contractors, c.id);
         return done({ contractors: replace(state.contractors, c.id, fields) });
@@ -736,7 +737,9 @@ export function apply(state: State, command: Command, ctx: Context): State {
       if (s.timeZone && !validZone(s.timeZone)) return refuse("error.zone");
       const lateFeeCents = s.lateFeeCents ?? 0, lateFeeDays = s.lateFeeDays ?? 14;
       if (!(Number.isInteger(lateFeeCents) && lateFeeCents >= 0 && lateFeeCents <= 50_000 && Number.isInteger(lateFeeDays) && lateFeeDays >= 1 && lateFeeDays <= 90)) return refuse("error.amount");
-      return done({ settings: { timeZone: s.timeZone || undefined, lateFeeCents, lateFeeDays, iban, orgName: need(s.orgName, 80), email: need(s.email, 120), phone: need(s.phone, 40), address: need(s.address, 160) } });
+      const backupEmail = clip(s.backupEmail ?? "", 120);
+      if (backupEmail && !EMAIL.test(backupEmail)) return refuse("error.email");
+      return done({ settings: { emergencyPhone: clip(s.emergencyPhone ?? "", 40) || undefined, backupEmail: backupEmail || undefined, timeZone: s.timeZone || undefined, lateFeeCents, lateFeeDays, iban, orgName: need(s.orgName, 80), email: need(s.email, 120), phone: need(s.phone, 40), address: need(s.address, 160) } });
     }
 
     // ---- contractor, or a manager who has them on the phone
@@ -769,7 +772,9 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const contractors = replace(release(t), contractor.id, { freeSlots: find(release(t), contractor.id).freeSlots.filter((x) => x !== command.slotId) });
       const visitOn = nextVisit(command.slotId, now, zone);
       const when = slotText(command.slotId, visitOn);
-      return withTicket(change(t, { slotId: command.slotId, visitOn }, [event(actor.role, { k: "event.moved", p: { when } })], [update("agent.moved", { name: contractor.name, when, id: t.id })]), { contractors });
+      const why = clip(command.reason ?? "", 280);
+      const p = { name: contractor.name, when, id: t.id };
+      return withTicket(change(t, { slotId: command.slotId, visitOn }, [event(actor.role, why ? { k: "event.movedWhy", p: { when, reason: why } } : { k: "event.moved", p: { when } })], [why ? update("agent.movedWhy", { ...p, reason: why }) : update("agent.moved", p)]), { contractors });
     }
     case "job.cancel": {
       const t = ticketIn(command.ticketId, ["accepted"]);

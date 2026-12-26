@@ -1,6 +1,7 @@
 import { statementsDue } from "./owners";
 import { refundOf } from "./papers";
 import { leaseStatus, monthTotals, rentersOf } from "./rent";
+import { stalled } from "./followup";
 import { needsTakeover, unanswered } from "./text";
 import type { Repeat, State } from "./types";
 
@@ -21,7 +22,7 @@ export const isLet = (state: Pick<State, "leases" | "residents">, homeId: string
   state.leases.some((l) => l.homeId === homeId && leaseStatus(l, today) === "active") || state.residents.some((r) => r.homeId === homeId && r.status !== "moved_out");
 
 /** The numbers a manager starts the day with. */
-export function overview(state: State, today: string) {
+export function overview(state: State, today: string, now = `${today}T00:00:00Z`) {
   const plus = (days: number) => new Date(Date.parse(today) + days * 864e5).toISOString().slice(0, 10);
   const soon = plus(90);
   const waiting = state.tickets.filter((t) => t.status === "awaiting_approval");
@@ -37,6 +38,8 @@ export function overview(state: State, today: string) {
     invoiceQuestions: state.invoices.filter((i) => i.status === "disputed").length,
     questions: waiting.filter((t) => !t.trade && !t.invoiceId).length,
     unanswered: state.tickets.filter((t) => unanswered(t) && t.status !== "awaiting_approval").length,
+    stalled: state.tickets.filter((t) => stalled(t, now, state.settings.timeZone)).length,
+    certificates: state.contractors.filter((c) => !c.archived && c.gasUntil && c.gasUntil <= plus(60)).length,
     unpaidBills: state.bills.filter((b) => b.status === "approved").length,
     bills: state.bills.filter((b) => b.status === "review").length,
     ending: active.filter((l) => l.end && l.end <= soon).length,

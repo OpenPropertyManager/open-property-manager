@@ -21,7 +21,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   on("ticket.reply").extend({ text: s() }),
   on("ticket.confirm").extend({ solved: z.boolean() }),
   z.object({ type: z.literal("ticket.log"), homeId: id, description: s(), trade, urgency: z.enum(["emergency", "urgent", "routine"]), roomId: id }),
-  on("job.reschedule").extend({ slotId: id }),
+  on("job.reschedule").extend({ slotId: id, reason: s().optional() }),
   on("job.cancel").extend({ reason: s() }),
   z.object({ type: z.literal("bill.correct"), billId: id, cents: z.number(), reference: s(200) }),
   z.object({ type: z.literal("bill.paid"), billId: id }),
@@ -68,7 +68,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("home.plan"), homeId: id, image: s(700_000).nullable() }),
   z.object({ type: z.literal("asset.save"), homeId: id, asset: z.object({ id: id.optional(), name: s(200), detail: s(400), roomId: id }) }),
   z.object({ type: z.literal("asset.remove"), homeId: id, assetId: id }),
-  z.object({ type: z.literal("contractor.save"), contractor: z.object({ id: id.optional(), name: s(200), trades: z.array(trade).max(5), gasCertified: z.boolean(), roundTheClock: z.boolean(), hourlyRate: z.number(), email: s(200).optional(), phone: s(60).optional() }) }),
+  z.object({ type: z.literal("contractor.save"), contractor: z.object({ id: id.optional(), name: s(200), trades: z.array(trade).max(5), gasCertified: z.boolean(), gasUntil: s(10).optional(), roundTheClock: z.boolean(), hourlyRate: z.number(), email: s(200).optional(), phone: s(60).optional() }) }),
   z.object({ type: z.literal("contractor.archive"), contractorId: id, archived: z.boolean() }),
   z.object({ type: z.literal("invoice.create"), residentId: id, rent: z.boolean().optional(), month: s(7), due: s(10), lines: z.array(z.object({ label: s(200), cents: z.number(), service: z.boolean().optional() })).max(10) }),
   z.object({ type: z.literal("lease.save"), lease: z.object({ id: id.optional(), residentId: id, coIds: z.array(id).max(10).optional(), start: s(10), end: s(10), rentCents: z.number(), serviceCents: z.number(), depositCents: z.number(), dueDay: z.number() }) }),
@@ -92,7 +92,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("entry.save"), entry: z.object({ id: id.optional(), category: s(200), question: s(400), answer: s(), keywords: z.array(s(100)).max(40) }) }),
   z.object({ type: z.literal("entry.remove"), entryId: id }),
   z.object({ type: z.literal("request.resolve"), requestId: id, resolved: z.boolean() }),
-  z.object({ type: z.literal("settings.save"), settings: z.object({ orgName: s(200), email: s(200), phone: s(100), address: s(400), iban: s(60).optional(), timeZone: s(60).optional(), lateFeeCents: z.number().optional(), lateFeeDays: z.number().optional() }) }),
+  z.object({ type: z.literal("settings.save"), settings: z.object({ orgName: s(200), email: s(200), phone: s(100), address: s(400), iban: s(60).optional(), timeZone: s(60).optional(), lateFeeCents: z.number().optional(), lateFeeDays: z.number().optional(), emergencyPhone: s(60).optional(), backupEmail: s(200).optional() }) }),
 ]) satisfies z.ZodType<Command>;
 
 // Fails to compile when a command is added to the core but not here.

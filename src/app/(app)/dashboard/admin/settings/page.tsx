@@ -80,6 +80,10 @@ export default function SettingsPage() {
       <Card><CardContent>
         <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (await send({ type: "settings.save", settings: { ...form, lateFeeCents: fee.trim() ? toCents(fee) : 0 } })) toast.success(t("common.saved")); }}>
           {fields.map(([k, label]) => <Field key={k} id={k} label={t(label)}><Input id={k} required maxLength={160} type={k === "email" ? "email" : "text"} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} /></Field>)}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="emergencyPhone" label={`${t("set.emergencyPhone")} (${t("common.optional")})`} help={t("set.emergencyPhoneHelp")}><Input id="emergencyPhone" type="tel" maxLength={40} value={form.emergencyPhone ?? ""} onChange={(e) => setForm({ ...form, emergencyPhone: e.target.value })} /></Field>
+            <Field id="backupEmail" label={`${t("set.backupEmail")} (${t("common.optional")})`} help={t("set.backupEmailHelp")}><Input id="backupEmail" type="email" maxLength={120} value={form.backupEmail ?? ""} onChange={(e) => setForm({ ...form, backupEmail: e.target.value })} /></Field>
+          </div>
           <Field id="iban" label={`IBAN (${t("common.optional")})`} help={t("set.ibanHelp")}><Input id="iban" maxLength={42} value={form.iban ?? ""} onChange={(e) => setForm({ ...form, iban: e.target.value })} /></Field>
           <Field id="zone" label={t("set.zone")} help={t("set.zoneHelp")}><Input id="zone" list="zones" required maxLength={60} autoComplete="off" value={form.timeZone ?? DEFAULT_ZONE} onChange={(e) => setForm({ ...form, timeZone: e.target.value })} /><datalist id="zones">{Intl.supportedValuesOf("timeZone").map((z) => <option key={z} value={z} />)}</datalist></Field>
           <div className="grid gap-4 sm:grid-cols-2">

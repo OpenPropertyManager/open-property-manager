@@ -3,11 +3,12 @@
 import { TriangleAlert } from "lucide-react";
 import { useApp } from "@/client/app";
 import type { Message } from "@/core/types";
-import { cn } from "@/lib/utils";
+import { cn, telLink } from "@/lib/utils";
 
 /** `mine` decides the side and colour, so renter and manager each see their own words on the right. */
 export function MessageBubble({ message, mine, name }: { message: Message; mine: boolean; name: string }) {
-  const { t, say, time } = useApp();
+  const { t, say, time, state } = useApp();
+  const phone = state.settings.emergencyPhone;
   const danger = message.tone === "danger";
   return (
     <div className={cn("flex w-full", mine ? "justify-end" : "justify-start")}>
@@ -31,6 +32,7 @@ export function MessageBubble({ message, mine, name }: { message: Message; mine:
             <ul className="mt-2 list-disc space-y-1 pl-5">{message.steps.map((s, i) => <li key={i}>{say(s)}</li>)}</ul>
           )
         )}
+        {danger && phone && <p className="mt-2 font-medium">{t("chat.callUs")} <a className="tap whitespace-nowrap underline underline-offset-4" href={telLink(phone)}>{phone}</a></p>}
         {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimise */}
         {message.photo && <img src={message.photo} alt={t("chat.photoAlt")} className="mt-3 max-h-64 rounded-lg" />}
       </div>
