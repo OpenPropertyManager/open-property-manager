@@ -1,6 +1,6 @@
 {
   "name": "open-property-manager",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Open-source property management with an AI service agent: repairs, contractors, leases, rent and invoices.",
   "license": "MIT",
   "author": "Floris Bruin",
