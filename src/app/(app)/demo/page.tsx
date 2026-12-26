@@ -10,6 +10,7 @@ import type { Actor } from "@/core/types";
 import type { Key } from "@/i18n/catalog";
 import { LANGS } from "@/i18n/catalog";
 import { HOME_OF, PATHS } from "@/lib/paths";
+import { HELP_URL } from "@/lib/project";
 
 const ROLES: { actor: Actor; icon: typeof House; text: Key }[] = [
   { actor: { role: "tenant", id: "r1" }, icon: House, text: "land.tenant" },
@@ -73,6 +74,7 @@ export default function StartPage() {
           <p className="mx-auto mt-8 max-w-2xl text-center text-sm text-muted-foreground">
             {t("land.note")} <Link className="font-medium text-primary underline underline-offset-4" href={PATHS.about}>{t("about.how")}</Link>
           </p>
+          {HELP_URL && <p className="mt-4 text-center"><a className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4" href={`${HELP_URL}?lang=${lang}`}>{t("land.help")}</a></p>}
         </div>
       )}
     </main>

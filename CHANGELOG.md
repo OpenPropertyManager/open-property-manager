@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org). Before 1.0, a minor version may contain breaking changes.
 
+## Unreleased
+
+- The website and the demo can link to your own contact page for property managers who want help (`NEXT_PUBLIC_HELP_URL`)
+- The install commands on the website are no longer cut off
+
 ## 0.5.0
 
 First public version.

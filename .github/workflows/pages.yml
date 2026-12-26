@@ -32,6 +32,8 @@ jobs:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           SITE_URL: ${{ steps.pages.outputs.base_url }}
           NEXT_PUBLIC_REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          # Optional: a repository variable with your own contact page
+          NEXT_PUBLIC_HELP_URL: ${{ vars.HELP_URL }}
       - run: npm run licenses -- --write && cp LICENSE THIRD_PARTY_NOTICES.txt out/
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with: { path: out }

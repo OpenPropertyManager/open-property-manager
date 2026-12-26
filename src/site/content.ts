@@ -13,6 +13,8 @@ type Copy = {
   more: { h: string; items: Item[] };
   compare: { h: string; p: string; feature: string; rows: string[]; yes: string; no: string; unknown: string; note: string; cells: Record<string, string>; sources: string };
   free: { h: string; p: string; items: Item[] };
+  /** Only shown when NEXT_PUBLIC_HELP_URL is set. */
+  work: { nav: string; h: string; p: string; items: Item[]; go: string };
   install: { h: string; p: string; try: string; own: string; docs: string; secrets: string };
   status: { h: string; p: string; works: string; notYet: string; worksItems: string[]; notYetItems: string[]; roadmap: string };
   help: { h: string; p: string; items: Item[]; start: string; issues: string };
@@ -92,6 +94,15 @@ const en: Copy = {
       { t: "A place to run it", p: "Your own server, or a cloud provider such as Supabase, AWS, Azure or Google Cloud." },
       { t: "AI, if you want it", p: "You pay your AI provider directly and set a limit. Without AI, a scripted agent asks fixed questions." },
     ],
+  },
+  work: {
+    nav: "For property managers", h: "Want this for your homes?", p: "You can do everything yourself, for free. If you would rather have someone next to you, we can set it up together.",
+    items: [
+      { t: "See how it would work", p: "A presentation of ten minutes: what it does, what it costs and what is not finished yet. We ask for your email address to send you the link." },
+      { t: "Try it with a few homes", p: "We start small, next to the way you work now, and agree beforehand what has to get better." },
+      { t: "Go on, or stop", p: "The code, the database and your data stay yours. You pay for our help, never for the software." },
+    ],
+    go: "See the presentation",
   },
   install: { h: "Try it, then run it", p: "Look around on your own computer, or start an installation with accounts and a database.", try: "Try it with Node.js", own: "Run it for real with Docker", docs: "Read the installation guide", secrets: "Choose two secrets first. The guide shows where." },
   status: {
@@ -188,6 +199,15 @@ const nl: Copy = {
       { t: "AI, als je dat wilt", p: "Je betaalt je AI-aanbieder rechtstreeks en stelt een limiet in. Zonder AI stelt een script vaste vragen." },
     ],
   },
+  work: {
+    nav: "Voor beheerders", h: "Dit voor jouw woningen?", p: "Je kunt alles zelf doen, gratis. Heb je liever iemand naast je, dan zetten we het samen op.",
+    items: [
+      { t: "Bekijk hoe het zou werken", p: "Een presentatie van tien minuten: wat het doet, wat het kost en wat nog niet af is. We vragen je e-mailadres om je de link te sturen." },
+      { t: "Probeer het met een paar woningen", p: "We beginnen klein, naast de manier waarop je nu werkt, en spreken vooraf af wat er beter moet gaan." },
+      { t: "Doorgaan of stoppen", p: "De code, de database en je gegevens blijven van jou. Je betaalt voor onze hulp, nooit voor de software." },
+    ],
+    go: "Bekijk de presentatie",
+  },
   install: { h: "Eerst proberen, dan gebruiken", p: "Kijk rond op je eigen computer, of start een installatie met accounts en een database.", try: "Uitproberen met Node.js", own: "Echt gebruiken met Docker", docs: "Lees de installatiegids (Engels)", secrets: "Kies eerst twee geheime waarden. De gids laat zien waar." },
   status: {
     h: "Hoe ver we zijn", p: "Dit is een jong project, en dat zeggen we liever eerlijk. Nog geen enkele organisatie gebruikt het voor echte woningen.",
@@ -282,6 +302,15 @@ const tr: Copy = {
       { t: "Çalışacağı yer", p: "Kendi sunucunuz veya Supabase, AWS, Azure, Google Cloud gibi bir sağlayıcı." },
       { t: "İsterseniz yapay zekâ", p: "Sağlayıcınıza doğrudan ödersiniz ve bir sınır koyarsınız. Yapay zekâ olmadan sabit bir akış soruları sorar." },
     ],
+  },
+  work: {
+    nav: "Yöneticiler için", h: "Bunu kendi evleriniz için ister misiniz?", p: "Her şeyi kendiniz, ücretsiz yapabilirsiniz. Yanınızda biri olsun isterseniz birlikte kurabiliriz.",
+    items: [
+      { t: "Nasıl çalışacağını görün", p: "On dakikalık İngilizce sunum: ne yapar, ne kadar tutar ve henüz ne eksik. Bağlantıyı göndermek için e-posta adresinizi isteriz." },
+      { t: "Birkaç evle deneyin", p: "Şimdiki çalışma biçiminizin yanında küçük başlarız ve neyin iyileşmesi gerektiğini önceden kararlaştırırız." },
+      { t: "Devam edin veya bırakın", p: "Kod, veritabanı ve verileriniz sizin kalır. Yalnızca yardımımız için ödersiniz, yazılım için asla." },
+    ],
+    go: "Sunumu görün",
   },
   install: { h: "Önce deneyin, sonra kullanın", p: "Kendi bilgisayarınızda deneyin veya hesaplı ve veritabanlı bir kurulum başlatın.", try: "Node.js ile deneyin", own: "Docker ile gerçek kurulum", docs: "Kurulum rehberini okuyun (İngilizce)", secrets: "Önce iki gizli değer seçin. Rehber nereye yazılacağını gösterir." },
   status: {

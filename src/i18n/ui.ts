@@ -34,6 +34,7 @@ export const ui = {
   "land.manager": ["Approve repairs, compare contractors and manage homes and renters", "Keur reparaties goed, vergelijk vakmensen en beheer woningen en huurders", "Onarımları onaylayın, ustaları karşılaştırın, evleri ve kiracıları yönetin"],
   "land.contractor": ["Accept a job, choose a time and finish the work", "Accepteer een klus, kies een tijd en rond het werk af", "Bir iş kabul edin, saat seçin ve işi tamamlayın"],
   "land.owner": ["See your homes, the rent received and your monthly statements", "Bekijk je woningen, de ontvangen huur en je maandafrekeningen", "Evlerinizi, alınan kirayı ve aylık hesap özetlerinizi görün"],
+  "land.help": ["Want this for your own homes?", "Dit voor je eigen woningen?", "Bunu kendi evleriniz için ister misiniz?"],
   "land.note": ["Everyone here is fictional. What you do stays in your browser, except chat messages when the live AI is on. Don't enter real personal details, and don't use this for a real emergency.", "Iedereen hier is fictief. Wat je doet blijft in je browser, behalve chatberichten als de echte AI aanstaat. Vul geen echte persoonsgegevens in en gebruik dit niet bij een echt noodgeval.", "Buradaki herkes kurgusaldır. Yaptıklarınız tarayıcınızda kalır; canlı yapay zekâ açıksa sohbet mesajları hariç. Gerçek kişisel bilgi girmeyin ve gerçek acil durumda kullanmayın."],
 
   "home.welcome": ["Welcome back, {name}.", "Welkom terug, {name}.", "Tekrar hoş geldiniz, {name}."],

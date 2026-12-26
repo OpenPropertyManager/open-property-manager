@@ -6,7 +6,7 @@ import type { Lang } from "@/core/types";
 import { LANGS } from "@/i18n/catalog";
 import { cn } from "@/lib/utils";
 import { PATHS } from "@/lib/paths";
-import { REPO_URL } from "@/lib/project";
+import { HELP_URL, REPO_URL } from "@/lib/project";
 import { COPY, PRODUCTS, SOURCES } from "./content";
 import { SHOTS, type Picture } from "./shots";
 
@@ -53,7 +53,8 @@ export function Site({ lang }: { lang: Lang }) {
   const c = COPY[lang];
   const shots = SHOTS[lang];
   const demo = `${PATHS.start}?lang=${lang}`;
-  const nav = [["#features", c.nav.features], ["#compare", c.nav.compare], ["#install", c.nav.install], ["#contribute", c.nav.contribute]] as const;
+  const help = HELP_URL && `${HELP_URL}?lang=${lang}`;
+  const nav = [["#features", c.nav.features], ["#compare", c.nav.compare], ...(help ? [["#work", c.work.nav] as const] : []), ["#install", c.nav.install], ["#contribute", c.nav.contribute]] as const;
 
   const cell = (v: string) => {
     if (v === "y") return <span className="inline-flex items-center gap-1.5"><Check aria-hidden className="size-4 text-success" />{c.compare.yes}</span>;
@@ -134,10 +135,17 @@ export function Site({ lang }: { lang: Lang }) {
           <ul className="grid gap-8 md:grid-cols-3">{c.free.items.map((x) => <li key={x.t} className="border-t-2 border-primary pt-5"><h3 className="text-lg font-semibold">{x.t}</h3><p className="mt-2 text-muted-foreground">{x.p}</p></li>)}</ul>
         </Section>
 
+        {help && (
+          <Section id="work" title={c.work.h} text={c.work.p} className="bg-accent">
+            <ol className="grid gap-8 md:grid-cols-3">{c.work.items.map((x, i) => <li key={x.t}><span aria-hidden className="flex size-9 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">{i + 1}</span><h3 className="mt-4 text-lg font-semibold">{x.t}</h3><p className="mt-2">{x.p}</p></li>)}</ol>
+            <div className="mt-10"><Action href={help} main>{c.work.go}<ArrowRight aria-hidden className="size-4" /></Action></div>
+          </Section>
+        )}
+
         <Section id="install" title={c.install.h} text={c.install.p} className="bg-background">
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-6 lg:grid-cols-[5fr_4fr]">
             {([[c.install.try, `git clone \\\n  ${REPO_URL}\ncd ${REPO_URL.split("/").at(-1)}\nnpm install\nnpm run dev`, ""], [c.install.own, `docker compose up -d --build\ndocker compose exec app node setup.cjs \\\n  --org "Canal Homes" --email you@example.com`, c.install.secrets]] as const).map(([title, code, note]) => (
-              <div key={title} className="min-w-0"><h3 className="text-lg font-semibold">{title}</h3><pre tabIndex={0} aria-label={title} className="mt-3 overflow-x-auto rounded-xl bg-[#0b1320] p-5 font-mono text-sm leading-relaxed text-[#e2f3f8]"><code>{code}</code></pre>{note && <p className="mt-2 text-sm text-muted-foreground">{note}</p>}</div>
+              <div key={title} className="min-w-0"><h3 className="text-lg font-semibold">{title}</h3><pre className="mt-3 rounded-xl whitespace-pre-wrap [overflow-wrap:anywhere] bg-[#0b1320] p-5 font-mono text-sm leading-relaxed text-[#e2f3f8]"><code>{code}</code></pre>{note && <p className="mt-2 text-sm text-muted-foreground">{note}</p>}</div>
             ))}
           </div>
           <div className="mt-8"><Action href={file("docs/install.md")}><BookOpen aria-hidden className="size-4" />{c.install.docs}</Action></div>
@@ -158,7 +166,7 @@ export function Site({ lang }: { lang: Lang }) {
         <div className="bg-[#003f5c] text-white">
           <div className={cn(wrap, "flex flex-col gap-8 py-16 md:flex-row md:items-center md:justify-between md:py-20")}>
             <div className="max-w-xl"><h2 className="text-3xl font-bold tracking-tight md:text-4xl">{c.end.h}</h2><p className="mt-3 text-lg text-white/90">{c.end.p}</p></div>
-            <Action href={demo} main light>{c.hero.demo}<ArrowRight aria-hidden className="size-4" /></Action>
+            <div className="flex flex-wrap gap-3"><Action href={demo} main light>{c.hero.demo}<ArrowRight aria-hidden className="size-4" /></Action>{help && <Action href={help} light>{c.work.go}</Action>}</div>
           </div>
         </div>
       </main>
