@@ -50,11 +50,12 @@ export function billChecks(state: State, billId: string): { ok: boolean; text: T
 /** Paid in full closes the invoice. A question stays open until a person answers it. */
 function pay(i: Invoice, payment: Payment): Partial<Invoice> {
   const payments = [...(i.payments ?? []), payment];
-  return { payments, ...(i.status === "open" && balanceOf({ ...i, payments }) <= 0 && { status: "paid" as const }) };
+  const left = balanceOf({ ...i, payments });
+  // Money that goes back to the renter opens the invoice again.
+  return { payments, ...(i.status === "open" && left <= 0 && { status: "paid" as const }), ...(i.status === "paid" && i.payments && left > 0 && { status: "open" as const }) };
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export { ONLINE };
 const VISIT = { contractorId: undefined, slotId: undefined, visitOn: undefined };
 
 export function apply(state: State, command: Command, ctx: Context): State {
@@ -523,14 +524,25 @@ export function apply(state: State, command: Command, ctx: Context): State {
       for (const row of command.rows) {
         if (row.bankId && known.has(row.bankId)) continue; // this bank line was imported before
         const i = find(invoices, row.invoiceId);
-        // Money from an online payment is there, whatever happened to the invoice in the meantime.
-        if ((i.status === "paid" || i.status === "cancelled") && !row.bankId?.startsWith(ONLINE)) return refuse("error.status");
+        if (i.status === "paid" || i.status === "cancelled") return refuse("error.status");
         if (!validDate(row.on) || row.on > addDays(today, 1)) return refuse("error.dates");
         // Paying too much happens. The invoice then shows what the renter can get back.
         if (!(Number.isInteger(row.cents) && row.cents > 0 && row.cents <= 10_000_000)) return refuse("error.amount");
         invoices = replace(invoices, i.id, pay(i, { id: `p${nextId()}`, cents: row.cents, on: row.on, reference: clip(row.reference, 120), ...(row.bankId && { bankId: row.bankId }), ...(row.iban && validIban(row.iban) && { iban: row.iban }) }));
       }
       return invoices === state.invoices ? state : done({ invoices });
+    }
+    case "payment.online": {
+      // The payments with this number always add up to what the provider kept, however often and in whatever order it calls.
+      // The money is real, whatever happened to the invoice in the meantime.
+      const i = find(state.invoices, command.invoiceId);
+      const bankId = `${ONLINE}${command.ref}`;
+      if (i.undone?.includes(bankId)) return state;
+      if (![command.cents, command.backCents].every((n) => Number.isInteger(n) && n >= 0 && n <= 10_000_000) || !validDate(command.on)) return refuse("error.amount");
+      const mine = (i.payments ?? []).filter((p) => p.bankId === bankId);
+      const cents = Math.max(0, command.cents - command.backCents) - mine.reduce((sum, p) => sum + p.cents, 0);
+      if (!cents) return state;
+      return done({ invoices: replace(state.invoices, i.id, pay(i, { id: `p${nextId()}`, cents, on: mine.length ? today : command.on, reference: clip(command.reference, 120), bankId })) });
     }
     case "payment.remove": {
       const p = find(state.invoices, command.invoiceId).payments?.find((x) => x.id === command.paymentId);
@@ -540,9 +552,11 @@ export function apply(state: State, command: Command, ctx: Context): State {
       return done({
         invoices: state.invoices.map((i) => {
           if (!ids.includes(i.id)) return i;
-          const payments = (i.payments ?? []).filter((x) => x.id !== p.id);
+          // An online payment goes with its refunds, and stays away when the provider reports it again.
+          const online = p.bankId?.startsWith(ONLINE) ? p.bankId : undefined;
+          const payments = (i.payments ?? []).filter((x) => x.id !== p.id && !(online && x.bankId === online));
           const left = balanceOf({ ...i, payments });
-          return { ...i, payments, status: i.status === "paid" && left > 0 ? "open" : i.status === "open" && left <= 0 ? "paid" : i.status };
+          return { ...i, payments, ...(online && { undone: [...(i.undone ?? []), online] }), status: i.status === "paid" && left > 0 ? "open" : i.status === "open" && left <= 0 ? "paid" : i.status };
         }),
       });
     }

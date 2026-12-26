@@ -9,7 +9,7 @@ import { balanceOf, invoicesOf, lateFeeFor, matchPayments, openCharges, readBank
 import { initialState } from "./seed";
 import { dayOf } from "./time";
 import type { Actor, Command, FileRef, State } from "./types";
-import { apply, ONLINE } from "./workflow";
+import { apply } from "./workflow";
 
 const NOW = "2027-01-13T10:00:00.000Z";
 const manager: Actor = { role: "manager", id: "m1" };
@@ -228,12 +228,12 @@ describe("time zone", () => {
 
 describe("money that arrives online", () => {
   it("is never refused, not even for an invoice that was paid or cancelled in the meantime", () => {
-    const row = { invoiceId: "F-2001", cents: 1000, on: "2027-01-13", reference: "x", bankId: `${ONLINE}tr_1` };
-    const cancelled = run(start(), manager, { type: "invoice.cancel", invoiceId: "F-2001", reason: "x" }, { type: "payments.record", rows: [row] });
+    const row = { type: "payment.online" as const, invoiceId: "F-2001", ref: "tr_1", cents: 1000, backCents: 0, on: "2027-01-13", reference: "x" };
+    const cancelled = run(start(), manager, { type: "invoice.cancel", invoiceId: "F-2001", reason: "x" }, row);
     expect(balanceOf(cancelled.invoices.find((i) => i.id === "F-2001")!)).toBe(-1000);
-    const paid = run(start(), manager, { type: "invoice.paid", invoiceId: "F-2001" }, { type: "payments.record", rows: [row] }, { type: "payments.record", rows: [row] });
+    const paid = run(start(), manager, { type: "invoice.paid", invoiceId: "F-2001" }, row, row);
     expect(balanceOf(paid.invoices.find((i) => i.id === "F-2001")!)).toBe(-1000);
-    expect(() => run(paid, manager, { type: "payments.record", rows: [{ ...row, bankId: "other" }] })).toThrow("error.status");
+    expect(() => run(paid, manager, { type: "payments.record", rows: [{ invoiceId: "F-2001", cents: 1000, on: "2027-01-13", reference: "x" }] })).toThrow("error.status");
   });
 });
 

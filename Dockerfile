@@ -17,6 +17,6 @@ COPY --from=build --chown=node:node /app/.next/setup.cjs ./setup.cjs
 COPY --from=build --chown=node:node /app/src/server/db/schema.sql ./schema.sql
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD wget -qO- http://127.0.0.1:3000/api/session >/dev/null || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1
 # With a database, update the tables before starting.
 CMD ["sh", "-c", "if [ -n \"$DATABASE_URL\" ]; then node setup.cjs; fi && exec node server.js"]

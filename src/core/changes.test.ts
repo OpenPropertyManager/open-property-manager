@@ -274,3 +274,32 @@ it("keeps invoices of a shared lease visible to both", () => {
   expect(invoicesOf(start(), "r7").map((i) => i.id)).toContain("F-2004");
   expect(viewFor(start(), marcus).residents).toHaveLength(2);
 });
+
+describe("payment.online", () => {
+  const online = (cents: number, backCents = 0, on = "2026-06-01") => ({ type: "payment.online" as const, invoiceId: "F-X", ref: "tr_1", cents, backCents, on, reference: "tr_1" });
+  const boss = { role: "manager" as const, id: "m1" };
+  const start = () => { const s = initialState(); return { ...s, invoices: [{ id: "F-X", residentId: "r1", month: "2026-06", due: "2026-06-01", lines: [{ label: "Rent", cents: 10000 }], status: "open" as const, remindedAt: [] }, ...s.invoices] }; };
+  const run = (s: ReturnType<typeof initialState>, c: Command) => apply(s, c, { actor: boss, now: "2026-06-10T10:00:00Z" });
+  const of = (s: ReturnType<typeof initialState>) => s.invoices.find((i) => i.id === "F-X")!;
+
+  it("always adds up to what the provider kept", () => {
+    let s = run(start(), online(10000));
+    expect(of(s)).toMatchObject({ status: "paid" });
+    expect(run(s, online(10000))).toBe(s);
+    s = run(s, online(10000, 2500));
+    expect(of(s)).toMatchObject({ status: "open", payments: [{ cents: 10000, on: "2026-06-01" }, { cents: -2500, on: "2026-06-10" }] });
+    s = run(s, online(10000)); // the chargeback was reversed
+    expect(balanceOf(of(s))).toBe(0);
+    expect(of(s).status).toBe("paid");
+  });
+  it("tells the managers when money goes back", () => {
+    const paid = run(start(), online(10000));
+    expect(noticesFor(paid, run(paid, online(10000, 10000))).map((n) => [n.to.role, n.subject.k])).toEqual([["manager", "mail.moneyBack"]]);
+  });
+  it("undoes a payment together with its refund, for good", () => {
+    let s = run(run(start(), online(10000)), online(10000, 2500));
+    s = run(s, { type: "payment.remove", invoiceId: "F-X", paymentId: of(s).payments![1].id });
+    expect(of(s).payments).toEqual([]);
+    expect(run(s, online(10000))).toBe(s);
+  });
+});

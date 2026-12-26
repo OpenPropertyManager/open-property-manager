@@ -7,7 +7,7 @@ import type { Actor, Command, Lang, State, Text } from "@/core/types";
 import { initialState, NO_RECORDS } from "@/core/seed";
 import { balanceOf } from "@/core/rent";
 import { dayOf } from "@/core/time";
-import { ONLINE, WorkflowError } from "@/core/workflow";
+import { WorkflowError } from "@/core/workflow";
 import { formatAgo, formatDate, formatMoney, formatMonth, formatTime, say, type Key } from "@/i18n/catalog";
 import { STATIC_DEMO } from "@/lib/project";
 import { usePath } from "@/lib/use-path";
@@ -185,8 +185,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       payInDemo: !demo ? null : (invoiceId) => {
         const invoice = all.invoices.find((i) => i.id === invoiceId);
         if (!invoice) return Promise.resolve(null);
-        const id = crypto.randomUUID();
-        return send({ type: "payments.record", rows: [{ invoiceId, cents: balanceOf(invoice), on: dayOf(new Date().toISOString(), all.settings.timeZone), reference: say({ k: "payo.reference" }, lang), bankId: `${ONLINE}${id}` }] }, { role: "manager", id: "m1" });
+        return send({ type: "payment.online", invoiceId, ref: crypto.randomUUID(), cents: balanceOf(invoice), backCents: 0, on: dayOf(new Date().toISOString(), all.settings.timeZone), reference: say({ k: "payo.reference" }, lang) }, { role: "manager", id: "m1" });
       },
       moving,
       switchTo: (next, path) => {

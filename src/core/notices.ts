@@ -1,5 +1,5 @@
 import { needsTakeover, slotText, unanswered } from "./text";
-import { isFit, rentersOf } from "./rent";
+import { isFit, ONLINE, rentersOf } from "./rent";
 import type { Invoice, Msg, Role, State } from "./types";
 
 /**
@@ -77,6 +77,9 @@ export function noticesFor(before: State, after: State): Notice[] {
       if (was === i) continue;
       const p = { id: i.id, due: `#date:${i.due}` };
       const path = "/dashboard/invoices";
+      const last = i.payments?.at(-1);
+      // A refund is known, a chargeback is news.
+      if (was && last && last.cents < 0 && last.bankId?.startsWith(ONLINE) && i.payments!.length > (was.payments?.length ?? 0)) notices.push({ to: { role: "manager" }, path: `/dashboard/admin/invoices/view?id=${i.id}`, subject: { k: "mail.moneyBack", p: { ...p, amount: `#eur:${-last.cents}` } }, body: { k: "mail.moneyBackText", p } });
       for (const to of payers(i)) if (!was) notices.push({ to, path, subject: { k: "mail.invoice", p }, body: { k: "mail.invoiceText", p } });
       else if (i.status === "cancelled" && was.status !== "cancelled") notices.push({ to, path, subject: { k: "mail.invoiceOff", p }, body: { k: "mail.invoiceOffText", p } });
       else if (i.lines.length > was.lines.length && i.lines.some((l) => typeof l.label !== "string" && l.label.k === "line.late") && !was.lines.some((l) => typeof l.label !== "string" && l.label.k === "line.late")) notices.push({ to, path, subject: { k: "mail.fee", p }, body: { k: "mail.feeText", p } });

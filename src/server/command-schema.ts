@@ -73,6 +73,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("invoice.create"), residentId: id, rent: z.boolean().optional(), month: s(7), due: s(10), lines: z.array(z.object({ label: s(200), cents: z.number(), service: z.boolean().optional() })).max(10) }),
   z.object({ type: z.literal("lease.save"), lease: z.object({ id: id.optional(), residentId: id, coIds: z.array(id).max(10).optional(), start: s(10), end: s(10), rentCents: z.number(), serviceCents: z.number(), depositCents: z.number(), dueDay: z.number() }) }),
   z.object({ type: z.literal("rent.run"), month: s(7), leaseIds: z.array(id).max(5000) }),
+  z.object({ type: z.literal("payment.online"), invoiceId: id, ref: s(80), cents: z.number(), backCents: z.number(), on: s(10), reference: s(200) }),
   z.object({ type: z.literal("payments.record"), rows: z.array(z.object({ invoiceId: id, cents: z.number(), on: s(10), reference: s(200), bankId: s(40).optional(), iban: s(40).optional() })).max(500) }),
   z.object({ type: z.literal("payment.remove"), invoiceId: id, paymentId: id }),
   z.object({ type: z.literal("rent.increase"), from: s(10), bp: z.number(), leaseIds: z.array(id).max(5000) }),

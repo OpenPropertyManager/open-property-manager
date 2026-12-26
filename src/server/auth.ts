@@ -35,7 +35,7 @@ export async function memberOf(req: Request): Promise<Member | null> {
     `select m.org_id, m.role, m.person_id from property_manager.members m
      left join property_manager.records r on r.org_id = m.org_id and r.id = m.person_id and r.kind = case m.role when 'tenant' then 'residents' when 'owner' then 'owners' else 'contractors' end
      where m.user_id = $1 and (m.role = 'manager'
-       or (m.role = 'tenant' and r.data->>'status' in ('invited', 'active'))
+       or (m.role = 'tenant' and r.data->>'status' in ('invited', 'active', 'moved_out'))
        or (m.role in ('contractor', 'owner') and r.data->>'archived' = 'false'))`,
     [session.user.id],
   );

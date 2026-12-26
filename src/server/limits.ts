@@ -1,3 +1,27 @@
+/** Counts per name, and forgets after a while. In memory, so per server and until a restart. */
+function counter(windowMs: number) {
+  const seen = new Map<string, { n: number; until: number }>();
+  return (name: string, add: number, now: number) => {
+    if (seen.size > 5000) for (const [k, v] of seen) if (v.until <= now) seen.delete(k);
+    let c = seen.get(name);
+    if (!c || c.until <= now) seen.set(name, (c = { n: 0, until: now + windowMs }));
+    return (c.n += add);
+  };
+}
+
+/** Far more than anyone needs, so one account can't fill the database. Managers have no limit. */
+const ACTIONS = 500;
+const PHOTOS = 40;
+const actions = counter(864e5);
+const photos = counter(864e5);
+export const mayAct = (person: string, photo: boolean, now = Date.now()) => actions(person, 1, now) <= ACTIONS && (!photo || photos(person, 1, now) <= PHOTOS);
+
+/** Wrong passwords for one address, wherever they come from. The limit per visitor is in auth.ts. */
+const WRONG = 20;
+const wrong = counter(15 * 60_000);
+export const maySignIn = (email: string, now = Date.now()) => wrong(email, 0, now) < WRONG;
+export const signInFailed = (email: string, now = Date.now()) => void wrong(email, 1, now);
+
 /**
  * Spending limits for the language model. Counted in memory, so they reset on a
  * restart and count per server instance: always set a spending limit at the AI

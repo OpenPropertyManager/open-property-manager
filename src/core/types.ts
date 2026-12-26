@@ -283,6 +283,8 @@ export type Invoice = {
   /** Set when it came from the monthly rent run. */
   leaseId?: string;
   payments?: Payment[];
+  /** Online payments a manager took off again: the provider may still report them. */
+  undone?: string[];
 };
 
 export type Bill = {
@@ -396,6 +398,8 @@ export type Command =
   | { type: "lease.remove"; leaseId: string }
   | { type: "rent.run"; month: string; leaseIds: string[] }
   | { type: "payments.record"; rows: PaymentRow[] }
+  /** What the payment provider says about one payment now: `backCents` was refunded or charged back. */
+  | { type: "payment.online"; invoiceId: string; ref: string; cents: number; backCents: number; on: string; reference: string }
   | { type: "payment.remove"; invoiceId: string; paymentId: string }
   | { type: "rent.increase"; from: string; bp: number; leaseIds: string[] }
   | { type: "rent.increase.cancel"; leaseId: string; from: string }

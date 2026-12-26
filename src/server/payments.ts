@@ -2,7 +2,7 @@ import { viewFor } from "@/core/access";
 import { balanceOf } from "@/core/rent";
 import { dayOf } from "@/core/time";
 import type { Lang } from "@/core/types";
-import { ONLINE, WorkflowError } from "@/core/workflow";
+import { WorkflowError } from "@/core/workflow";
 import type { Member } from "./auth";
 import { readState } from "./db/store";
 import { runCommand } from "./service";
@@ -14,7 +14,8 @@ import { runCommand } from "./service";
 export const paymentsOn = () => Boolean(process.env.MOLLIE_API_KEY);
 
 const LOCALE: Record<Lang, string> = { en: "en_GB", nl: "nl_NL", tr: "en_GB" };
-type Payment = { id: string; status: string; amount: { currency: string; value: string }; paidAt?: string; metadata?: { org?: string; invoiceId?: string } | null; _links?: { checkout?: { href: string } } };
+type Amount = { currency: string; value: string };
+type Payment = { id: string; status: string; amount: Amount; amountRefunded?: Amount; amountChargedBack?: Amount; paidAt?: string; metadata?: { org?: string; invoiceId?: string } | null; _links?: { checkout?: { href: string } } };
 
 async function mollie(path: string, body?: object): Promise<Payment | null> {
   let res: Response;
@@ -61,18 +62,20 @@ export async function startPayment({ org, actor }: Member, invoiceId: unknown): 
 
 /**
  * The provider only sends an id, and anyone can send one. So nothing in the call is trusted: the payment
- * is fetched with our own key. Recording it twice changes nothing, because its id is stored with it.
+ * is fetched with our own key. It calls again after a refund or chargeback, and sometimes twice for the same news:
+ * the core compares what the provider kept with what is recorded, so only a difference changes the invoice.
  */
 export async function settlePayment(id: string): Promise<void> {
   if (!paymentsOn() || !/^tr_\w{1,60}$/.test(id)) return;
   const p = await mollie(`/${id}`);
   if (p?.status !== "paid" || p.id !== id || !p.metadata?.org || !p.metadata.invoiceId) return;
-  const cents = Math.round(Number(p.amount.value) * 100);
+  const inCents = (a?: Amount) => (a ? Math.round(Number(a.value) * 100) : 0);
+  const cents = inCents(p.amount);
   if (p.amount.currency !== "EUR" || !(cents > 0)) return;
   const { org, invoiceId } = p.metadata;
   const zone = (await readState(org)).state.settings.timeZone;
   await runCommand({ userId: "payments", org, actor: { role: "manager", id: "payments" } }, {
-    type: "payments.record",
-    rows: [{ invoiceId, cents, on: dayOf(p.paidAt ?? new Date().toISOString(), zone), reference: id, bankId: `${ONLINE}${id}` }],
+    type: "payment.online", invoiceId, ref: id, cents, backCents: inCents(p.amountRefunded) + inCents(p.amountChargedBack),
+    on: dayOf(p.paidAt ?? new Date().toISOString(), zone), reference: id,
   });
 }

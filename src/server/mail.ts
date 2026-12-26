@@ -12,7 +12,9 @@ import { pool, transaction } from "./db/pool";
  */
 export const mailOn = () => Boolean(process.env.SMTP_URL && process.env.MAIL_FROM);
 
-const MAX_ATTEMPTS = 8;
+/** Later and later, then every hour: together about five days, so a mail server can be down for a weekend. */
+const MAX_ATTEMPTS = 126;
+const LONGEST_WAIT = 60;
 /** An emergency is sent again every 10 minutes, for at most 2 hours, until someone takes over. */
 const ALARM_MINUTES = 10;
 const MAX_ALARMS = 12;
@@ -38,12 +40,13 @@ export async function queue(db: PoolClient, org: string, notices: Notice[]) {
 
 type Row = { id: string; org_id: string; role: Role; person_id: string | null; notice: Notice; attempts: number; alarms: number };
 
-/** Addresses as they are now, so someone who moved out gets nothing. */
+/** Addresses as they are now. Someone who moved out still hears about what is left, when they can sign in to see it. */
 async function recipients(db: PoolClient, row: Row): Promise<{ to: string[]; lang: Lang }> {
   if (row.role === "tenant") {
     const { rows } = await db.query<{ email: string; lang: Lang }>(
-      `select data->>'email' as email, data->>'lang' as lang from property_manager.records
-       where org_id = $1 and kind = 'residents' and id = $2 and data->>'status' = 'active'`, [row.org_id, row.person_id]);
+      `select data->>'email' as email, data->>'lang' as lang from property_manager.records r
+       where org_id = $1 and kind = 'residents' and id = $2 and (data->>'status' = 'active'
+         or (data->>'status' = 'moved_out' and exists (select 1 from property_manager.members m where m.org_id = r.org_id and m.role = 'tenant' and m.person_id = r.id)))`, [row.org_id, row.person_id]);
     return { to: rows.map((r) => r.email), lang: rows[0]?.lang ?? "en" };
   }
   const { rows } = await db.query<{ email: string }>(
@@ -81,9 +84,9 @@ const sendNext = () =>
       else await drop();
     } catch (e) {
       console.error(`email failed: ${(e as { code?: string }).code ?? "error"} (attempt ${row.attempts + 1})`);
-      // An emergency keeps trying every minute; other messages wait longer each time and stop after about four hours.
+      // An emergency keeps trying every minute; other messages wait longer each time.
       if (!alarm && row.attempts + 1 >= MAX_ATTEMPTS) await drop();
-      else await db.query("update property_manager.outbox set attempts = attempts + 1, next_at = now() + make_interval(mins => $2) where id = $1", [row.id, alarm ? 1 : 2 ** row.attempts]);
+      else await db.query("update property_manager.outbox set attempts = attempts + 1, next_at = now() + make_interval(mins => $2) where id = $1", [row.id, alarm ? 1 : Math.min(2 ** Math.min(row.attempts, 10), LONGEST_WAIT)]);
     }
     return true;
   });
@@ -112,3 +115,6 @@ export async function mailInvitation(email: string, orgName: string, url: string
 }
 
 export const waitingMail = async () => Number((await pool().query("select count(*) as n from property_manager.outbox")).rows[0].n);
+
+/** Messages of one organisation that failed several times in a row, so a manager finds out that email does not work. */
+export const stuckMail = async (org: string) => (mailOn() ? Number((await pool().query("select count(*) as n from property_manager.outbox where org_id = $1 and attempts >= 3", [org])).rows[0].n) : 0);

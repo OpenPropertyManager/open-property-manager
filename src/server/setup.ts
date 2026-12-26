@@ -9,11 +9,15 @@ import { cleanEmail, createInvitation } from "./invitations";
 
 /** Creates or updates the tables. Safe to run on every release, also by two servers at once. */
 export async function migrate(schema: string) {
-  await transaction(async (db) => {
-    await db.query("select pg_advisory_xact_lock(727274)");
-    await db.query(schema);
-  });
-  await (await getMigrations(authOptions())).runMigrations();
+  // Held on one connection during both steps, so a second server waits until everything is there.
+  const lock = await pool().connect();
+  try {
+    await lock.query("select pg_advisory_lock(727274)");
+    await transaction((db) => db.query(schema));
+    await (await getMigrations(authOptions())).runMigrations();
+  } finally {
+    lock.release(true); // closing the connection gives the lock back
+  }
 }
 
 /** A new organisation: the starter knowledge base, and no people or homes. */

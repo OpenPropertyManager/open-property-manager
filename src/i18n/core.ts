@@ -162,7 +162,6 @@ export const core = {
   "error.dueDay": ["Choose a due day from 1 to 28", "Kies een betaaldag van 1 tot en met 28", "1 ile 28 arasında bir ödeme günü seçin"],
   "error.leaseOverlap": ["This renter already has a lease in that period", "Deze huurder heeft al een huurcontract in die periode", "Bu kiracının o dönemde zaten bir sözleşmesi var"],
   "error.nothingToCharge": ["There is nothing left to charge for this month", "Er valt niets meer in rekening te brengen voor deze maand", "Bu ay için faturalanacak bir şey kalmadı"],
-  "error.tooMuch": ["This is more than what is still owed", "Dit is meer dan er nog openstaat", "Bu, kalan borçtan fazla"],
   "error.storage": ["Your browser storage is full. Remove a photo or start over.", "De opslag van je browser is vol. Verwijder een foto of begin opnieuw.", "Tarayıcı depolama alanı dolu. Bir fotoğrafı silin veya baştan başlayın."],
   "error.unknown": ["Something went wrong. Please try again.", "Er ging iets mis. Probeer het opnieuw.", "Bir şeyler ters gitti. Lütfen tekrar deneyin."],
   "error.emailTaken": ["This email address already has an account", "Dit e-mailadres heeft al een account", "Bu e-posta adresinin zaten bir hesabı var"],

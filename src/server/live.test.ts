@@ -9,12 +9,15 @@ import { CommandSchema } from "./command-schema";
 import { inOrg, pool } from "./db/pool";
 import { readState } from "./db/store";
 import { balanceOf } from "@/core/rent";
-import { readFile, storeFile, typeOf } from "./files";
-import { deliver, waitingMail } from "./mail";
-import { acceptInvitation, invitePerson, previewInvitation } from "./invitations";
+import { typeOf } from "./file-type";
+import { cleanFiles, readFile, storeFile } from "./files";
+import { maySignIn, mayAct, signInFailed } from "./limits";
+import { deliver, stuckMail, waitingMail } from "./mail";
+import { acceptInvitation, inviteColleague, invitePerson, previewInvitation } from "./invitations";
 import { settlePayment, startPayment } from "./payments";
 import { currentState, runCommand } from "./service";
 import { createOrg, inviteManager, migrate, resetLink } from "./setup";
+import { listTeam, removeColleague, removeManager } from "./team";
 
 /** Needs an empty PostgreSQL database: TEST_DATABASE_URL=postgres://... npm test */
 const url = process.env.TEST_DATABASE_URL;
@@ -40,7 +43,7 @@ describe.runIf(url)("accounts and database", () => {
     vi.stubEnv("APP_URL", "http://localhost");
     vi.stubEnv("ANTHROPIC_API_KEY", "");
     const schema = readFileSync("src/server/db/schema.sql", "utf8");
-    await migrate(schema);
+    await Promise.all([migrate(schema), migrate(schema)]); // two servers starting at once
     await migrate(schema); // running it again changes nothing
     const demo = () => { const s = initialState(); return { ...s, residents: s.residents.map((r) => ({ ...r, email: mail(r.id) })) } as State; };
     a = await createOrg("Org A", mail("boss"), demo());
@@ -121,7 +124,7 @@ describe.runIf(url)("accounts and database", () => {
     expect(await currentState(boss, rev)).toEqual({ rev, state: null });
   });
 
-  it("invites once, for the right person, and ends access on moving out", async () => {
+  it("invites once, for the right person, who only keeps their papers after moving out", async () => {
     await runCommand(boss, { type: "resident.invite", residentId: "r6" });
     const old = token((await invitePerson(a, "tenant", "r6")).url);
     const link = token((await invitePerson(a, "tenant", "r6")).url);
@@ -135,9 +138,57 @@ describe.runIf(url)("accounts and database", () => {
     expect(tim.actor).toEqual({ role: "tenant", id: "r6" });
     await runCommand(tim, { type: "onboarding.complete", phone: "06 1", lang: "nl", contactBy: "email" });
     await runCommand(boss, { type: "resident.moveOut", residentId: "r6" });
-    expect(await memberOf(request)).toBeNull();
+    expect(await memberOf(request)).toMatchObject({ actor: { id: "r6" } });
+    await expect(runCommand(tim, { type: "ticket.start", text: "The tap drips" })).rejects.toThrow("error.forbidden");
+    const left = (await currentState(tim, -1)).state!;
+    expect(left.homes[0]).toMatchObject({ rooms: [], assets: [] });
     await expect(invitePerson(a, "tenant", "r1")).rejects.toThrow("error.status"); // already active
     await expect(invitePerson(a, "manager", "m1")).rejects.toThrow("error.required");
+  });
+
+  it("gives an account of someone who left to the same person when they come back, and to nobody else", async () => {
+    const back = { name: "Tim Again", email: mail("r6"), phone: "", homeId: "h2", leaseStart: "2030-01-01", lang: "en" as const };
+    const id = (await runCommand(boss, CommandSchema.parse({ type: "resident.save", resident: back }))).state!.residents.find((r) => r.name === back.name)!.id;
+    await runCommand(boss, { type: "resident.invite", residentId: id });
+    const old = await signIn(mail("r6"));
+    // Another organisation can't take the account, and nobody can by typing the address.
+    await expect(inviteColleague(b, mail("r6"))).rejects.toThrow("error.emailTaken");
+    await expect(acceptInvitation(token(await inviteManager(b, mail("r6"))), PASSWORD, null)).rejects.toThrow("error.emailTaken");
+    await pool().query("delete from property_manager.invitations where org_id = $1", [b]);
+    await runCommand(boss, { type: "contractor.save", contractor: { name: "Typed Co", trades: ["general"], gasCertified: false, roundTheClock: false, hourlyRate: 50 } });
+    const typed = (await readState(a)).state.contractors.at(-1)!.id;
+    await expect(acceptInvitation(token((await invitePerson(a, "contractor", typed)).url), PASSWORD, mail("r6"))).rejects.toThrow("error.emailTaken");
+
+    await acceptInvitation(token((await invitePerson(a, "tenant", id)).url), "a brand new password", null);
+    expect(await memberOf(old)).toBeNull(); // the old session ended
+    expect(await memberOf(await signIn(mail("r6"), "a brand new password"))).toMatchObject({ actor: { role: "tenant", id } });
+    // In use again, so it can't be taken a second time.
+    await expect(inviteColleague(a, mail("r6"))).rejects.toThrow("error.emailTaken");
+    await expect(acceptInvitation("made-up", PASSWORD, null)).rejects.toThrow("auth.badInvite");
+  });
+
+  it("shows who can manage and takes access away, but never from the last one", async () => {
+    await expect(listTeam(noor)).rejects.toThrow("error.forbidden");
+    await expect(removeColleague(noor, boss.actor.id)).rejects.toThrow("error.forbidden");
+    await expect(removeColleague(boss, boss.actor.id)).rejects.toThrow("error.lastManager");
+    await expect(removeManager(mail("boss"))).rejects.toThrow("only manager");
+    const invite = token((await inviteColleague(a, mail("kim"))).url);
+    expect(await listTeam(boss)).toEqual([{ id: boss.actor.id, email: mail("boss"), you: true, waiting: false }, expect.objectContaining({ email: mail("kim"), waiting: true })]);
+    await acceptInvitation(invite, PASSWORD, null);
+    const request = await signIn(mail("kim"));
+    const kim = (await memberOf(request))!;
+    await expect(removeColleague(otherBoss, kim.actor.id)).rejects.toThrow("error.notFound");
+    // Clicked twice: once is enough.
+    const twice = await Promise.allSettled([removeColleague(boss, kim.actor.id), removeColleague(boss, kim.actor.id)]);
+    expect(twice.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await memberOf(request)).toBeNull();
+    expect((await pool().query(`select 1 from property_manager.account x join property_manager."user" u on u.id = x."userId" where u.email = $1`, [mail("kim")])).rowCount).toBe(0);
+    expect((await pool().query("select count(*)::int as n from property_manager.session where \"userId\" = $1", [kim.userId])).rows[0].n).toBe(0);
+    expect(await listTeam(boss)).toHaveLength(1);
+    // An open invitation can be taken back, also from the command line.
+    const second = token((await inviteColleague(a, mail("kim"))).url);
+    await removeManager(mail("kim"));
+    await expect(previewInvitation(second)).rejects.toThrow("auth.badInvite");
   });
 
   it("refuses expired invitations and email addresses that are taken", async () => {
@@ -163,6 +214,19 @@ describe.runIf(url)("accounts and database", () => {
       expect(smtp.mails).toHaveLength(0); // the mail server is down
       expect(await waitingMail()).toBe(1);
       expect(JSON.stringify(error.mock.calls)).not.toContain("@");
+      expect(await stuckMail(a)).toBe(0); // one failure is nothing special
+      for (let n = 0; n < 2; n++) { await later(); await deliver(); }
+      expect([await stuckMail(a), await stuckMail(b)]).toEqual([1, 0]);
+      // An ordinary message waits an hour at most, and is still there after a weekend.
+      await pool().query("update property_manager.outbox set next_at = now() + interval '1 day' where org_id = $1", [a]);
+      await runCommand(boss, { type: "invoice.create", residentId: "r1", month: "2031-07", due: "2031-07-01", lines: [{ label: "Key", cents: 900 }] });
+      await pool().query("update property_manager.outbox set attempts = 70 where org_id = $1 and notice->>'alarm' is null", [a]);
+      await deliver();
+      const { rows: waiting } = await pool().query("select id, attempts, next_at - now() < interval '61 minutes' as soon from property_manager.outbox where org_id = $1 and notice->>'alarm' is null", [a]);
+      expect(waiting).toEqual([expect.objectContaining({ attempts: 71, soon: true })]);
+      await pool().query("update property_manager.outbox set attempts = 125, next_at = now() where id = $1", [waiting[0].id]);
+      await deliver();
+      expect((await pool().query("select 1 from property_manager.outbox where id = $1", [waiting[0].id])).rowCount).toBe(0);
       down = false;
       await later(); await deliver();
       await later(); await deliver();
@@ -214,10 +278,38 @@ describe.runIf(url)("accounts and database", () => {
     // Nothing refers to it any more: it goes after a day, and files in use stay.
     const loose = await storeFile(boss, pdf);
     await pool().query("update property_manager.files set created_at = now() - interval '2 days' where org_id = $1", [a]);
-    await storeFile(boss, pdf);
+    await cleanFiles(a);
     const left = (await pool().query("select id from property_manager.files where org_id = $1", [a])).rows.map((r) => r.id);
     expect(left).toContain(file.id);
     expect(left).not.toContain(loose.id);
+  });
+
+  it("keeps pictures out of the records, for the people who may see them", async () => {
+    const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(900, 7)]);
+    const photo = `data:image/jpeg;base64,${jpg.toString("base64")}`;
+    const { state } = await runCommand(noor, { type: "ticket.start", text: "The tap in the bathroom drips", photo });
+    const ticket = state!.tickets[0];
+    const url = ticket.messages.find((m) => m.photo)!.photo!;
+    expect(url).toMatch(/^\/api\/files\/[\w-]{36}$/);
+    const id = url.split("/")[3];
+    expect((await readFile(noor, id)).bytes.equals(jpg)).toBe(true);
+    expect((await readFile(boss, id)).mime).toBe("image/jpeg");
+    for (const stranger of [as(a, "tenant", "r2"), as(a, "contractor", "c1"), as(a, "owner", "o1"), otherBoss]) await expect(readFile(stranger, id)).rejects.toThrow("error.notFound");
+    // A plan, and a picture that an older version kept in the record itself.
+    await runCommand(boss, { type: "home.plan", homeId: "h1", image: photo });
+    await pool().query("update property_manager.records set data = jsonb_set(data, '{planImage}', to_jsonb($2::text)) where org_id = $1 and kind = 'homes' and id = 'h2'", [a, photo]);
+    await runCommand(boss, { type: "task.save", task: { title: "Check the roof", due: "2031-01-01", repeat: "none" } });
+    const { rows } = await pool().query("select id from property_manager.records where org_id = $1 and data::text like '%base64%'", [a]);
+    expect(rows).toEqual([]);
+    const plan = (await readState(a)).state.homes.find((h) => h.id === "h2")!.planImage!.split("/")[3];
+    // Cleaning up leaves everything that is in use.
+    await pool().query("update property_manager.files set created_at = now() - interval '2 days' where org_id = $1", [a]);
+    await cleanFiles(a);
+    expect((await readFile(boss, plan)).bytes.equals(jpg)).toBe(true);
+    expect((await readFile(boss, id)).bytes.equals(jpg)).toBe(true);
+    await runCommand(boss, { type: "home.plan", homeId: "h2", image: null });
+    await cleanFiles(a);
+    expect((await pool().query("select 1 from property_manager.files where org_id = $1 and id = $2", [a, plan])).rowCount).toBe(0);
   });
 
   it("records an online payment once, and trusts only the provider", async () => {
@@ -243,6 +335,19 @@ describe.runIf(url)("accounts and database", () => {
       expect((await now()).payments).toHaveLength(1);
       expect(await now()).toMatchObject({ status: "paid" });
       await expect(startPayment(noor, id)).rejects.toThrow("error.status");
+      // Part goes back, the provider says so twice, and then the bank takes the rest.
+      provider.pay(p.id, { amountRefunded: { currency: "EUR", value: "5.00" } });
+      await Promise.all([settlePayment(p.id), settlePayment(p.id)]);
+      expect((await now()).payments!.map((x) => x.cents)).toEqual([1995, -500]);
+      expect(await now()).toMatchObject({ status: "open" });
+      provider.pay(p.id, { amountChargedBack: { currency: "EUR", value: "14.95" } });
+      await settlePayment(p.id);
+      expect(balanceOf(await now())).toBe(1995);
+      // Taken off by a manager: it stays off, whatever is reported afterwards.
+      await runCommand(boss, { type: "payment.remove", invoiceId: id, paymentId: (await now()).payments![0].id });
+      provider.pay(p.id, { amountRefunded: undefined, amountChargedBack: undefined });
+      await settlePayment(p.id);
+      expect(await now()).toMatchObject({ payments: [], status: "open" });
       vi.stubEnv("MOLLIE_API_KEY", "wrong");
       await expect(settlePayment(p.id)).rejects.toThrow("error.payment"); // so the provider tries again
       vi.stubEnv("MOLLIE_API_KEY", "");
@@ -259,6 +364,23 @@ describe.runIf(url)("accounts and database", () => {
     expect(await memberOf(request)).toBeNull();
     expect((await auth().api.signInEmail({ body: { email: mail("boss"), password: PASSWORD }, asResponse: true })).status).toBe(401);
     expect((await memberOf(await signIn(mail("boss"), "another long password")))?.org).toBe(a);
+  });
+});
+
+describe("limits", () => {
+  it("stops guessing one password from many places, and starts again later", () => {
+    const now = Date.now();
+    for (let n = 0; n < 20; n++) { expect(maySignIn("x@example.com", now)).toBe(true); signInFailed("x@example.com", now); }
+    expect(maySignIn("x@example.com", now)).toBe(false);
+    expect(maySignIn("y@example.com", now)).toBe(true);
+    expect(maySignIn("x@example.com", now + 16 * 60_000)).toBe(true);
+  });
+  it("stops one account from filling the database", () => {
+    const now = Date.now();
+    for (let n = 0; n < 40; n++) expect(mayAct("p", true, now)).toBe(true);
+    expect(mayAct("p", true, now)).toBe(false);
+    expect(mayAct("p", false, now)).toBe(true);
+    expect(mayAct("p", true, now + 25 * 3600_000)).toBe(true);
   });
 });
 

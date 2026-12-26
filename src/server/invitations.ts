@@ -48,11 +48,23 @@ export async function invitePerson(org: string, role: unknown, personId: unknown
   return { url, mailed: await mailInvitation(email, orgs[0].name, url, "lang" in person ? person.lang : officeLang()) };
 }
 
+/**
+ * Is this address used by someone who still needs it? An account of a renter who moved out, or of an archived contractor or owner
+ * of the same organisation, may be used again: the invitation then moves it to the new person.
+ */
+async function freeAccount(db: Pick<PoolClient, "query">, org: string, email: string): Promise<{ id?: string; taken: boolean }> {
+  const { rows } = await db.query<{ id: string; free: boolean }>(
+    `select u.id, coalesce(m.org_id = $1 and (r.data->>'status' = 'moved_out' or r.data->>'archived' = 'true'), false) as free
+     from property_manager."user" u left join property_manager.members m on m.user_id = u.id
+     left join property_manager.records r on r.org_id = m.org_id and r.id = m.person_id and r.kind = case m.role when 'tenant' then 'residents' when 'owner' then 'owners' when 'contractor' then 'contractors' end
+     where lower(u.email) = $2`, [org, email]);
+  return { id: rows[0]?.id, taken: Boolean(rows[0] && !rows[0].free) };
+}
+
 /** A colleague gets an own account with the rights of a manager. */
 export async function inviteColleague(org: string, address: unknown) {
   const email = cleanEmail(address);
-  const { rowCount } = await pool().query(`select 1 from property_manager."user" where lower(email) = $1`, [email]);
-  if (rowCount) throw new WorkflowError("error.emailTaken");
+  if ((await freeAccount(pool(), org, email)).taken) throw new WorkflowError("error.emailTaken");
   const { rows } = await pool().query<{ name: string }>("select settings->>'orgName' as name from property_manager.orgs where id = $1", [org]);
   if (!rows[0]) throw new WorkflowError("error.notFound");
   const url = await createInvitation(org, "manager", `m-${randomUUID().slice(0, 8)}`, email);
@@ -75,6 +87,7 @@ export async function previewInvitation(token: unknown) {
 /** Creates the account, or sets a new password when the invitation is a reset for the same person. */
 export async function acceptInvitation(token: unknown, password: unknown, givenEmail: unknown) {
   if (typeof password !== "string" || password.length < MIN_PASSWORD || password.length > 128) throw new WorkflowError("error.password");
+  await find(pool(), token); // before the slow part, so a made-up link costs nothing
   const hashed = await hashPassword(password);
   const ctx = await auth().$context;
   return transaction(async (db) => {
@@ -82,18 +95,26 @@ export async function acceptInvitation(token: unknown, password: unknown, givenE
     const email = i.email ?? cleanEmail(givenEmail);
     // The library writes outside this transaction, so claim the invitation first and use plain SQL for the account.
     await db.query("delete from property_manager.invitations where token_hash = $1", [hash(token as string)]);
+    const setPassword = async (id: string) => {
+      await db.query(`update property_manager.account set password = $2, "updatedAt" = now() where "userId" = $1 and "providerId" = 'credential'`, [id, hashed]);
+      await db.query(`delete from property_manager.session where "userId" = $1`, [id]);
+    };
     const member = await db.query<{ user_id: string; email: string }>(
       `select m.user_id, u.email from property_manager.members m join property_manager."user" u on u.id = m.user_id where m.org_id = $1 and m.role = $2 and m.person_id = $3`,
       [i.org_id, i.role, i.person_id],
     );
     if (member.rows[0]) {
-      const id = member.rows[0].user_id;
-      await db.query(`update property_manager.account set password = $2, "updatedAt" = now() where "userId" = $1 and "providerId" = 'credential'`, [id, hashed]);
-      await db.query(`delete from property_manager.session where "userId" = $1`, [id]);
+      await setPassword(member.rows[0].user_id);
       return member.rows[0].email;
     }
-    const taken = await db.query(`select 1 from property_manager."user" where lower(email) = $1`, [email]);
-    if (taken.rowCount) throw new WorkflowError("error.emailTaken");
+    const known = await freeAccount(db, i.org_id, email);
+    // Only when the manager sent the invitation to this address, not when someone typed it here.
+    if (known.taken || (known.id && !i.email)) throw new WorkflowError("error.emailTaken");
+    if (known.id) {
+      await setPassword(known.id);
+      await db.query("update property_manager.members set role = $2, person_id = $3 where user_id = $1", [known.id, i.role, i.person_id]);
+      return email;
+    }
     const makeId = (model: "user" | "account") => ctx.generateId({ model }) || randomBytes(16).toString("hex");
     const id = makeId("user");
     await db.query(`insert into property_manager."user" (id, name, email, "emailVerified", "createdAt", "updatedAt") values ($1, $2, $2, false, now(), now())`, [id, email]);

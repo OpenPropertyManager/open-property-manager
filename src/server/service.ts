@@ -5,7 +5,7 @@ import type { Command, State } from "@/core/types";
 import { apply, WorkflowError } from "@/core/workflow";
 import type { Member } from "./auth";
 import { changeState, readRev, readState } from "./db/store";
-import { mayUseModel } from "./limits";
+import { mayAct, mayUseModel } from "./limits";
 import { modelName, modelTurn } from "./model-agent";
 
 export type Live = { rev: number; state: State | null };
@@ -37,6 +37,7 @@ const targetOf = (c: Command) => ("ticketId" in c && c.ticketId) || ("invoiceId"
 export async function runCommand(member: Member, command: Command): Promise<Live> {
   const { org, actor } = member;
   if (command.type === "settings.save" && !/^[^\s@]+@[^\s@]+$/.test(command.settings.email.trim())) throw new WorkflowError("error.required");
+  if (actor.role !== "manager" && !mayAct(`${org}/${actor.role}/${actor.id}`, "photo" in command && Boolean(command.photo))) throw new WorkflowError("error.dayLimit");
   const turn = await askModel(member, command);
   const { state, rev } = await changeState(org, actor, { command: command.type, target: targetOf(command) }, (s) =>
     apply(s, command, { actor, now: new Date().toISOString(), agent: turn ? { respond: () => turn } : scriptedAgent }),

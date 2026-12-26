@@ -20,7 +20,7 @@ const ALLOWED: Record<Command["type"], Role> = {
   "residents.import": "manager", "resident.invite": "manager", "resident.moveOut": "manager", "resident.save": "manager", "resident.remove": "manager", "resident.restore": "manager",
   "home.save": "manager", "home.remove": "manager", "home.rooms": "manager", "home.plan": "manager", "asset.save": "manager", "asset.remove": "manager",
   "contractor.save": "manager", "contractor.archive": "manager",
-  "invoice.create": "manager", "lease.save": "manager", "lease.remove": "manager", "invoice.cancel": "manager", "invoice.lower": "manager", "bill.paid": "manager", "bill.reopen": "manager", "credit.use": "manager", "rent.run": "manager", "payments.record": "manager", "payment.remove": "manager", "rent.increase": "manager", "rent.increase.cancel": "manager", "invoice.remind": "manager", "invoices.remind": "manager", "invoice.paid": "manager", "invoice.resolve": "manager", "bill.decide": "manager",
+  "invoice.create": "manager", "lease.save": "manager", "lease.remove": "manager", "invoice.cancel": "manager", "invoice.lower": "manager", "bill.paid": "manager", "bill.reopen": "manager", "credit.use": "manager", "rent.run": "manager", "payments.record": "manager", "payment.online": "manager", "payment.remove": "manager", "rent.increase": "manager", "rent.increase.cancel": "manager", "invoice.remind": "manager", "invoices.remind": "manager", "invoice.paid": "manager", "invoice.resolve": "manager", "bill.decide": "manager",
   "owner.save": "manager", "owner.archive": "manager", "statement.publish": "manager", "task.save": "manager", "task.done": "manager", "task.remove": "manager",
   "entry.save": "manager", "entry.remove": "manager", "request.answer": "manager", "request.resolve": "manager", "settings.save": "manager",
   "slots.save": "contractor", "job.accept": "contractor", "job.decline": "contractor", "job.reschedule": "contractor", "job.cancel": "contractor", "bill.correct": "contractor", "job.complete": "contractor",
@@ -90,7 +90,7 @@ export function viewFor(state: State, actor: Actor): State {
       tickets,
       leases,
       // The number a bank gave a payment is for the office.
-      invoices: invoicesOf(state, me.id).map((i) => (i.payments ? { ...i, payments: i.payments.map((p) => ({ ...p, bankId: undefined, iban: undefined })) } : i)),
+      invoices: invoicesOf(state, me.id).map((i) => (i.payments ? { ...i, undone: undefined, payments: i.payments.map((p) => ({ ...p, bankId: undefined, iban: undefined })) } : i)),
       documents: documentsOf(state, me.id),
       inspections: state.inspections.filter((i) => i.doneAt && i.renterIds.includes(me.id)),
       settlements: state.settlements.filter((s) => mine.has(s.leaseId) && s.year >= Number(me.leaseStart.slice(0, 4))),
@@ -114,7 +114,7 @@ export function viewFor(state: State, actor: Actor): State {
       // Who rents and whether they paid. Not how to reach them, what they wrote or what went wrong with an invoice.
       residents: state.residents.filter((r) => renters.has(r.id)).map((r) => ({ ...r, email: "", phone: "" })),
       leases,
-      invoices: state.invoices.filter((i) => i.leaseId && mine.has(i.leaseId)).map((i) => ({ ...i, dispute: undefined, cancelled: undefined, remindedAt: [], payments: i.payments?.map((p) => ({ ...p, reference: "", bankId: undefined, iban: undefined })) })),
+      invoices: state.invoices.filter((i) => i.leaseId && mine.has(i.leaseId)).map((i) => ({ ...i, dispute: undefined, cancelled: undefined, undone: undefined, remindedAt: [], payments: i.payments?.map((p) => ({ ...p, reference: "", bankId: undefined, iban: undefined })) })),
       tickets: state.tickets.filter((t) => t.trade && ids.has(t.homeId)).map((t) => ({ ...t, description: "", messages: [], quickReplies: [], draft: null, why: undefined, declinedBy: [], contractorId: undefined, completionNote: undefined, invoiceId: undefined, rating: undefined, events: [] })),
       statements: state.statements.filter((s) => s.ownerId === me.id),
     };
@@ -134,6 +134,12 @@ export function viewFor(state: State, actor: Actor): State {
   };
 }
 
+export const FILE_URL = "/api/files/";
+
 /** Files this person may open: the ones attached to something they can see. */
-export const fileIds = (view: Pick<State, "documents" | "inspections">) =>
-  new Set([...view.documents.flatMap((d) => (d.file ? [d.file.id] : [])), ...view.inspections.flatMap((i) => i.items.flatMap((x) => x.photos.map((p) => p.id)))]);
+export const fileIds = (view: Pick<State, "documents" | "inspections" | "tickets" | "homes">) =>
+  new Set([
+    ...view.documents.flatMap((d) => (d.file ? [d.file.id] : [])), ...view.inspections.flatMap((i) => i.items.flatMap((x) => x.photos.map((p) => p.id))),
+    // With a database, these are addresses of stored files.
+    ...[...view.tickets.flatMap((t) => t.messages.map((m) => m.photo)), ...view.homes.map((h) => h.planImage)].flatMap((p) => (p?.startsWith(FILE_URL) ? [p.slice(FILE_URL.length)] : [])),
+  ]);

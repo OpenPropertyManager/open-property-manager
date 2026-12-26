@@ -1,8 +1,11 @@
+import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
+import { FILE_URL } from "@/core/access";
 import { noticesFor } from "@/core/notices";
 import { NO_RECORDS, STATE_VERSION } from "@/core/seed";
-import type { Settings, State } from "@/core/types";
+import type { Message, Settings, State } from "@/core/types";
 import { WorkflowError } from "@/core/workflow";
+import { typeOf } from "../file-type";
 import { queue } from "../mail";
 import { inOrg } from "./pool";
 
@@ -50,6 +53,32 @@ export async function save(db: PoolClient, org: string, before: State, after: St
   }
 }
 
+/** Pictures arrive inside a command. They go to the files table, so they are not read again with every request. */
+async function storePictures(db: PoolClient, org: string, state: State): Promise<State> {
+  const put = async (data: string) => {
+    const bytes = Buffer.from(data.slice(data.indexOf(",") + 1), "base64");
+    const mime = typeOf(bytes);
+    // Not really a picture: harmless where it is, and refusing it here would block everything that comes after it.
+    if (!mime?.startsWith("image/")) return data;
+    const id = randomUUID();
+    await db.query("insert into property_manager.files (org_id, id, mime, bytes) values ($1, $2, $3, $4)", [org, id, mime, bytes]);
+    return FILE_URL + id;
+  };
+  const inline = (s?: string): s is string => Boolean(s?.startsWith("data:"));
+  let { tickets, homes } = state;
+  // Also moves the pictures that older versions kept in the records.
+  for (const t of tickets.filter((x) => x.messages.some((m) => inline(m.photo)))) {
+    const messages: Message[] = [];
+    for (const m of t.messages) messages.push(inline(m.photo) ? { ...m, photo: await put(m.photo) } : m);
+    tickets = tickets.map((x) => (x === t ? { ...t, messages } : x));
+  }
+  for (const h of homes.filter((x) => inline(x.planImage))) {
+    const planImage = await put(h.planImage!);
+    homes = homes.map((x) => (x === h ? { ...h, planImage } : x));
+  }
+  return tickets === state.tickets && homes === state.homes ? state : { ...state, tickets, homes };
+}
+
 export const readState = (org: string) => inOrg(org, (db) => load(db, org, false));
 
 export const readRev = (org: string) =>
@@ -59,8 +88,9 @@ export const readRev = (org: string) =>
 export const changeState = (org: string, who: { role: string; id: string }, what: { command: string; target?: string }, change: (state: State) => State) =>
   inOrg(org, async (db) => {
     const { state, rev, pos } = await load(db, org, true);
-    const next = change(state);
-    if (next === state) return { state, rev };
+    const changed = change(state);
+    if (changed === state) return { state, rev };
+    const next = await storePictures(db, org, changed);
     await save(db, org, state, next, pos);
     await db.query("update property_manager.orgs set settings = $2, seq = $3, rev = rev + 1 where id = $1", [org, JSON.stringify(next.settings), next.seq]);
     await db.query("insert into property_manager.audit (org_id, role, person_id, command, target) values ($1, $2, $3, $4, $5)", [org, who.role, who.id, what.command, what.target ?? null]);
