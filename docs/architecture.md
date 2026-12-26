@@ -25,6 +25,8 @@ The demo runs that function in the browser. With a database, the server runs the
 | `src/server/model-agent.ts` | The language model |
 | `src/server/db` | PostgreSQL schema and storage |
 | `src/server/mail.ts` | Email queue |
+| `src/core/pdf.ts`, `src/core/sheet.ts` | Writing PDF files: invoices, statements and documents |
+| `src/client/samples.ts` | The papers in the sample data, written from the sample records |
 | `src/server/files.ts` | Files and pictures |
 | `src/server/payments.ts` | Online payments |
 | `src/server/team.ts` | Who can manage, and taking that away |
@@ -55,7 +57,7 @@ Requests run as a database role that can only reach the current organisation, th
 
 This keeps the code small and suits organisations with up to some thousands of homes: a request loads the data of one organisation. Larger portfolios need separate tables for the busiest records.
 
-Files have their own table, with the same separation. A document, inspection, chat message or home refers to a file by id, and the server only returns a file to someone who can see what refers to it. Files that nothing refers to are removed after a day. The demo keeps files in the browser (IndexedDB).
+Files have their own table, with the same separation. A document, repair, bill, inspection, chat message or home refers to a file by id, and the server only returns a file to someone who can see what refers to it. Files that nothing refers to are removed after a day. The demo keeps files in the browser (IndexedDB).
 
 ## Rent
 

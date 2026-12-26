@@ -1,16 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { FILE_URL, fileIds, viewFor } from "@/core/access";
 import { MAX_FILE } from "@/core/papers";
-import type { FileRef } from "@/core/types";
+import type { Actor, FileRef } from "@/core/types";
 import { WorkflowError } from "@/core/workflow";
 import type { Member } from "./auth";
 import { inOrg } from "./db/pool";
 import { typeOf } from "./file-type";
 import { readState } from "./db/store";
+import { mayAct } from "./limits";
+
+/** Renters and contractors add files to a repair. Owners only look. */
+export const mayStore = (actor: Actor) => actor.role !== "owner";
 
 /** Stores a file. It means something only once something refers to it. */
 export async function storeFile({ org, actor }: Member, bytes: Buffer | null): Promise<FileRef> {
-  if (actor.role !== "manager") throw new WorkflowError("error.forbidden");
+  if (!mayStore(actor)) throw new WorkflowError("error.forbidden");
+  if (actor.role !== "manager" && !mayAct(`${org}/${actor.role}/${actor.id}`, true)) throw new WorkflowError("error.dayLimit");
   const mime = bytes && bytes.length <= MAX_FILE ? typeOf(bytes) : null;
   if (!bytes || !mime) throw new WorkflowError("error.file");
   const id = randomUUID();
@@ -28,7 +33,8 @@ const cleaned = new Map<string, string>();
 export const cleanFiles = (org: string) =>
   inOrg(org, (db) => db.query(
     `with used as (
-       select data->'file'->>'id' as id from property_manager.records where org_id = $1 and kind = 'documents'
+       select data->'file'->>'id' as id from property_manager.records where org_id = $1 and kind in ('documents', 'bills')
+       union all select p #>> '{}' from property_manager.records, jsonb_path_query(data, '$.files[*].file.id') p where org_id = $1 and kind = 'tickets'
        union all select p #>> '{}' from property_manager.records, jsonb_path_query(data, '$.items[*].photos[*].id') p where org_id = $1 and kind = 'inspections'
        union all select substr(p #>> '{}', $2) from property_manager.records, jsonb_path_query(data, '$.messages[*].photo') p where org_id = $1 and kind = 'tickets'
        union all select substr(data->>'planImage', $2) from property_manager.records where org_id = $1 and kind = 'homes')

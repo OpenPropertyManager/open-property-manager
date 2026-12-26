@@ -1,4 +1,4 @@
-import type { Role } from "@/core/types";
+import type { Lang, Role } from "@/core/types";
 
 export const PATHS = {
   /** Choose a role in the demo, or sign in. */
@@ -54,6 +54,12 @@ export const inspectionPath = (role: Role, id: string) => `${role === "manager" 
 export const servicePath = (id: string) => `${PATHS.documents}/service?id=${encodeURIComponent(id)}`;
 export const statementPath = (role: Role, id: string) => `${role === "owner" ? PATHS.owner : PATHS.admin.owners}/statement?id=${encodeURIComponent(id)}`;
 export const HOME_OF: Record<Role, string> = { tenant: PATHS.tenant, manager: PATHS.admin.overview, contractor: PATHS.jobs, owner: PATHS.owner };
+
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+/** Files that come with the sample data, in public/samples. */
+export const samplePath = (name: string) => `${BASE}/samples/${name}`;
+/** Where a photo or floor plan is. The sample data names its pictures, such as "sample:tap.jpg". */
+export const pictureUrl = (src: string, lang: Lang) => (/^sample:[\w.-]+$/.test(src) ? samplePath(src.slice(7).replace(".png", `-${lang}.png`)) : src);
 
 /** Pages that belong to one role. Data access is enforced by the core, not here. */
 export function roleOf(path: string): Role | null {

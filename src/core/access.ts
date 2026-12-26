@@ -1,14 +1,15 @@
 import { documentsOf } from "./papers";
 import { invoicesOf, rentersOf } from "./rent";
 import { NO_RECORDS } from "./seed";
-import type { Actor, Command, Role, State, Ticket } from "./types";
+import type { Actor, Attachment, Command, Role, State, Ticket } from "./types";
 
 /**
  * Who may do what, and who may see what. The browser demo and the server use
  * the same two functions, so the rules are tested once and hold in both.
  */
 
-const ALLOWED: Record<Command["type"], Role> = {
+const ALLOWED: Record<Command["type"], Role | readonly Role[]> = {
+  "ticket.attach": ["tenant", "contractor", "manager"], "ticket.detach": ["tenant", "contractor", "manager"],
   "ticket.start": "tenant", "ticket.say": "tenant", "ticket.submit": "tenant", "ticket.discard": "tenant", "ticket.verify": "tenant",
   "document.sign": "tenant", "inspection.sign": "tenant",
   "document.save": "manager", "document.remove": "manager", "template.save": "manager", "template.remove": "manager",
@@ -33,8 +34,8 @@ const AFTER_MOVING = new Set<Command["type"]>(["document.sign", "inspection.sign
 
 export function mayRun(state: State, actor: Actor, command: Command): boolean {
   if (!Object.hasOwn(ALLOWED, command.type)) return false;
-  if (actor.role === "manager") return ALLOWED[command.type] === "manager" || FOR_CONTRACTOR.has(command.type);
-  if (ALLOWED[command.type] !== actor.role) return false;
+  if (!([] as Role[]).concat(ALLOWED[command.type]).includes(actor.role)) return actor.role === "manager" && FOR_CONTRACTOR.has(command.type);
+  if (actor.role === "manager") return true;
   if (actor.role === "owner") return false; // owners look, they change nothing
 
   if (actor.role === "tenant") {
@@ -55,13 +56,19 @@ export function mayRun(state: State, actor: Actor, command: Command): boolean {
   return "ticketId" in command && state.tickets.some((t) => t.id === command.ticketId && t.contractorId === actor.id);
 }
 
-function ticketForContractor(t: Ticket): Ticket {
+/** Your own files, and what the office shares with you. One contractor never sees the quote of another. */
+export const mayOpen = (a: Attachment, actor: Actor) =>
+  actor.role === "manager" || (a.from.role === actor.role ? a.from.id === actor.id : a.seenBy.includes(actor.role as "tenant"));
+const filesFor = (t: Ticket, actor: Actor) => t.files?.filter((a) => mayOpen(a, actor));
+
+function ticketForContractor(t: Ticket, actor: Actor): Ticket {
   // The job itself, without the private conversation. Photos of the problem may come along.
   return {
     ...t,
     messages: t.messages.filter((m) => m.photo).map((m) => ({ ...m, text: "" })),
     quickReplies: [], draft: null, why: undefined, declinedBy: [], invoiceId: undefined, estimate: undefined,
     events: t.events.filter((e) => e.by === "contractor"),
+    files: filesFor(t, actor),
   };
 }
 
@@ -73,7 +80,7 @@ export function viewFor(state: State, actor: Actor): State {
     const me = state.residents.find((r) => r.id === actor.id);
     if (!me || me.status === "imported") return empty;
     const gone = me.status === "moved_out";
-    const tickets = state.tickets.filter((t) => t.residentId === me.id).map((t) => ({ ...t, declinedBy: [], estimate: undefined }));
+    const tickets = state.tickets.filter((t) => t.residentId === me.id).map((t) => ({ ...t, declinedBy: [], estimate: undefined, files: filesFor(t, actor) }));
     const names = new Set(tickets.map((t) => t.contractorId));
     const leases = state.leases.filter((l) => rentersOf(l).includes(me.id));
     const housemates = new Set(leases.flatMap(rentersOf));
@@ -115,7 +122,7 @@ export function viewFor(state: State, actor: Actor): State {
       residents: state.residents.filter((r) => renters.has(r.id)).map((r) => ({ ...r, email: "", phone: "" })),
       leases,
       invoices: state.invoices.filter((i) => i.leaseId && mine.has(i.leaseId)).map((i) => ({ ...i, dispute: undefined, cancelled: undefined, undone: undefined, remindedAt: [], payments: i.payments?.map((p) => ({ ...p, reference: "", bankId: undefined, iban: undefined })) })),
-      tickets: state.tickets.filter((t) => t.trade && ids.has(t.homeId)).map((t) => ({ ...t, description: "", messages: [], quickReplies: [], draft: null, why: undefined, declinedBy: [], contractorId: undefined, completionNote: undefined, invoiceId: undefined, rating: undefined, events: [] })),
+      tickets: state.tickets.filter((t) => t.trade && ids.has(t.homeId)).map((t) => ({ ...t, description: "", messages: [], quickReplies: [], draft: null, why: undefined, declinedBy: [], contractorId: undefined, completionNote: undefined, invoiceId: undefined, rating: undefined, events: [], files: undefined })),
       statements: state.statements.filter((s) => s.ownerId === me.id),
     };
   }
@@ -127,7 +134,7 @@ export function viewFor(state: State, actor: Actor): State {
   return {
     ...empty,
     contractors: state.contractors.filter((c) => c.id === actor.id),
-    tickets: jobs.map(ticketForContractor),
+    tickets: jobs.map((t) => ticketForContractor(t, actor)),
     homes: state.homes.filter((h) => homes.has(h.id)).map((h) => ({ ...h, ownerId: undefined })),
     residents: state.residents.filter((r) => booked.has(r.id)).map((r) => ({ ...r, email: "", leaseStart: "" })),
     bills: state.bills.filter((b) => b.contractorId === actor.id),
@@ -137,9 +144,10 @@ export function viewFor(state: State, actor: Actor): State {
 export const FILE_URL = "/api/files/";
 
 /** Files this person may open: the ones attached to something they can see. */
-export const fileIds = (view: Pick<State, "documents" | "inspections" | "tickets" | "homes">) =>
+export const fileIds = (view: Pick<State, "documents" | "inspections" | "tickets" | "homes" | "bills">) =>
   new Set([
     ...view.documents.flatMap((d) => (d.file ? [d.file.id] : [])), ...view.inspections.flatMap((i) => i.items.flatMap((x) => x.photos.map((p) => p.id))),
+    ...view.tickets.flatMap((t) => (t.files ?? []).map((a) => a.file.id)), ...view.bills.flatMap((b) => (b.file ? [b.file.id] : [])),
     // With a database, these are addresses of stored files.
     ...[...view.tickets.flatMap((t) => t.messages.map((m) => m.photo)), ...view.homes.map((h) => h.planImage)].flatMap((p) => (p?.startsWith(FILE_URL) ? [p.slice(FILE_URL.length)] : [])),
   ]);

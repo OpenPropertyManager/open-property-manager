@@ -107,7 +107,7 @@ export function Site({ lang }: { lang: Lang }) {
 
         <Section id="features" title={c.show.h}>
           <div className="grid gap-6 lg:grid-cols-2">
-            {([["assign", shots.assign], ["safety", shots.safety], ["bank", shots.bank], ["statement", shots.statement], ["sign", shots.sign], ["inspect", shots.inspect]] as const).map(([key, src]) => (
+            {([["assign", shots.assign], ["safety", shots.safety], ["bank", shots.bank], ["statement", shots.statement], ["sign", shots.sign], ["inspect", shots.inspect], ["photo", shots.photo], ["quote", shots.quote]] as const).map(([key, src]) => (
               <figure key={key} className="flex flex-col overflow-hidden rounded-xl border bg-background">
                 <figcaption className="p-6 max-sm:p-4"><h3 className="text-xl font-semibold">{c.show[key].t}</h3><p className="mt-2 text-muted-foreground">{c.show[key].p}</p></figcaption>
                 <div className="flex-1 pl-6 max-sm:pl-4"><Shown picture={src} alt={c.alt[key]} className="rounded-tl-lg border-t border-l shadow-lg" /></div>

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "@/client/app";
 import { Empty } from "@/components/bits";
 import { InvoiceBadge } from "@/components/invoice-badge";
+import { PdfButton } from "@/components/papers";
 import { PayButton } from "@/components/pay-button";
 import { RecordPage } from "@/components/record-page";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,7 @@ function PaymentNotice({ invoice }: { invoice: Invoice }) {
 }
 
 function Print({ id }: { id: string }) {
-  const { t, say, state, money, date, month, actor } = useApp();
+  const { t, say, state, money, date, month, actor, lang } = useApp();
   const office = actor.role === "manager";
   const i = state.invoices.find((x) => x.id === id);
   if (!i) return <Empty>{t("error.notFound")}</Empty>;
@@ -46,7 +47,7 @@ function Print({ id }: { id: string }) {
     <div className="mx-auto w-full max-w-3xl space-y-6 sheet">
       <div className="flex flex-wrap justify-between gap-2 print:hidden">
         <Button asChild variant="ghost" size="sm" className="-ml-2 lg:hidden"><Link href={office ? PATHS.admin.invoices : PATHS.invoices}><ArrowLeft />{t("inv.back")}</Link></Button>
-        <Button variant="outline" onClick={() => window.print()}><Printer />{t("stmt.print")}</Button>
+        <div className="flex gap-2"><PdfButton name={t("inv.one", { id: i.id })} make={(m) => m.invoicePdf(state, i, lang)} /><Button variant="outline" size="icon" aria-label={t("stmt.print")} onClick={() => window.print()}><Printer /></Button></div>
       </div>
       <PaymentNotice invoice={i} />
       <div className="flex flex-wrap items-start justify-between gap-4">

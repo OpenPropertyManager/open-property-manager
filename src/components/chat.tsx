@@ -8,6 +8,7 @@ import { useApp } from "@/client/app";
 import { AppError } from "@/client/backends";
 import { shrinkImage } from "@/client/image";
 import { useStartChat } from "@/client/use-start-chat";
+import { TicketFiles } from "@/components/attachments";
 import { Empty, StatusBadge, UrgencyBadge } from "@/components/bits";
 import { FloorPlan } from "@/components/floor-plan";
 import { MessageBubble } from "@/components/message-bubble";
@@ -136,6 +137,7 @@ export function Chat({ ticketId }: { ticketId?: string }) {
             <FloorPlan home={home} showAssets={false} onPick={(id) => { const r = home.rooms.find((x) => x.id === id)!; void reply(r.name); }} />
           </div>
         )}
+        {ticket && ticket.status !== "intake" && !sending && <div className="max-w-md rounded-xl border bg-card p-3"><TicketFiles ticket={ticket} plain /></div>}
         {ticket && !sending && <Review ticket={ticket} />}
         {ticket && !sending && <Verify ticket={ticket} />}
         <div ref={bottom} />

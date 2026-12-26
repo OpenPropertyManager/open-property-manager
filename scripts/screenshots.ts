@@ -88,6 +88,24 @@ async function take(lang: Lang) {
     await conditions.nth(1).getByText(t("cond.bad"), { exact: true }).click();
     await content(page, "inspect", small, 640);
 
+    page = await open(...size(1280, 800), "manager");
+    await page.goto(`${SITE}/dashboard/admin/tickets/view?id=T-100`);
+    await page.getByRole("button", { name: new RegExp(`^${t("smp.quote")}`) }).click();
+    await page.getByTestId("pdf-page-1").locator("canvas").waitFor();
+    await quiet(page);
+    const paper = (await page.getByRole("dialog").boundingBox())!;
+    await save(page, name("quote"), small ? 780 : 1200, { ...paper, height: Math.min(560, paper.height) });
+
+    page = await open(...size(1000, 1100), "tenant");
+    await page.evaluate(() => localStorage.setItem("property-manager-actor", JSON.stringify({ role: "tenant", id: "r2" })));
+    await page.goto(`${SITE}/dashboard/chat?ticket=T-100`);
+    await page.locator('[role="log"] img').first().waitFor();
+    await quiet(page);
+    await page.evaluate(() => { window.scrollTo(0, 0); document.querySelector('[role="log"]')!.scrollTop = 0; });
+    await quiet(page);
+    const talk = (await page.locator('[role="log"]').boundingBox())!;
+    await save(page, name("photo"), small ? 780 : 1200, { x: talk.x, y: talk.y, width: talk.width, height: Math.min(small ? 640 : 560, talk.height) });
+
     page = await open(...size(1280, 1000), "tenant");
     await chat(page, "starter.leak");
     await chat(page, "topic.leak.fine");

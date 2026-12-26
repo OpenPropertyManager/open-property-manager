@@ -1,3 +1,4 @@
+import { Pdf } from "@/core/pdf";
 import { execFileSync } from "node:child_process";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -92,18 +93,20 @@ test("a new organisation: manager, renter and contractor with their own accounts
   await renter.getByRole("button", { name: "Pay now" }).click();
   await expect(renter.getByText(/Thank you, invoice .* is paid/)).toBeVisible({ timeout: 15_000 });
 
+  const rules = new Pdf("House rules", "en");
+  rules.text(50, 80, "Quiet after 22:00");
   // A shared file reaches the renter, and nobody who is signed out.
   await page.getByRole("link", { name: "Documents", exact: true }).click();
   await page.getByRole("button", { name: "Upload a file" }).click();
-  await page.getByLabel("File", { exact: true }).setInputFiles({ name: "House rules.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 rules") });
+  await page.getByLabel("File", { exact: true }).setInputFiles({ name: "House rules.pdf", mimeType: "application/pdf", buffer: Buffer.from(rules.save()) });
   await page.getByLabel("Belongs to").selectOption({ label: "Renter: Lotte Vermeer" });
   await page.getByLabel("The renter can see it").check();
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("link", { name: "Open file" })).toBeVisible();
+  await expect(page.getByTestId("pdf-page-1").locator("canvas")).toBeVisible();
   const fetched = renter.waitForResponse(/\/api\/files\//);
   await renter.goto("/dashboard/documents");
   await renter.getByRole("link", { name: /House rules/ }).click();
-  await expect(renter.getByRole("link", { name: "Open file" })).toBeVisible();
+  await expect(renter.getByTestId("pdf-page-1").locator("canvas")).toBeVisible();
   const file = await fetched;
   expect(file.headers()).toMatchObject({ "content-disposition": "attachment", "x-content-type-options": "nosniff" });
   const stranger = await browser.newContext(context);

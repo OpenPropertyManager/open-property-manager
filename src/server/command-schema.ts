@@ -12,6 +12,8 @@ const file = z.object({ id, mime: s(60), size: z.number() });
 const on = <T extends string>(type: T) => z.object({ type: z.literal(type), ticketId: id });
 
 export const CommandSchema = z.discriminatedUnion("type", [
+  on("ticket.attach").extend({ name: s(300), file, seenBy: z.array(z.enum(["tenant", "contractor"])).max(2).optional() }),
+  on("ticket.detach").extend({ attachmentId: id }),
   z.object({ type: z.literal("ticket.start"), invoiceId: id.optional(), ...said }),
   z.object({ type: z.literal("ticket.say"), ticketId: id, ...said }),
   on("ticket.submit"), on("ticket.discard"), on("ticket.acknowledge"), on("ticket.withdraw"), on("ticket.handback"), on("job.decline"),
@@ -23,7 +25,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ticket.log"), homeId: id, description: s(), trade, urgency: z.enum(["emergency", "urgent", "routine"]), roomId: id }),
   on("job.reschedule").extend({ slotId: id, reason: s().optional() }),
   on("job.cancel").extend({ reason: s() }),
-  z.object({ type: z.literal("bill.correct"), billId: id, cents: z.number(), reference: s(200) }),
+  z.object({ type: z.literal("bill.correct"), billId: id, cents: z.number(), reference: s(200), file: file.optional() }),
   z.object({ type: z.literal("bill.paid"), billId: id }),
   z.object({ type: z.literal("bill.reopen"), billId: id }),
   z.object({ type: z.literal("credit.use"), invoiceId: id, to: id.optional() }),
@@ -56,7 +58,7 @@ export const CommandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("resident.restore"), residentId: id }),
   on("ticket.close").extend({ reason: s() }),
   on("job.accept").extend({ slotId: id }),
-  on("job.complete").extend({ note: s(), cents: z.number(), reference: s(200) }),
+  on("job.complete").extend({ note: s(), cents: z.number(), reference: s(200), file: file.optional() }),
   z.object({ type: z.literal("slots.save"), slots: z.array(id).max(20) }),
   z.object({ type: z.literal("profile.save"), ...profile }),
   z.object({ type: z.literal("onboarding.complete"), ...profile }),

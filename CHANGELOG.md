@@ -12,6 +12,13 @@ A new design, with the same pages in a clearer order.
 - A bell with everything that waits for you, and a button to create a repair, renter, home, lease, rent invoices or document from any page
 - Shows where you are above every page
 
+**Files and PDF**
+- Files on a repair: quotes, reports and photos of the result. A contractor's file is for the office only, until the office shares it. Owners don't see them
+- A contractor can send the invoice itself along with the bill, and the office opens it next to the checks
+- PDF files open inside the page, also on a phone, with the text for screen readers
+- Download invoices, statements and written documents as a real PDF. A name with letters outside Western European writing uses the print window of the browser
+- The demo has thirteen sample papers, such as a quote, a gas check, an energy label and contractor invoices, and photos with each repair. All made up, and every paper says so
+
 **Overview**
 - Rent per month, received and still open, and repairs by status
 - The latest repairs, and shortcuts for what you do most

@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { balanceOf, isOverdue, lateFeeFor, leaseStatus, monthTotals, paidCents, rentAt, rentersOf } from "@/core/rent";
 import { invoiceTotal } from "@/core/text";
 import type { Invoice } from "@/core/types";
+import { FileButton } from "@/components/attachments";
 import { billChecks } from "@/core/workflow";
 import { adminInvoicePath, adminResidentPath, adminTicketPath } from "@/lib/paths";
 
@@ -196,6 +197,7 @@ function AdminInvoices({ search }: { search: string }) {
                 <ul className="mt-3 space-y-1 text-sm" aria-label={t("ainv.checks")}>{billChecks(state, b.id).map((c, i) => <li key={i} className="flex items-center gap-2">{c.ok ? <CircleCheck className="size-4 shrink-0 text-success" /> : <TriangleAlert className="size-4 shrink-0 text-destructive" />}{say(c.text)}</li>)}</ul>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {b.file && <FileButton file={b.file} name={`${state.contractors.find((c) => c.id === b.contractorId)?.name ?? ""} ${b.reference}`} label={t("file.billOpen", { id: b.reference })} />}
                 {b.status === "review" ? (
                   <><Button size="sm" disabled={busy} onClick={() => send({ type: "bill.decide", billId: b.id, approved: true })}>{t("ainv.approve")}</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => setRejecting(b.id)}>{t("ainv.reject")}</Button></>
                 ) : <Tag tone={b.status === "rejected" ? "red" : b.status === "paid" ? "green" : "blue"}>{t(`billStatus.${b.status}`)}</Tag>}

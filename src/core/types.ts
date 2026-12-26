@@ -32,6 +32,11 @@ export type Settings = { orgName: string; email: string; phone: string; address:
 /** A file that is stored outside the records, so lists stay small. */
 export type FileRef = { id: string; mime: string; size: number };
 
+/** A file on a repair: a quote, a report, a photo of the result. */
+export type Attachment = { id: string; name: Text; file: FileRef; at: string; from: Actor;
+  /** Who can open it besides the office and whoever added it. */
+  seenBy: ("tenant" | "contractor")[] };
+
 export type DocKind = "lease" | "letter" | "certificate" | "report" | "other";
 export type Signature = { residentId: string; name: string; at: string; /** Fingerprint of the text or file that was agreed to. */ of?: string };
 /** An uploaded file, or a text made from a template. */
@@ -105,7 +110,7 @@ export type Home = {
   at?: Point;
   rooms: Room[];
   assets: Asset[];
-  /** Uploaded floor plan, stored as a small JPEG, PNG or WebP data URL. */
+  /** Uploaded floor plan: a small JPEG, PNG or WebP data URL, or the address of a stored file. */
   planImage?: string;
   /** Whose home it is. Empty when the organisation owns it. */
   ownerId?: string;
@@ -242,6 +247,7 @@ export type Ticket = {
   quickReplies: QuickReply[];
   draft: Draft | null;
   events: TicketEvent[];
+  files?: Attachment[];
   createdAt: string;
   updatedAt: string;
 };
@@ -303,6 +309,8 @@ export type Bill = {
   at: string;
   /** Why it was rejected. */
   reason?: string;
+  /** The invoice itself, as the contractor sent it. */
+  file?: FileRef;
 };
 
 export type Entry = { id: string; category: Text; question: Text; answer: Text; keywords: string[] };
@@ -359,6 +367,9 @@ export type Command =
   | { type: "request.send"; message: string }
   | { type: "document.sign"; documentId: string; name: string; /** What was on screen, see fingerprint(). */ of: string }
   | { type: "inspection.sign"; inspectionId: string; name: string; remark: string }
+  // anyone who works on a repair
+  | { type: "ticket.attach"; ticketId: string; name: string; file: FileRef; /** Only the office chooses this. */ seenBy?: Attachment["seenBy"] }
+  | { type: "ticket.detach"; ticketId: string; attachmentId: string }
   // manager
   | { type: "document.save"; document: { id?: string; name: string; kind: DocKind; homeId?: string; residentId?: string; expires?: string; shared: boolean; file?: FileRef; body?: string; sign: boolean } }
   | { type: "document.remove"; documentId: string }
@@ -437,5 +448,5 @@ export type Command =
   | { type: "job.decline"; ticketId: string }
   | { type: "job.reschedule"; ticketId: string; slotId: string; /** For example: nobody was home, or a part has to be ordered. */ reason?: string }
   | { type: "job.cancel"; ticketId: string; reason: string }
-  | { type: "bill.correct"; billId: string; cents: number; reference: string }
-  | { type: "job.complete"; ticketId: string; note: string; cents: number; reference: string };
+  | { type: "bill.correct"; billId: string; cents: number; reference: string; file?: FileRef }
+  | { type: "job.complete"; ticketId: string; note: string; cents: number; reference: string; file?: FileRef };

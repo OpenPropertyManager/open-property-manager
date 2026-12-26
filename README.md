@@ -58,7 +58,7 @@ Open http://localhost:3000/demo and choose a role: renter, manager, contractor o
 |---|---|
 | **Repairs** | From a chat message to a confirmed fix. Contractors are ranked on fixed rules that you can see, and you choose. |
 | **Rent** | Leases, invoices, bank files matched to invoices, reminders, late fees and the yearly settlement of service costs. |
-| **Documents** | Leases from a template, signed in the app, and certificates that warn before they expire. |
+| **Documents** | Leases from a template, signed in the app, and certificates that warn before they expire. PDF files open in the page, also on a phone. |
 | **Inspections** | Room by room with photos, compared at move-out. |
 | **Owners** | Their own view of their homes, management fees and monthly statements. |
 | **Safety** | Gas, fire, carbon monoxide, electricity and flooding follow fixed rules, before any AI. |
@@ -87,6 +87,8 @@ Open http://localhost:3000/demo and choose a role: renter, manager, contractor o
 - Leases, letters and certificates with the home or renter they belong to. The overview shows what expires soon.
 - Write a lease from a template and let the renters sign it in the app.
 - Record a home room by room with photos. At move-out you see what got worse.
+- Keep quotes, reports and photos with the repair, and the invoice of a contractor with the bill. A quote is for the office only, until you share it.
+- Read PDF files in the page, also on a phone. Download invoices, statements and leases as PDF.
 
 **Owners**
 - Each owner has a management fee, their own view of their homes, and monthly statements you publish.

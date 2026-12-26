@@ -66,7 +66,7 @@ describe("the demo", () => {
     for (let i = 0; i < 7; i++) {
       const now = later(24 * i);
       const s = initialState(new Date(now));
-      expect(figures(s, now)).toMatchObject({ booked: { n: 3 }, solved: { n: 2 }, firstTime: 2, byRenter: 2 });
+      expect(figures(s, now)).toMatchObject({ booked: { n: 4 }, solved: { n: 3 }, firstTime: 3, byRenter: 3 });
       expect(s.tickets.map((x) => stalled(x, now)).filter(Boolean)).toEqual([]);
       for (const x of s.tickets) expect(x.events.map((e) => e.at)).toEqual(x.events.map((e) => e.at).sort());
       for (const b of s.bills) expect(b.at > s.tickets.find((x) => x.id === b.ticketId)!.events.at(-2)!.at).toBe(true);

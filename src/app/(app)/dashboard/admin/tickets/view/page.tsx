@@ -4,6 +4,7 @@ import { ArrowLeft, Brain, Clock, MapPin, MessageSquare, Send, TriangleAlert, Us
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "@/client/app";
+import { TicketFiles } from "@/components/attachments";
 import { Choice, Empty, Field, Info, StatusBadge, UrgencyBadge } from "@/components/bits";
 import { ContractorAssignment } from "@/components/contractor-assignment";
 import { FloorPlan } from "@/components/floor-plan";
@@ -193,6 +194,8 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
 
       <div className="grid items-start gap-6 @4xl/main:grid-cols-[3fr_2fr]">
         {resident && <Conversation ticket={ticket} resident={resident.name} />}
+        <div className="space-y-6">
+        <TicketFiles ticket={ticket} />
         <Card>
           <CardHeader><CardTitle>{t("detail.history")}</CardTitle></CardHeader>
           <CardContent>
@@ -201,6 +204,7 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
             </ol>
           </CardContent>
         </Card>
+        </div>
       </div>
     </div>
   );

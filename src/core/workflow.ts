@@ -3,7 +3,7 @@ import { estimateFor, scriptedAgent, STARTERS, type HomeAgent } from "./agent";
 import { checkRow, MAX_ROWS, validDate } from "./csv";
 import { rankContractors, visitsOf } from "./dispatch";
 import { nextDue } from "./overview";
-import { applyPaper, isPaper } from "./papers";
+import { applyPaper, file, isPaper } from "./papers";
 import { clip, find, need, refuse, replace, WorkflowError } from "./kit";
 import { addDays, dayOf, validZone } from "./time";
 import { draftStatement, statementTotal } from "./owners";
@@ -12,7 +12,7 @@ import { detectHazard, hazardOf, type Hazard } from "./safety";
 import { defaultRooms, layoutRooms } from "./seed";
 import { fold, nextVisit, NOW, SLOTS, slotText } from "./text";
 import type { Key } from "@/i18n/catalog";
-import type { Actor, Command, Contractor, Home, Invoice, Lease, Message, Payment, Slot, Resident, State, Statement, Task, Text, Ticket, TicketEvent, TicketStatus } from "./types";
+import type { Actor, Attachment, Command, Contractor, Home, Invoice, Lease, Message, Payment, Slot, Resident, State, Statement, Task, Text, Ticket, TicketEvent, TicketStatus } from "./types";
 
 /**
  * One pure function owns every change: (state, command, who and when) -> state.
@@ -26,6 +26,7 @@ export type Context = { actor: Actor; now: string; agent?: HomeAgent };
 
 const IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 export const MAX_PHOTO = 400_000;
+const MAX_TICKET_FILES = 12;
 export const MAX_PLAN = 700_000;
 const image = (data: string, max: number) => (data.length <= max && IMAGE.test(data) ? data : refuse("error.image"));
 
@@ -99,10 +100,12 @@ export function apply(state: State, command: Command, ctx: Context): State {
     return allowed.includes(t.status) ? t : refuse("error.status");
   }
 
+  const ticketNo = (offset = 0) => `T-${Math.max(100, ...state.tickets.map((t) => Number(t.id.slice(2)) || 0)) + 1 + offset}`;
+
   function blankTicket(offset = 0): Ticket {
     const me = find(state.residents, actor.id);
     return {
-      id: `T-${101 + state.tickets.length + offset}`, residentId: me.id, homeId: me.homeId, title: { k: "ticket.newTitle" }, description: "",
+      id: ticketNo(offset), residentId: me.id, homeId: me.homeId, title: { k: "ticket.newTitle" }, description: "",
       urgency: "routine", needsGasCertificate: false, status: "intake", acknowledged: true, human: false, declinedBy: [], reopened: 0,
       messages: [], quickReplies: [], draft: null, events: [], createdAt: now, updatedAt: now,
     };
@@ -272,11 +275,27 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const here = state.residents.filter((x) => x.homeId === h.id && x.status !== "moved_out");
       const renter = here.find((x) => x.status === "active") ?? here[0];
       const t: Ticket = {
-        id: `T-${101 + state.tickets.length}`, residentId: renter?.id ?? "", homeId: h.id, title: { k: `trade.${command.trade}` }, description, roomId: command.roomId, trade: command.trade,
+        id: ticketNo(), residentId: renter?.id ?? "", homeId: h.id, title: { k: `trade.${command.trade}` }, description, roomId: command.roomId, trade: command.trade,
         urgency: command.urgency, why: { k: "whyUrgency.manager" }, needsGasCertificate: command.trade === "heating", estimate: estimateFor(command.trade), status: "awaiting_approval", acknowledged: true, human: false,
         declinedBy: [], reopened: 0, messages: [], quickReplies: [], draft: null, events: [event("manager", { k: "event.logged" })], createdAt: now, updatedAt: now,
       };
       return withTicket(change(t, {}, [], [{ from: "manager", text: description }]));
+    }
+
+    // ---- files on a repair
+    case "ticket.attach": {
+      const t = find(state.tickets, command.ticketId);
+      if ((t.files?.length ?? 0) >= MAX_TICKET_FILES) return refuse("error.tooManyFiles");
+      // The office chooses. A renter's file helps whoever comes; a contractor's file, such as a quote, is for the office.
+      const seenBy = actor.role === "manager" ? [...new Set(command.seenBy ?? [])] : actor.role === "tenant" ? ["contractor" as const] : [];
+      const made: Attachment = { id: `a${nextId()}`, name: need(command.name, 120), file: file(command.file), at: now, from: actor, seenBy };
+      return withTicket({ ...t, files: [...(t.files ?? []), made] });
+    }
+    case "ticket.detach": {
+      const t = find(state.tickets, command.ticketId);
+      const a = find(t.files ?? [], command.attachmentId);
+      if (actor.role !== "manager" && (a.from.role !== actor.role || a.from.id !== actor.id)) return refuse("error.forbidden");
+      return withTicket({ ...t, files: t.files!.filter((x) => x.id !== a.id) });
     }
 
     case "ticket.urgency": {
@@ -784,14 +803,14 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const b = find(state.bills, command.billId);
       if (b.status !== "review" && b.status !== "rejected") return refuse("error.status");
       if (!(Number.isInteger(command.cents) && command.cents > 0 && command.cents <= 1_000_000)) return refuse("error.amount");
-      return done({ bills: replace(state.bills, b.id, { cents: command.cents, reference: need(command.reference, 40), status: "review", reason: undefined }) });
+      return done({ bills: replace(state.bills, b.id, { cents: command.cents, reference: need(command.reference, 40), status: "review", reason: undefined, ...(command.file && { file: file(command.file) }) }) });
     }
     case "job.complete": {
       const t = ticketIn(command.ticketId, ["accepted"]);
       const note = need(command.note, 280);
       if (!(Number.isInteger(command.cents) && command.cents >= 0 && command.cents <= 1_000_000)) return refuse("error.amount");
       // Work under warranty costs nothing and needs no bill.
-      const bill = command.cents > 0 && { id: `b${nextId()}`, contractorId: t.contractorId!, ticketId: t.id, reference: need(command.reference, 40), cents: command.cents, status: "review" as const, at: now };
+      const bill = command.cents > 0 && { id: `b${nextId()}`, contractorId: t.contractorId!, ticketId: t.id, reference: need(command.reference, 40), cents: command.cents, status: "review" as const, at: now, ...(command.file && { file: file(command.file) }) };
       return withTicket(change(t, { status: "awaiting_tenant", completionNote: note }, [event(actor.role, { k: "event.completed", p: { note } })], [update("agent.completed", { id: t.id, note })]), {
         bills: bill ? [bill, ...state.bills] : state.bills, contractors: release(t),
       });

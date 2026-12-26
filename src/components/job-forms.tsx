@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { useApp } from "@/client/app";
 import { toCents } from "@/client/money";
+import { useChosen } from "@/components/attachments";
 import { Choice, Field } from "@/components/bits";
 import { FormDialog, TextDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { FILE_TYPES } from "@/core/papers";
 import { nextVisit, slotText } from "@/core/text";
 import type { Contractor, Ticket } from "@/core/types";
 import { bookableSlots } from "@/core/workflow";
@@ -44,6 +46,7 @@ function OfferForm({ job, me }: Props) {
 
 function FinishForm({ job }: { job: Ticket }) {
   const { t, send, busy } = useApp();
+  const store = useChosen();
   const [free, setFree] = useState(false);
   return (
     <form
@@ -51,7 +54,9 @@ function FinishForm({ job }: { job: Ticket }) {
       onSubmit={async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
-        await send({ type: "job.complete", ticketId: job.id, note: String(f.get("note")), reference: String(f.get("reference")), cents: toCents(f.get("amount")) });
+        const file = await store(f.get("file"));
+        if (file === null) return;
+        await send({ type: "job.complete", file, ticketId: job.id, note: String(f.get("note")), reference: String(f.get("reference")), cents: toCents(f.get("amount")) });
       }}
     >
       <Field id={`note-${job.id}`} label={t("jobs.note")}><Textarea id={`note-${job.id}`} name="note" required rows={2} maxLength={280} placeholder={t("jobs.notePlaceholder")} /></Field>
@@ -59,6 +64,7 @@ function FinishForm({ job }: { job: Ticket }) {
         <Field id={`amount-${job.id}`} label={t("jobs.amount")} help={t("jobs.free")}><Input id={`amount-${job.id}`} name="amount" required inputMode="decimal" pattern="[0-9.,]+" onChange={(e) => setFree(toCents(e.target.value) === 0)} /></Field>
         <Field id={`ref-${job.id}`} label={t("jobs.reference")}><Input id={`ref-${job.id}`} name="reference" maxLength={40} required={!free} /></Field>
       </div>
+      {!free && <Field id={`file-${job.id}`} label={`${t("file.bill")} (${t("common.optional")})`}><Input id={`file-${job.id}`} name="file" type="file" accept={FILE_TYPES.join(",")} /></Field>}
       <Button type="submit" disabled={busy}>{t("jobs.finish")}</Button>
     </form>
   );
