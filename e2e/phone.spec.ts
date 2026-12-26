@@ -79,7 +79,7 @@ test("an inspection is done with one thumb", async ({ page }) => {
 
 const PAGES: Record<string, string[]> = {
   tenant: ["", "/chat", "/tickets", "/home", "/invoices", "/invoices/view?id=F-2001", "/documents", "/documents/view?id=D-3", "/profile", "/contact", "/faq"],
-  manager: ["/admin", "/admin/tickets", "/admin/tickets/view?id=T-104", "/admin/residents", "/admin/homes", "/admin/homes/view?id=h1", "/admin/leases", "/admin/owners", "/admin/contractors", "/admin/invoices", "/admin/documents", "/admin/inspections", "/admin/tasks", "/admin/contact-requests", "/admin/knowledge", "/admin/settings"],
+  manager: ["/admin", "/admin/tickets", "/admin/tickets/view?id=T-104", "/admin/residents", "/admin/homes", "/admin/homes/view?id=h1", "/admin/leases", "/admin/owners", "/admin/contractors", "/admin/invoices", "/admin/documents", "/admin/inspections", "/admin/tasks", "/admin/contact-requests", "/admin/knowledge", "/admin/settings", "/admin/settings/team", "/admin/settings/integrations", "/admin/settings/appearance"],
   contractor: ["/jobs"], owner: ["/owner", "/owner/statement?id=S-90"],
 };
 for (const [role, paths] of Object.entries(PAGES))

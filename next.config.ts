@@ -5,6 +5,8 @@ const csp = [
   "default-src 'self'",
   // Next.js and the theme switch use small inline scripts. Everything else must come from this site.
   `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+  // The PDF reader runs in a worker, which the bundler starts from an address made by this page.
+  "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
@@ -23,7 +25,7 @@ const pages: NextConfig = {
   trailingSlash: true,
   // Pages are .tsx and server routes are .ts, so this leaves the server out.
   pageExtensions: ["tsx"],
-  env: { NEXT_PUBLIC_STATIC_DEMO: "1" },
+  env: { NEXT_PUBLIC_STATIC_DEMO: "1", NEXT_PUBLIC_BASE_PATH: process.env.PAGES_BASE_PATH || "" },
 };
 
 const server: NextConfig = {
@@ -31,7 +33,7 @@ const server: NextConfig = {
   experimental: { globalNotFound: true },
   // The app shows no optimised images. Leaving sharp out also keeps LGPL code out of the image.
   images: { unoptimized: true },
-  outputFileTracingExcludes: { "*": ["node_modules/sharp/**", "node_modules/@img/**"] },
+  outputFileTracingExcludes: { "*": ["node_modules/sharp/**", "node_modules/@img/**", "node_modules/@napi-rs/**"] },
   ...(process.env.BUILD_STANDALONE && { output: "standalone" as const }),
   async headers() {
     return [

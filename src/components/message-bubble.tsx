@@ -3,11 +3,12 @@
 import { TriangleAlert } from "lucide-react";
 import { useApp } from "@/client/app";
 import type { Message } from "@/core/types";
+import { pictureUrl } from "@/lib/paths";
 import { cn, telLink } from "@/lib/utils";
 
 /** `mine` decides the side and colour, so renter and manager each see their own words on the right. */
 export function MessageBubble({ message, mine, name }: { message: Message; mine: boolean; name: string }) {
-  const { t, say, time, state } = useApp();
+  const { t, say, time, state, lang } = useApp();
   const phone = state.settings.emergencyPhone;
   const danger = message.tone === "danger";
   return (
@@ -19,7 +20,7 @@ export function MessageBubble({ message, mine, name }: { message: Message; mine:
           danger && "border-destructive bg-red-50 text-red-950 dark:bg-red-950 dark:text-red-50",
         )}
       >
-        <p className={cn("mb-1 flex items-center gap-1.5 text-xs font-medium", mine ? "opacity-80" : "text-muted-foreground", danger && "text-red-800 dark:text-red-200")}>
+        <p className={cn("mb-1 flex items-center gap-1.5 text-xs font-medium", mine ? "opacity-90" : "text-muted-foreground", danger && "text-red-800 dark:text-red-200")}>
           {danger && <TriangleAlert aria-hidden className="h-3.5 w-3.5" />}
           {name}{danger ? ` · ${t("chat.safety")}` : message.tone === "update" ? ` · ${t("chat.update")}` : ""}
           <span className="font-normal">{time(message.at)}</span>
@@ -34,7 +35,7 @@ export function MessageBubble({ message, mine, name }: { message: Message; mine:
         )}
         {danger && phone && <p className="mt-2 font-medium">{t("chat.callUs")} <a className="tap whitespace-nowrap underline underline-offset-4" href={telLink(phone)}>{phone}</a></p>}
         {/* eslint-disable-next-line @next/next/no-img-element -- local data URL, nothing to optimise */}
-        {message.photo && <img src={message.photo} alt={t("chat.photoAlt")} className="mt-3 max-h-64 rounded-lg" />}
+        {message.photo && <img src={pictureUrl(message.photo, lang)} alt={t("chat.photoAlt")} className="mt-3 max-h-64 rounded-lg" />}
       </div>
     </div>
   );

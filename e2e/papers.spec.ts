@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { Pdf } from "@/core/pdf";
 import type { State } from "@/core/types";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
@@ -162,4 +163,56 @@ test("a late fee comes after a reminder, and the export holds it", async ({ page
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download" }).click()]);
   expect(download.suggestedFilename()).toMatch(/^ledger-2020-01-01-.*\.csv$/);
   expect(readFileSync(await download.path(), "utf8")).toMatch(/Invoice line,F-2003,.*,Fee for paying late,40\.00/);
+});
+
+test("a contractor adds a quote and an invoice, and the renter only sees what the office shares", async ({ page }) => {
+  const made = (text: string) => { const pdf = new Pdf(text, "en"); pdf.text(50, 80, text); return { name: `${text}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(pdf.save()) }; };
+  await page.goto("/demo");
+  await page.getByTestId("role-contractor").click();
+  const job = page.locator("#T-103");
+  await expect(job.getByAltText("Photo", { exact: false }).first()).toBeVisible();
+  await job.getByRole("button", { name: /^Fuse box: which group is what/ }).click();
+  await expect(page.getByTestId("pdf-page-1").locator("canvas")).toBeVisible();
+  await expect(page.getByTestId("pdf-page-1").locator("xpath=..")).toContainText("Living room outlets, window side");
+  await page.keyboard.press("Escape");
+  await job.getByRole("button", { name: "Add a file" }).click();
+  await dialog(page).getByLabel("File", { exact: true }).setInputFiles(made("Quote for a new cable"));
+  await dialog(page).getByRole("button", { name: "Save" }).click();
+  await expect(job.getByRole("button", { name: /^Quote for a new cable/ })).toBeVisible();
+  await job.getByLabel("What did you do?").fill("New cable to group 5");
+  await job.getByLabel(/^Bill amount/).fill("90");
+  await job.getByLabel("Your bill number").fill("YE-77");
+  await job.getByLabel(/^Your invoice/).setInputFiles(made("Invoice YE-77"));
+  await job.getByRole("button", { name: "Mark as done and send bill" }).click();
+  await expect(page.getByRole("button", { name: "Open invoice YE-77" })).toBeVisible();
+
+  await as(page, "manager");
+  await page.goto("/dashboard/admin/tickets/view?id=T-103");
+  await page.getByRole("button", { name: /^Quote for a new cable/ }).click();
+  await expect(page.getByTestId("pdf-page-1").locator("canvas")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Add a file" }).click();
+  await dialog(page).getByLabel("File", { exact: true }).setInputFiles(made("Letter for the renter"));
+  await dialog(page).getByLabel("The renter can open it").check();
+  await dialog(page).getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: /^Letter for the renter/ })).toBeVisible();
+  await page.goto("/dashboard/admin/invoices");
+  await page.getByRole("tab", { name: /Contractor bills/ }).click();
+  await page.getByRole("button", { name: "Open invoice YE-77" }).click();
+  await expect(page.getByTestId("pdf-page-1").locator("canvas")).toBeVisible();
+
+  await page.evaluate(() => localStorage.setItem("property-manager-actor", JSON.stringify({ role: "tenant", id: "r4" })));
+  await page.goto("/dashboard/chat?ticket=T-103");
+  await expect(page.getByRole("button", { name: /^Letter for the renter/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Quote for a new cable/ })).toHaveCount(0);
+});
+
+test("an invoice is saved as a real PDF file", async ({ page }) => {
+  await as(page, "tenant");
+  await page.goto("/dashboard/invoices/view?id=F-2001");
+  const saved = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const file = await saved;
+  expect(file.suggestedFilename()).toBe("Invoice F-2001.pdf");
+  expect(readFileSync(await file.path()).subarray(0, 5).toString()).toBe("%PDF-");
 });

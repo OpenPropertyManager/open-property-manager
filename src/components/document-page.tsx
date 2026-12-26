@@ -8,14 +8,14 @@ import { useApp } from "@/client/app";
 import { Empty } from "@/components/bits";
 import { DocumentDialog } from "@/components/document-dialog";
 import { ConfirmDialog } from "@/components/form-dialog";
-import { DocTags, Paper, SignCard, Signatures, StoredFile, useAbout, useBody } from "@/components/papers";
+import { DocTags, Paper, PdfButton, SignCard, Signatures, StoredFile, useAbout, useBody } from "@/components/papers";
 import { RecordPage } from "@/components/record-page";
 import { Button } from "@/components/ui/button";
 import { fingerprint, mustSign } from "@/core/papers";
 import { PATHS } from "@/lib/paths";
 
 function DocumentView({ id }: { id: string }) {
-  const { t, say, state, actor, send, date } = useApp();
+  const { t, say, state, actor, send, date, lang } = useApp();
   const router = useRouter();
   const about = useAbout();
   const [dialog, setDialog] = useState<"edit" | "remove">();
@@ -25,17 +25,18 @@ function DocumentView({ id }: { id: string }) {
   const manager = actor.role === "manager";
   const list = manager ? PATHS.admin.documents : PATHS.documents;
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
+    <div className="mx-auto w-full max-w-3xl space-y-6 sheet">
       <div className="flex flex-wrap justify-between gap-2 print:hidden">
-        <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={list}><ArrowLeft />{t("doc.back")}</Link></Button>
+        <Button asChild variant="ghost" size="sm" className="-ml-2 lg:hidden"><Link href={list}><ArrowLeft />{t("doc.back")}</Link></Button>
         <div className="flex gap-2">
           {manager && !doc.signatures?.length && <Button variant="outline" onClick={() => setDialog("edit")}><Pencil />{t("common.edit")}</Button>}
+          {body && <PdfButton name={say(doc.name)} make={(m) => m.documentPdf(state, doc, lang)} />}
           {body && <Button variant="outline" size="icon" aria-label={t("stmt.print")} onClick={() => window.print()}><Printer /></Button>}
           {manager && <Button variant="outline" size="icon" aria-label={t("common.remove")} onClick={() => setDialog("remove")}><Trash2 /></Button>}
         </div>
       </div>
       <header>
-        <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{say(doc.name)}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{say(doc.name)}</h1>
         <p className="mb-2 text-muted-foreground">{[about(doc), date(doc.at)].filter(Boolean).join(" · ")}</p>
         <div className="flex flex-wrap gap-2 print:hidden"><DocTags doc={doc} /></div>
       </header>

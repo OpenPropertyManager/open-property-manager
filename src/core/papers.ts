@@ -58,7 +58,7 @@ export const FILE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/
 export const MAX_FILE = 4_000_000;
 const MAX_TEXT = 20_000;
 const MAX_PHOTOS = 6;
-const file = (f: FileRef): FileRef => (/^[\w-]{8,60}$/.test(f.id) && FILE_TYPES.includes(f.mime) && isAmount(f.size, MAX_FILE) ? { id: f.id, mime: f.mime, size: f.size } : refuse("error.file"));
+export const file = (f: FileRef): FileRef => (/^[\w-]{8,60}$/.test(f.id) && FILE_TYPES.includes(f.mime) && isAmount(f.size, MAX_FILE) ? { id: f.id, mime: f.mime, size: f.size } : refuse("error.file"));
 
 // ---- inspections
 

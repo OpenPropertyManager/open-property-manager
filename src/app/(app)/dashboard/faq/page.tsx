@@ -12,7 +12,7 @@ export default function FaqPage() {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 max-md:gap-5 md:py-6">
       <div className="space-y-3 max-md:space-y-1 md:text-center">
         <span className="hidden md:inline-flex rounded-full bg-primary/10 px-3 py-1 text-sm font-medium text-primary">{t("faq.kicker")}</span>
-        <h1 className="text-2xl font-bold md:text-4xl md:font-extrabold tracking-tight">{t("faq.title")}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t("faq.title")}</h1>
         <p className="text-sm md:text-lg text-muted-foreground">{t("faq.subtitle")}</p>
       </div>
       {groups.length === 0 ? <Empty>{t("faq.empty")}</Empty> : (

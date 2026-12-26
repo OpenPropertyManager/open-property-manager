@@ -4,6 +4,7 @@ import { ArrowLeft, Printer } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/client/app";
 import { Empty } from "@/components/bits";
+import { PdfButton } from "@/components/papers";
 import { RecordPage } from "@/components/record-page";
 import { Button } from "@/components/ui/button";
 import { statementTotal, sumOf } from "@/core/owners";
@@ -39,18 +40,18 @@ export function StatementLines({ lines }: { lines: StatementLine[] }) {
 }
 
 function Statement({ id }: { id: string }) {
-  const { t, state, actor, month, date } = useApp();
+  const { t, state, actor, month, date, lang } = useApp();
   const s = state.statements.find((x) => x.id === id);
   if (!s) return <Empty>{t("error.notFound")}</Empty>;
   const { settings } = state;
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
+    <div className="mx-auto w-full max-w-3xl space-y-6 sheet">
       <div className="flex flex-wrap justify-between gap-2 print:hidden">
-        <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={actor.role === "owner" ? HOME_OF.owner : PATHS.admin.owners}><ArrowLeft />{t("stmt.back")}</Link></Button>
-        <Button variant="outline" onClick={() => window.print()}><Printer />{t("stmt.print")}</Button>
+        <Button asChild variant="ghost" size="sm" className="-ml-2 lg:hidden"><Link href={actor.role === "owner" ? HOME_OF.owner : PATHS.admin.owners}><ArrowLeft />{t("stmt.back")}</Link></Button>
+        <div className="flex gap-2"><PdfButton name={`${t("stmt.one", { month: month(s.month) })} ${s.id}`} make={(m) => m.statementPdf(state, s, lang)} /><Button variant="outline" size="icon" aria-label={t("stmt.print")} onClick={() => window.print()}><Printer /></Button></div>
       </div>
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div><h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("stmt.one", { month: month(s.month) })}</h1><p className="text-muted-foreground">{state.owners.find((o) => o.id === s.ownerId)?.name} · {s.id} · {t("stmt.at", { date: date(s.at) })}</p></div>
+        <div><h1 className="text-2xl font-bold tracking-tight">{t("stmt.one", { month: month(s.month) })}</h1><p className="text-muted-foreground">{state.owners.find((o) => o.id === s.ownerId)?.name} · {s.id} · {t("stmt.at", { date: date(s.at) })}</p></div>
         <address className="text-sm text-muted-foreground not-italic"><span className="font-medium text-foreground">{settings.orgName}</span><br />{settings.address}<br />{settings.email}</address>
       </div>
       <StatementLines lines={s.lines} />

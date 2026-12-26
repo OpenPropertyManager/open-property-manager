@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { leaseStatus, rentAt, rentersOf } from "@/core/rent";
 import { addressOf } from "@/core/text";
 import type { Asset, Home } from "@/core/types";
-import { adminResidentPath, adminTicketPath, PATHS } from "@/lib/paths";
+import { adminResidentPath, adminTicketPath, PATHS, pictureUrl } from "@/lib/paths";
 
 function AssetDialog({ home, asset, onClose }: { home: Home; asset?: Asset; onClose: () => void }) {
   const { t, say, send } = useApp();
@@ -57,7 +57,7 @@ function RoomsDialog({ home, onClose }: { home: Home; onClose: () => void }) {
 }
 
 function HomeDetails({ homeId }: { homeId: string }) {
-  const { t, say, state, send, busy, date, money, today } = useApp();
+  const { t, say, state, send, busy, date, money, today, lang } = useApp();
   const [dialog, setDialog] = useState<"address" | "asset" | "rooms" | "repair" | "remove">();
   const [asset, setAsset] = useState<Asset>();
   const router = useRouter();
@@ -72,7 +72,7 @@ function HomeDetails({ homeId }: { homeId: string }) {
 
   return (
     <div className="space-y-6">
-      <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={PATHS.admin.homes}><ArrowLeft />{t("homes.back")}</Link></Button>
+      <Button asChild variant="ghost" size="sm" className="-ml-2 lg:hidden"><Link href={PATHS.admin.homes}><ArrowLeft />{t("homes.back")}</Link></Button>
       <PageHeader title={addressOf(home)} subtitle={`${home.postalCode} ${home.city} · ${people.length ? people.map((p) => p.name).join(", ") : t("homes.vacant")}`}>
         <Button onClick={() => setDialog("repair")}><Wrench />{t("log.title")}</Button><Button variant="outline" onClick={() => setDialog("address")}><Pencil />{t("homes.editAddress")}</Button>{!used && <Button variant="outline" onClick={() => setDialog("remove")}><Trash2 />{t("common.remove")}</Button>}
       </PageHeader>
@@ -95,7 +95,7 @@ function HomeDetails({ homeId }: { homeId: string }) {
               {home.planImage && <Button variant="outline" disabled={busy} onClick={() => send({ type: "home.plan", homeId: home.id, image: null })}><Trash2 />{t("plan.remove")}</Button>}
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element -- stored as a data URL */}
-            {home.planImage && <img src={home.planImage} alt={t("plan.uploaded", { address: addressOf(home) })} className="w-full rounded-lg border bg-white" />}
+            {home.planImage && <img src={pictureUrl(home.planImage, lang)} alt={t("plan.uploaded", { address: addressOf(home) })} className="w-full rounded-lg border bg-white" />}
             <FloorPlan home={home} />
           </CardContent>
         </Card>

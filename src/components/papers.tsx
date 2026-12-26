@@ -1,10 +1,11 @@
 "use client";
 
-import { CircleCheck, ExternalLink, Hourglass } from "lucide-react";
+import { CircleCheck, Download, Hourglass } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/client/app";
-import { useFileUrl } from "@/client/files";
+import { download, useBlobUrl, useFile, useFileUrl } from "@/client/files";
 import { Field, Tag, type Tone } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,8 @@ import { addressOf } from "@/core/text";
 import { dayOf } from "@/core/time";
 import type { Condition, Doc, FileRef, Signature } from "@/core/types";
 
+const PdfView = dynamic(() => import("./pdf-view").then((m) => m.PdfView), { ssr: false });
+
 /** A stored photo or scan. The demo keeps files in the browser, so one can be missing. */
 export function StoredImage({ file, alt, className }: { file: FileRef; alt: string; className?: string }) {
   const { t } = useApp();
@@ -26,13 +29,34 @@ export function StoredImage({ file, alt, className }: { file: FileRef; alt: stri
   return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={alt} className={className ?? "w-full rounded-lg border"} /></a>;
 }
 
+/** What is in a file: a photo, or the pages of a PDF. */
+export function FileBody({ blob, mime, name }: { blob: Blob | null | undefined; mime: string; name: string }) {
+  const { t } = useApp();
+  const url = useBlobUrl(mime.startsWith("image/") ? blob : undefined);
+  if (blob === null) return <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t("doc.missing")}</p>;
+  if (!blob || (mime.startsWith("image/") && !url)) return <Skeleton className="h-64 w-full" />;
+  if (mime === "application/pdf") return <PdfView blob={blob} />;
+  // eslint-disable-next-line @next/next/no-img-element -- a file of this page itself
+  return <img src={url!} alt={name} className="w-full rounded-lg border" />;
+}
+
 export function StoredFile({ file, name }: { file: FileRef; name: string }) {
   const { t } = useApp();
-  const url = useFileUrl(file);
-  if (file.mime.startsWith("image/")) return <StoredImage file={file} alt={name} />;
-  if (url === undefined) return <Skeleton className="h-11 w-40" />;
-  if (url === null) return <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t("doc.missing")}</p>;
-  return <Button asChild size="lg"><a href={url} target="_blank" rel="noreferrer"><ExternalLink />{t("doc.open")}</a></Button>;
+  const blob = useFile(file);
+  return (
+    <div className="space-y-4">
+      {blob && <Button variant="outline" onClick={() => download(blob, `${name}.${file.mime === "application/pdf" ? "pdf" : file.mime.slice(6)}`)}><Download />{t("file.download")}</Button>}
+      <FileBody blob={blob} mime={file.mime} name={name} />
+    </div>
+  );
+}
+
+/** Saves a paper as a real PDF. When a name has letters the fonts can't write, the print dialog of the browser takes over. */
+export function PdfButton({ name, make }: { name: string; make: (m: typeof import("@/core/sheet")) => Uint8Array<ArrayBuffer> | null }) {
+  const { t } = useApp();
+  return (
+    <Button variant="outline" onClick={async () => { const bytes = make(await import("@/core/sheet")); if (bytes) download(new Blob([bytes], { type: "application/pdf" }), `${name}.pdf`); else window.print(); }}><Download />{t("pdf.download")}</Button>
+  );
 }
 
 /** Plain text with ## for a heading. Nothing in it is ever treated as HTML. */

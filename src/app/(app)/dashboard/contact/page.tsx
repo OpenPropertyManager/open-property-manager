@@ -20,7 +20,7 @@ export default function ContactPage() {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6 py-4">
       <div className="space-y-3 text-center">
-        <h1 className="text-4xl font-extrabold tracking-tight">{t("contact.title")}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t("contact.title")}</h1>
         <p className="mx-auto max-w-2xl text-lg text-muted-foreground">{t("contact.subtitle")}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">

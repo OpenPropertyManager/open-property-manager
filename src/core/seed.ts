@@ -2,11 +2,14 @@ import { STARTERS } from "./agent";
 import { draftStatement } from "./owners";
 import { nextVisit, slotText } from "./text";
 import { dayOf } from "./time";
-import type { Bill, Contractor, Doc, Home, Inspection, Invoice, Lease, Owner, Resident, Room, State, Task, Text, Ticket } from "./types";
+import type { Attachment, Bill, Contractor, Doc, FileRef, Home, Inspection, Invoice, Lease, Owner, Resident, Room, State, Task, Text, Ticket } from "./types";
 
 /** Everything here is fictional: city, people and companies. */
 
-export const STATE_VERSION = 9;
+export const STATE_VERSION = 11;
+
+/** A file of the sample data. Pictures are in public/samples, PDF files are written by src/client/samples.ts. */
+const sample = (name: string, mime: "application/pdf" | "image/jpeg" = "application/pdf"): FileRef => ({ id: `sample-${name}`, mime, size: 0 });
 
 /** Every list, empty. Add a new kind of record here, in the types and in src/server/db. */
 export const NO_RECORDS = {
@@ -102,10 +105,10 @@ export function initialState(now: Date = new Date()): State {
     home("h5", "Havenkade", "20", "1019 AB", 6.4, 1.8),
     home("h6", "Stationsplein", "3C", "1012 AB", 2.6, 3.8),
     home("h7", "Molenpad", "9", "1016 GL", 3.5, 3),
-  ].map((h) => ({ ...h, ownerId: ["h1", "h2", "h4", "h5"].includes(h.id) ? "o1" : h.id === "h3" ? "o2" : undefined }));
+  ].map((h) => ({ ...h, ownerId: ["h1", "h2", "h4", "h5"].includes(h.id) ? "o1" : h.id === "h3" ? "o2" : undefined, ...(h.id === "h1" && { planImage: "sample:plan.png" }) }));
   const owners: Owner[] = [
-    { id: "o1", name: "Van Dijk Family", email: "vandijk@example.com", feeBp: 600, since: day(-400), archived: false },
-    { id: "o2", name: "Harbour Invest", email: "harbour@example.com", feeBp: 550, since: day(-400), archived: false },
+    { id: "o1", name: "Van Dijk Family", email: "vandijk@example.com", feeBp: 600, since: `${month(-1)}-01`, archived: false },
+    { id: "o2", name: "Harbour Invest", email: "harbour@example.com", feeBp: 550, since: `${month(-1)}-01`, archived: false },
   ];
 
   const resident = (id: string, name: string, homeId: string, status: Resident["status"], leaseDays: number, lang: Resident["lang"] = "en"): Resident => ({
@@ -147,13 +150,28 @@ export function initialState(now: Date = new Date()): State {
     ];
     return { events, updatedAt: events.at(-1)!.at };
   };
+  /** What was said after the report, with the photo the renter sent along. */
+  const talk = (id: string, days: number, report: Text, photo: string, more: Ticket["messages"][number]["text"], rest: Pick<Ticket["messages"][number], "from" | "text">[] = []): Pick<Ticket, "messages"> => ({
+    messages: ([
+      { from: "tenant", text: report }, { from: "tenant", text: more, photo: `sample:${photo}.jpg` }, ...rest,
+      { from: "agent", tone: "update", text: { k: "agent.sent", p: { id } } },
+    ] as Omit<Ticket["messages"][number], "id" | "at">[]).map((m, i) => ({ id: i + 1, at: at(days, i * 0.02), ...m })),
+  });
+  const attach = (id: string, name: Text, file: FileRef, days: number, from: Attachment["from"], seenBy: Attachment["seenBy"] = []): Attachment => ({ id, name, file, at: at(days), from, seenBy });
+  const office: Attachment["from"] = { role: "manager", id: "m1" };
   const booked = { slotId: "3-am", on: nextVisit("3-am", at(-1)) };
 
   const tickets: Ticket[] = [
-    ticket({ id: "T-104", residentId: "r3", homeId: "h3", title: { k: "topic.lock" }, description: { k: "seed.lock" }, roomId: "hallway", trade: "locks", urgency: "urgent", why: { k: "seed.lockWhy" }, estimate: [75, 170], status: "awaiting_approval" }, -0.15),
-    ticket({ id: "T-103", residentId: "r4", homeId: "h4", title: { k: "topic.power" }, description: { k: "seed.power" }, roomId: "living", trade: "electrical", why: { k: "seed.powerWhy" }, estimate: [85, 190], status: "accepted", contractorId: "c3", slotId: booked.slotId, visitOn: booked.on, ...past(-2, "c3", 22, booked) }, -2),
-    ticket({ id: "T-102", residentId: "r2", homeId: "h2", title: { k: "topic.heating" }, description: { k: "seed.heating" }, roomId: "living", trade: "heating", needsGasCertificate: true, urgency: "urgent", estimate: [95, 220], status: "closed", contractorId: "c6", completionNote: { k: "seed.heatingDone" }, rating: 4, ...past(-19, "c6", 1, -18, { k: "seed.heatingDone" }) }, -19),
-    ticket({ id: "T-101", residentId: NOOR, homeId: "h1", title: { k: "topic.leak" }, description: { k: "seed.leak" }, roomId: "bathroom", trade: "plumbing", estimate: [90, 180], status: "closed", contractorId: "c1", completionNote: { k: "seed.leakDone" }, rating: 5, ...past(-47, "c1", 5, -45, { k: "seed.leakDone" }) }, -47),
+    ticket({ id: "T-104", residentId: "r3", homeId: "h3", title: { k: "topic.lock" }, description: { k: "seed.lock" }, roomId: "hallway", trade: "locks", urgency: "urgent", why: { k: "seed.lockWhy" }, estimate: [75, 170], status: "awaiting_approval", ...talk("T-104", -0.15, { k: "seed.lock" }, "door", { k: "seed.lockMore" }) }, -0.15),
+    ticket({ id: "T-103", residentId: "r4", homeId: "h4", title: { k: "topic.power" }, description: { k: "seed.power" }, roomId: "living", trade: "electrical", why: { k: "seed.powerWhy" }, estimate: [85, 190], status: "accepted", contractorId: "c3", slotId: booked.slotId, visitOn: booked.on, ...past(-2, "c3", 22, booked), ...talk("T-103", -2, { k: "seed.power" }, "fuses", { k: "seed.powerMore" }),
+      files: [attach("a1", { k: "smp.fuses" }, sample("fuse-box"), -1.2, office, ["contractor"])] }, -2),
+    ticket({ id: "T-102", residentId: "r2", homeId: "h2", title: { k: "topic.heating" }, description: { k: "seed.heating" }, roomId: "living", trade: "heating", needsGasCertificate: true, urgency: "urgent", estimate: [95, 220], status: "closed", contractorId: "c6", completionNote: { k: "seed.heatingDone" }, rating: 4, ...past(-19, "c6", 1, -18, { k: "seed.heatingDone" }), ...talk("T-102", -19, { k: "seed.heating" }, "boiler", { k: "seed.heatingMore" }),
+      files: [attach("a2", { k: "smp.report" }, sample("report-boiler"), -17, { role: "contractor", id: "c6" }, ["tenant"])] }, -19),
+    ticket({ id: "T-101", residentId: NOOR, homeId: "h1", title: { k: "topic.leak" }, description: { k: "seed.leak" }, roomId: "bathroom", trade: "plumbing", estimate: [90, 180], status: "closed", contractorId: "c1", completionNote: { k: "seed.leakDone" }, rating: 5, ...past(-47, "c1", 5, -45, { k: "seed.leakDone" }), ...talk("T-101", -47, { k: "seed.leak" }, "tap", { k: "seed.leakMore" }) }, -47),
+    ticket({ id: "T-100", residentId: "r2", homeId: "h2", title: { k: "seed.ceilingTitle" }, description: { k: "seed.ceiling" }, roomId: "bathroom", trade: "plumbing", urgency: "urgent", estimate: [550, 700], status: "closed", contractorId: "c2", completionNote: { k: "seed.ceilingDone" }, rating: 5, ...past(-84, "c2", 6, -72, { k: "seed.ceilingDone" }),
+      messages: [...talk("T-100", -84, { k: "seed.ceiling" }, "ceiling", { k: "seed.ceilingSay" }).messages.toSpliced(1, 0, { id: 9, at: at(-84, 0.01), from: "agent", text: { k: "seed.ceilingAsk" } }), { id: 10, at: at(-80), from: "manager", text: { k: "seed.ceilingOffice" } }],
+      files: [attach("a3", { k: "smp.quote" }, sample("quote-ceiling"), -81, { role: "contractor", id: "c2" }), attach("a4", { k: "smp.after" }, sample("ceiling-done", "image/jpeg"), -72, { role: "contractor", id: "c2" }, ["tenant"])] }, -84),
+    ticket({ id: "T-99", residentId: "r3", homeId: "h3", title: { k: "seed.fanTitle" }, description: { k: "seed.fan" }, roomId: "bathroom", trade: "general", estimate: [60, 150], status: "closed", contractorId: "c4", completionNote: { k: "seed.fanDone" }, rating: 5, ...past(-118, "c4", 20, -114, { k: "seed.fanDone" }) }, -118),
   ];
 
   const rent = (id: string, residentId: string, offset: number, due: number, service: number, status: Invoice["status"], extra: Partial<Invoice> = {}): Invoice => ({
@@ -181,9 +199,19 @@ export function initialState(now: Date = new Date()): State {
     rent("F-2004", "r4", 0, 9, 8650, "disputed", { dispute: { reason: { k: "seed.dispute" }, at: at(-1) } }),
   ];
 
+  // Earlier months, all paid on time, so the overview shows how the rent came in.
+  for (const [r, residentId] of [NOOR, "r2", "r3", "r4"].entries())
+    for (let back = 1; back <= (residentId === "r4" ? 2 : 5); back++) {
+      const id = `F-${20 - back}0${r + 1}`;
+      if (invoices.some((i) => i.id === id)) continue;
+      invoices.push(rent(id, residentId, -back, 0, 6400, "paid", { due: `${month(-back)}-05`, payments: [{ id: `p-${id}`, cents: 112100, on: `${month(-back)}-0${r + 1}`, reference: id }] }));
+    }
+
   const bills: Bill[] = [
-    { id: "b1", contractorId: "c1", ticketId: "T-101", reference: "DV-2201", cents: 14850, status: "approved", at: at(-42) },
-    { id: "b2", contractorId: "c6", ticketId: "T-102", reference: "BC-0418", cents: 26900, status: "review", at: at(-15) },
+    { id: "b1", contractorId: "c1", ticketId: "T-101", reference: "DV-2201", cents: 14850, status: "approved", at: at(-42), file: sample("bill-b1") },
+    { id: "b2", contractorId: "c6", ticketId: "T-102", reference: "BC-0418", cents: 26900, status: "review", at: at(-15), file: sample("bill-b2") },
+    { id: "b3", contractorId: "c2", ticketId: "T-100", reference: "WI-26441", cents: 64000, status: "paid", at: at(-67), file: sample("bill-b3") },
+    { id: "b4", contractorId: "c4", ticketId: "T-99", reference: "KC-0093", cents: 8650, status: "paid", at: at(-109), file: sample("bill-b4") },
   ];
 
   const tasks: Task[] = [
@@ -194,13 +222,18 @@ export function initialState(now: Date = new Date()): State {
 
   const documents: Doc[] = [
     { id: "D-3", name: { k: "seed.addendum" }, kind: "lease", homeId: "h1", residentId: NOOR, at: at(-2), shared: true, body: { k: "tpl.addendum.body" }, signers: [NOOR], signatures: [] },
-    { id: "D-2", name: { k: "seed.certificate" }, kind: "certificate", homeId: "h3", at: at(-345), expires: day(20), shared: true, body: { k: "seed.certificateText" } },
+    { id: "D-2", name: { k: "seed.certificate" }, kind: "certificate", homeId: "h3", at: at(-345), expires: day(20), shared: true, file: sample("gas-check") },
+    { id: "D-8", name: { k: "smp.service" }, kind: "letter", homeId: "h4", residentId: "r4", at: `${month(-1)}-20T09:00:00.000Z`, shared: true, file: sample("service-letter") },
+    { id: "D-6", name: { k: "smp.policy" }, kind: "other", at: at(-290), expires: day(75), shared: false, file: sample("insurance") },
+    { id: "D-4", name: { k: "smp.energy" }, kind: "certificate", homeId: "h1", at: at(-900), expires: day(2752), shared: true, file: sample("energy-label") },
+    { id: "D-5", name: { k: "smp.rules" }, kind: "other", homeId: "h1", at: at(-640), shared: true, file: sample("house-rules") },
+    { id: "D-7", name: { k: "smp.boiler" }, kind: "other", homeId: "h1", at: at(-640), shared: true, file: sample("boiler-guide") },
     { id: "D-1", name: { k: "tpl.lease" }, kind: "lease", homeId: "h1", residentId: NOOR, at: at(-645), shared: true, body: { k: "tpl.lease.body" }, signers: [NOOR], signatures: [{ residentId: NOOR, name: "Noor Jansen", at: at(-643) }] },
   ];
   /** The move-in inspection: everything fine, except the rooms that are named. */
   const moveIn = (id: string, homeId: string, renterIds: string[], days: number, fair: Record<string, Text>): Inspection => ({
     id, homeId, renterIds, kind: "in", on: day(days), keys: "3", note: "", doneAt: at(days, 1), meters: { electricity: "18402", gas: "7731", water: "409" },
-    items: [...defaultRooms().map((r) => ({ id: r.id, name: r.name })), { id: "general", name: { k: "insp.general" } as Text }].map((r) => ({ ...r, condition: fair[r.id] ? ("fair" as const) : ("good" as const), note: fair[r.id] ?? "", photos: [] })),
+    items: [...defaultRooms().map((r) => ({ id: r.id, name: r.name })), { id: "general", name: { k: "insp.general" } as Text }].map((r) => ({ ...r, condition: fair[r.id] ? ("fair" as const) : ("good" as const), note: fair[r.id] ?? "", photos: fair[r.id] ? [sample(r.id === "living" ? "floor" : "tile", "image/jpeg")] : [] })),
     signatures: renterIds.slice(0, 1).map((r) => ({ residentId: r, name: residents.find((x) => x.id === r)!.name, at: at(days, 2) })),
   });
   const inspections = [moveIn("V-2", "h4", ["r4", "r7"], -95, { living: { k: "seed.floor" } }), moveIn("V-1", "h1", [NOOR], -640, { bathroom: { k: "seed.tile" } })];

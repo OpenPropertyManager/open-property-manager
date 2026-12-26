@@ -23,6 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { balanceOf, isOverdue, lateFeeFor, leaseStatus, monthTotals, paidCents, rentAt, rentersOf } from "@/core/rent";
 import { invoiceTotal } from "@/core/text";
 import type { Invoice } from "@/core/types";
+import { FileButton } from "@/components/attachments";
 import { billChecks } from "@/core/workflow";
 import { adminInvoicePath, adminResidentPath, adminTicketPath } from "@/lib/paths";
 
@@ -146,10 +147,10 @@ function AdminInvoices({ search }: { search: string }) {
     <div className="space-y-6">
       <PageHeader title={t("ainv.title")} subtitle={t("ainv.subtitle")}><Button variant="outline" onClick={() => setDialog("new")}><Plus />{t("ainv.new")}</Button><Button variant="outline" onClick={() => setDialog("ledger")}><Download />{t("ledger.open")}</Button><Button variant="outline" onClick={() => setDialog("bank")}><FileSpreadsheet />{t("bank.open")}</Button><Button onClick={() => setDialog("run")}><CalendarPlus />{t("run.open")}</Button></PageHeader>
       <div className="grid grid-cols-2 gap-4 max-md:gap-2 @3xl/main:grid-cols-4">
-        <StatCard title={t("ainv.received")} value={money(totals.received)} sub={t("ainv.receivedSub", { amount: money(totals.charged), month: month(today.slice(0, 7)) })} icon={HandCoins} tone="text-green-500" />
+        <StatCard title={t("ainv.received")} value={money(totals.received)} sub={t("ainv.receivedSub", { amount: money(totals.charged), month: month(today.slice(0, 7)) })} icon={HandCoins} tone="green" />
         <StatCard title={t("ainv.openAmount")} value={money(totals.outstanding)} sub={month(today.slice(0, 7))} icon={Receipt} />
-        <StatCard title={t("ainv.overdue")} value={money(totals.overdue)} sub={t("ainv.overdueSub", { n: totals.late })} icon={Clock} tone="text-red-500" />
-        <StatCard title={t("ainv.waiting")} value={questions + review.length} sub={t("ainv.waitingSub", { q: questions, b: review.length })} icon={questions ? CircleHelp : Wrench} tone="text-yellow-500" />
+        <StatCard title={t("ainv.overdue")} value={money(totals.overdue)} sub={t("ainv.overdueSub", { n: totals.late })} icon={Clock} tone="red" />
+        <StatCard title={t("ainv.waiting")} value={questions + review.length} sub={t("ainv.waitingSub", { q: questions, b: review.length })} icon={questions ? CircleHelp : Wrench} tone="yellow" />
       </div>
       <Tabs defaultValue="rent">
         <TabsList><TabsTrigger value="rent">{t("ainv.rent")} ({invoices.length})</TabsTrigger><TabsTrigger value="bills">{t("ainv.bills")} ({bills.length})</TabsTrigger><TabsTrigger value="service">{t("svc.title")}</TabsTrigger></TabsList>
@@ -196,6 +197,7 @@ function AdminInvoices({ search }: { search: string }) {
                 <ul className="mt-3 space-y-1 text-sm" aria-label={t("ainv.checks")}>{billChecks(state, b.id).map((c, i) => <li key={i} className="flex items-center gap-2">{c.ok ? <CircleCheck className="size-4 shrink-0 text-success" /> : <TriangleAlert className="size-4 shrink-0 text-destructive" />}{say(c.text)}</li>)}</ul>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {b.file && <FileButton file={b.file} name={`${state.contractors.find((c) => c.id === b.contractorId)?.name ?? ""} ${b.reference}`} label={t("file.billOpen", { id: b.reference })} />}
                 {b.status === "review" ? (
                   <><Button size="sm" disabled={busy} onClick={() => send({ type: "bill.decide", billId: b.id, approved: true })}>{t("ainv.approve")}</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => setRejecting(b.id)}>{t("ainv.reject")}</Button></>
                 ) : <Tag tone={b.status === "rejected" ? "red" : b.status === "paid" ? "green" : "blue"}>{t(`billStatus.${b.status}`)}</Tag>}

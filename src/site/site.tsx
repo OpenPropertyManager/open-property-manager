@@ -45,7 +45,7 @@ function Section({ id, title, text, className, children }: { id?: string; title:
 
 const Action = ({ href, main, light, children }: { href: string; main?: boolean; light?: boolean; children: ReactNode }) => {
   const style = cn("inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 font-semibold transition-colors", focus,
-    main ? (light ? "bg-white text-[#003f5c] hover:bg-accent" : "bg-primary text-primary-foreground hover:bg-secondary") : light ? "border border-white/50 text-white hover:bg-white/10" : "border border-border hover:bg-accent");
+    main ? (light ? "bg-white text-[#0f1729] hover:bg-accent" : "bg-primary text-primary-foreground hover:bg-primary/90") : light ? "border border-white/50 text-white hover:bg-white/10" : "border border-border hover:bg-accent");
   return href.startsWith("http") ? <a href={href} className={style}>{children}</a> : <Link href={href} prefetch={false} className={style}>{children}</Link>;
 };
 
@@ -66,17 +66,17 @@ export function Site({ lang }: { lang: Lang }) {
   return (
     <>
       <a href="#main" className="sr-only z-50 rounded-md bg-card px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">{c.skip}</a>
-      <header className="sticky top-0 z-40 border-b border-white/15 bg-[#003f5c] text-white">
+      <header className="sticky top-0 z-40 border-b border-white/15 bg-[#0f1729] text-white">
         <div className={cn(wrap, "flex h-16 items-center gap-4")}>
           <Link href={home(lang)} className={cn("mr-auto flex items-center gap-2 rounded font-semibold", focus)}><Building2 aria-hidden className="size-5" /><span className="max-sm:sr-only">Open Property Manager</span></Link>
           <nav aria-label={c.nav.menu} className="hidden gap-6 text-sm lg:flex">{nav.map(([href, text]) => <a key={href} href={href} className={cn("rounded py-2 text-white/85 hover:text-white", focus)}>{text}</a>)}</nav>
           <nav aria-label={c.nav.lang} className="flex">{LANGS.map((l) => <Link key={l.id} href={home(l.id)} hrefLang={l.id} lang={l.id} aria-label={`${l.id.toUpperCase()} ${l.label}`} aria-current={l.id === lang ? "page" : undefined} className={cn("flex min-h-10 min-w-9 items-center justify-center rounded text-sm uppercase", focus, l.id === lang ? "font-bold underline underline-offset-4" : "text-white/80 hover:text-white")}>{l.id}</Link>)}</nav>
-          <Link href={demo} prefetch={false} className={cn("inline-flex min-h-10 items-center rounded-lg bg-white px-4 text-sm font-semibold text-[#003f5c] hover:bg-accent", focus)}>{c.nav.demo}</Link>
+          <Link href={demo} prefetch={false} className={cn("inline-flex min-h-10 items-center rounded-lg bg-white px-4 text-sm font-semibold text-[#0f1729] hover:bg-accent", focus)}>{c.nav.demo}</Link>
         </div>
       </header>
 
       <main id="main">
-        <div className="overflow-hidden bg-[linear-gradient(#003f5c_78%,var(--card)_78%)] text-white">
+        <div className="overflow-hidden bg-[linear-gradient(#0f1729_78%,var(--card)_78%)] text-white">
           <div className={cn(wrap, "pt-14 pb-10 md:pt-24")}>
             <div className="max-w-3xl">
               <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-5xl md:text-6xl">{c.hero.h}</h1>
@@ -85,7 +85,7 @@ export function Site({ lang }: { lang: Lang }) {
               <p className="mt-4 text-sm text-white/80">{c.hero.note}</p>
             </div>
             <div className="relative mt-12 md:mt-16 md:pr-24">
-              <Shot src={shots.overview} alt={c.alt.overview} eager className="rounded-xl border border-black/10 shadow-2xl max-md:hidden" />
+              <Shot src={shots.overview} alt={c.alt.overview} eager className="rounded-xl border border-white/15 shadow-2xl max-md:hidden" />
               <Shot src={shots.phone} alt={c.alt.phone} eager className="rounded-3xl border-[6px] border-[#0b1320] shadow-2xl max-md:mx-auto max-md:max-w-72 md:absolute md:right-0 md:-bottom-4 md:w-56 lg:w-64" />
             </div>
           </div>
@@ -107,7 +107,7 @@ export function Site({ lang }: { lang: Lang }) {
 
         <Section id="features" title={c.show.h}>
           <div className="grid gap-6 lg:grid-cols-2">
-            {([["assign", shots.assign], ["safety", shots.safety], ["bank", shots.bank], ["statement", shots.statement], ["sign", shots.sign], ["inspect", shots.inspect]] as const).map(([key, src]) => (
+            {([["assign", shots.assign], ["safety", shots.safety], ["bank", shots.bank], ["statement", shots.statement], ["sign", shots.sign], ["inspect", shots.inspect], ["photo", shots.photo], ["quote", shots.quote]] as const).map(([key, src]) => (
               <figure key={key} className="flex flex-col overflow-hidden rounded-xl border bg-background">
                 <figcaption className="p-6 max-sm:p-4"><h3 className="text-xl font-semibold">{c.show[key].t}</h3><p className="mt-2 text-muted-foreground">{c.show[key].p}</p></figcaption>
                 <div className="flex-1 pl-6 max-sm:pl-4"><Shown picture={src} alt={c.alt[key]} className="rounded-tl-lg border-t border-l shadow-lg" /></div>
@@ -163,7 +163,7 @@ export function Site({ lang }: { lang: Lang }) {
           <div className="mt-10 flex flex-wrap gap-3"><Action href={file("CONTRIBUTING.md")} main><HeartHandshake aria-hidden className="size-4" />{c.help.start}</Action><Action href={`${REPO_URL}/issues`}><CircleHelp aria-hidden className="size-4" />{c.help.issues}</Action></div>
         </Section>
 
-        <div className="bg-[#003f5c] text-white">
+        <div className="bg-[#0f1729] text-white">
           <div className={cn(wrap, "flex flex-col gap-8 py-16 md:flex-row md:items-center md:justify-between md:py-20")}>
             <div className="max-w-xl"><h2 className="text-3xl font-bold tracking-tight md:text-4xl">{c.end.h}</h2><p className="mt-3 text-lg text-white/90">{c.end.p}</p></div>
             <div className="flex flex-wrap gap-3"><Action href={demo} main light>{c.hero.demo}<ArrowRight aria-hidden className="size-4" /></Action>{help && <Action href={help} light>{c.work.go}</Action>}</div>

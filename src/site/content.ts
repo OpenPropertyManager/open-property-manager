@@ -9,7 +9,7 @@ type Copy = {
   facts: string[];
   portals: { h: string; p: string; items: [Item, Item, Item, Item] };
   steps: { h: string; p: string; items: Item[] };
-  show: { h: string; assign: Item; safety: Item; bank: Item; statement: Item; sign: Item; inspect: Item };
+  show: { h: string; assign: Item; safety: Item; bank: Item; statement: Item; sign: Item; inspect: Item; photo: Item; quote: Item };
   more: { h: string; items: Item[] };
   compare: { h: string; p: string; feature: string; rows: string[]; yes: string; no: string; unknown: string; note: string; cells: Record<string, string>; sources: string };
   free: { h: string; p: string; items: Item[] };
@@ -20,7 +20,7 @@ type Copy = {
   help: { h: string; p: string; items: Item[]; start: string; issues: string };
   end: { h: string; p: string };
   foot: { line: string; project: string; docs: string; licence: string; security: string; fiction: string };
-  alt: { overview: string; phone: string; assign: string; safety: string; bank: string; statement: string; sign: string; inspect: string };
+  alt: { overview: string; phone: string; assign: string; safety: string; bank: string; statement: string; sign: string; inspect: string; photo: string; quote: string };
 };
 
 const en: Copy = {
@@ -62,6 +62,8 @@ const en: Copy = {
     statement: { t: "Statements that add up", p: "Rent received, repairs, your fee and what the owner gets. Once published, a statement no longer changes." },
     sign: { t: "Leases, written and signed", p: "Start from a template with the names and amounts filled in. The renter reads it and signs on a phone. The templates are examples: have them checked first." },
     inspect: { t: "Move-in and move-out, side by side", p: "Walk through the home with your phone: condition, note and photos per room. At move-out you see what got worse." },
+    photo: { t: "A photo with the report", p: "The renter adds a picture. The agent, the office and the contractor see the same thing, so the right person comes with the right parts." },
+    quote: { t: "Quotes, reports and invoices as PDF", p: "Every paper stays with its repair, opens in the page and also on a phone. A contractor's price is for the office only, until you share it." },
   },
   more: {
     h: "Also included",
@@ -124,7 +126,7 @@ const en: Copy = {
   },
   end: { h: "See it for yourself", p: "Report a leak as the renter, then follow it as the manager, the contractor and the owner." },
   foot: { line: "Free and open-source property management.", project: "Project", docs: "Documentation", licence: "MIT licence", security: "Report a security problem", fiction: "People, homes and amounts in the pictures are made up." },
-  alt: { overview: "Overview for a manager: rent received, homes let and what needs attention", phone: "A renter's chat with the agent on a phone", assign: "Contractors compared for a leak, with a map and a score for each", safety: "Fixed gas safety steps in the renter's chat", bank: "Bank payments, each with the invoice it pays", statement: "A monthly statement for an owner", sign: "An addition to a lease with a box to sign it", inspect: "A move-out inspection, with a room that is worse than at move-in" },
+  alt: { overview: "Overview for a manager: rent received, homes let and what needs attention", phone: "A renter's chat with the agent on a phone", assign: "Contractors compared for a leak, with a map and a score for each", safety: "Fixed gas safety steps in the renter's chat", bank: "Bank payments, each with the invoice it pays", statement: "A monthly statement for an owner", sign: "An addition to a lease with a box to sign it", inspect: "A move-out inspection, with a room that is worse than at move-in", photo: "A renter's chat with a photo of a damp stain on the ceiling", quote: "A contractor's quote as PDF, opened from the repair" },
 };
 
 const nl: Copy = {
@@ -166,6 +168,8 @@ const nl: Copy = {
     statement: { t: "Afrekeningen die kloppen", p: "Ontvangen huur, reparaties, jouw vergoeding en wat de eigenaar krijgt. Na publicatie verandert een afrekening niet meer." },
     sign: { t: "Contracten maken en laten tekenen", p: "Begin met een sjabloon waarin namen en bedragen al zijn ingevuld. De huurder leest en tekent op de telefoon. De sjablonen zijn voorbeelden: laat ze eerst controleren." },
     inspect: { t: "Intrek en vertrek naast elkaar", p: "Loop met je telefoon door de woning: staat, notitie en foto's per kamer. Bij vertrek zie je wat er slechter is geworden." },
+    photo: { t: "Een foto bij de melding", p: "De huurder stuurt een foto mee. De agent, het kantoor en de vakman zien hetzelfde, dus de juiste persoon komt met de juiste spullen." },
+    quote: { t: "Offertes, rapporten en facturen als pdf", p: "Elk papier blijft bij de reparatie, opent in de pagina en ook op een telefoon. De prijs van een vakman is alleen voor het kantoor, tot jij hem deelt." },
   },
   more: {
     h: "Zit er ook in",
@@ -228,7 +232,7 @@ const nl: Copy = {
   },
   end: { h: "Bekijk het zelf", p: "Meld een lekkage als huurder en volg die daarna als beheerder, vakman en eigenaar." },
   foot: { line: "Gratis en open source vastgoedbeheer.", project: "Project", docs: "Documentatie", licence: "MIT-licentie", security: "Beveiligingsprobleem melden", fiction: "De mensen, woningen en bedragen op de afbeeldingen zijn verzonnen." },
-  alt: { overview: "Overzicht voor een beheerder: ontvangen huur, verhuurde woningen en wat aandacht vraagt", phone: "De chat van een huurder met de agent op een telefoon", assign: "Vakmensen vergeleken voor een lekkage, met een kaart en een score", safety: "Vaste stappen bij een gaslucht in de chat van de huurder", bank: "Bankbetalingen met de factuur die elke betaling voldoet", statement: "Een maandafrekening voor een eigenaar", sign: "Een aanvulling op een huurcontract met een vak om te tekenen", inspect: "Een inspectie bij vertrek, met een kamer die slechter is dan bij intrek" },
+  alt: { overview: "Overzicht voor een beheerder: ontvangen huur, verhuurde woningen en wat aandacht vraagt", phone: "De chat van een huurder met de agent op een telefoon", assign: "Vakmensen vergeleken voor een lekkage, met een kaart en een score", safety: "Vaste stappen bij een gaslucht in de chat van de huurder", bank: "Bankbetalingen met de factuur die elke betaling voldoet", statement: "Een maandafrekening voor een eigenaar", sign: "Een aanvulling op een huurcontract met een vak om te tekenen", inspect: "Een inspectie bij vertrek, met een kamer die slechter is dan bij intrek", photo: "De chat van een huurder met een foto van een vochtplek op het plafond", quote: "De offerte van een vakman als pdf, geopend bij de reparatie" },
 };
 
 export const COPY: Record<Lang, Copy> = { en, nl };

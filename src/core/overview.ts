@@ -52,3 +52,12 @@ export function overview(state: State, today: string, now = `${today}T00:00:00Z`
     statements: statementsDue(state, today).length,
   };
 }
+
+/** Rent per month, oldest first: what came in and what is still open. */
+export function rentByMonth(state: Pick<State, "invoices">, today: string, months = 6) {
+  const [y, m] = today.split("-").map(Number);
+  return Array.from({ length: months }, (_, i) => new Date(Date.UTC(y, m - months + i, 1)).toISOString().slice(0, 7)).map((month) => {
+    const { received, outstanding } = monthTotals(state, month, today);
+    return { month, received, open: outstanding };
+  });
+}

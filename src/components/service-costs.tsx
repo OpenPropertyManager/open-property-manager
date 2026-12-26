@@ -141,7 +141,7 @@ export function SettlementView({ id }: { id: string }) {
   const line = (label: string, cents: number, strong = false) => <tr key={label} className={strong ? "border-t-2 text-base font-bold" : "border-t"}><th scope="row" className={`py-2.5 pr-4 text-left ${strong ? "" : "font-normal"}`}>{label}</th><td className="py-2.5 text-right tabular-nums">{money(cents)}</td></tr>;
   return (
     <>
-      <header><h1 className="text-2xl font-bold tracking-tight md:text-3xl">{t("svc.one", { year: String(s.year) })}</h1><p className="text-muted-foreground">{home && addressOf(home)} · {date(s.at)}</p></header>
+      <header><h1 className="text-2xl font-bold tracking-tight">{t("svc.one", { year: String(s.year) })}</h1><p className="text-muted-foreground">{home && addressOf(home)} · {date(s.at)}</p></header>
       <p className="text-sm">{t("svc.days", { days: s.days, of: s.of })}</p>
       <table className="w-full text-sm">
         <tbody>

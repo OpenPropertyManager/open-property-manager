@@ -68,7 +68,7 @@ describe("safety", () => {
 
   it("opens one separate emergency when a repair is already running, and shows the steps in the chat", () => {
     const s = run([say("I smell gas"), say("I still smell gas")], reported());
-    expect(s.tickets).toHaveLength(6);
+    expect(s.tickets).toHaveLength(8);
     expect(last(s).tone).toBe("danger");
     expect(en(last(s).text)).toContain("T-106");
     expect(ticket(s, "T-106")).toMatchObject({ urgency: "emergency", residentId: "r1" });

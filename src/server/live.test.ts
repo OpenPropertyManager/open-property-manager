@@ -265,7 +265,7 @@ describe.runIf(url)("accounts and database", () => {
 
   it("keeps files for the people who may see the document", async () => {
     const pdf = Buffer.from("%PDF-1.7 a lease");
-    await expect(storeFile(noor, pdf)).rejects.toThrow("error.forbidden");
+    await expect(storeFile(as(a, "owner", "o1"), pdf)).rejects.toThrow("error.forbidden");
     await expect(storeFile(boss, Buffer.from("<html><script>"))).rejects.toThrow("error.file");
     await expect(storeFile(boss, null)).rejects.toThrow("error.file");
     const file = await storeFile(boss, pdf);
@@ -287,6 +287,30 @@ describe.runIf(url)("accounts and database", () => {
     const left = (await pool().query("select id from property_manager.files where org_id = $1", [a])).rows.map((r) => r.id);
     expect(left).toContain(file.id);
     expect(left).not.toContain(loose.id);
+  });
+
+  it("keeps the files of a repair, and shows a quote only to the office and its contractor", async () => {
+    const pdf = Buffer.from("%PDF-1.7 a quote");
+    const id = (await runCommand(noor, { type: "ticket.start", text: "The tap in the bathroom drips" })).state!.tickets[0].id;
+    const vries = as(a, "contractor", "c1");
+    await runCommand(boss, { type: "ticket.log", homeId: "h1", description: "Tap", trade: "plumbing", urgency: "routine", roomId: "bathroom" });
+    const job = (await readState(a)).state.tickets.find((t) => t.homeId === "h1" && t.status === "awaiting_approval")!.id;
+    await runCommand(boss, { type: "ticket.offer", ticketId: job, contractorId: "c1" });
+    const quote = await storeFile(vries, pdf);
+    await expect(readFile(vries, quote.id)).rejects.toThrow("error.notFound"); // not part of anything yet
+    await runCommand(vries, CommandSchema.parse({ type: "ticket.attach", ticketId: job, name: "Quote", file: quote }));
+    for (const who of [boss, vries]) expect((await readFile(who, quote.id)).bytes.equals(pdf)).toBe(true);
+    for (const stranger of [noor, as(a, "contractor", "c2"), as(a, "owner", "o1"), otherBoss]) await expect(readFile(stranger, quote.id)).rejects.toThrow("error.notFound");
+    await expect(runCommand(vries, { type: "ticket.attach", ticketId: id, name: "x", file: quote })).rejects.toThrow("error.forbidden");
+    // Cleaning up leaves it, until it is removed from the repair.
+    const old = () => pool().query("update property_manager.files set created_at = now() - interval '2 days' where org_id = $1", [a]);
+    await old();
+    await cleanFiles(a);
+    expect((await readFile(boss, quote.id)).mime).toBe("application/pdf");
+    const attachmentId = (await readState(a)).state.tickets.find((t) => t.id === job)!.files![0].id;
+    await runCommand(boss, { type: "ticket.detach", ticketId: job, attachmentId });
+    await cleanFiles(a);
+    expect((await pool().query("select 1 from property_manager.files where org_id = $1 and id = $2", [a, quote.id])).rowCount).toBe(0);
   });
 
   it("keeps pictures out of the records, for the people who may see them", async () => {

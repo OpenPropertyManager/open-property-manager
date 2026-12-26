@@ -211,7 +211,8 @@ const PAGES: [Role, string][] = [
   ["tenant", "/dashboard/invoices/pay?id=F-2001"], ["tenant", "/dashboard/documents"], ["tenant", "/dashboard/documents/view?id=D-3"], ["tenant", "/dashboard/documents/inspection?id=V-1"],
   ["manager", "/dashboard/admin/documents"], ["manager", "/dashboard/admin/documents/view?id=D-1"], ["manager", "/dashboard/admin/inspections"], ["manager", "/dashboard/admin/inspections/view?id=V-2"],
   ["tenant", "/dashboard"], ["tenant", "/dashboard/chat"], ["tenant", "/dashboard/tickets"], ["tenant", "/dashboard/home"], ["tenant", "/dashboard/invoices"], ["tenant", "/dashboard/invoices/view?id=F-2001"], ["tenant", "/dashboard/profile"], ["tenant", "/dashboard/faq"], ["tenant", "/dashboard/contact"], ["tenant", "/dashboard/about"],
-  ["manager", "/dashboard/admin"], ["manager", "/dashboard/admin/tickets"], ["manager", "/dashboard/admin/tickets/view?id=T-104"], ["manager", "/dashboard/admin/residents"], ["manager", "/dashboard/admin/residents/view?id=r1"], ["manager", "/dashboard/admin/invoices/view?id=F-2001"], ["manager", "/dashboard/admin/homes"], ["manager", "/dashboard/admin/homes/view?id=h1"], ["manager", "/dashboard/admin/contractors"], ["manager", "/dashboard/admin/leases"], ["manager", "/dashboard/admin/invoices"], ["manager", "/dashboard/admin/owners"], ["manager", "/dashboard/admin/owners/statement?id=S-90"], ["manager", "/dashboard/admin/tasks"], ["manager", "/dashboard/admin/contact-requests"], ["manager", "/dashboard/admin/knowledge"], ["manager", "/dashboard/admin/settings"],
+  ["manager", "/dashboard/admin"], ["manager", "/dashboard/admin/tickets"], ["manager", "/dashboard/admin/tickets/view?id=T-104"], ["manager", "/dashboard/admin/residents"], ["manager", "/dashboard/admin/residents/view?id=r1"], ["manager", "/dashboard/admin/invoices/view?id=F-2001"], ["manager", "/dashboard/admin/homes"], ["manager", "/dashboard/admin/homes/view?id=h1"], ["manager", "/dashboard/admin/contractors"], ["manager", "/dashboard/admin/leases"], ["manager", "/dashboard/admin/invoices"], ["manager", "/dashboard/admin/owners"], ["manager", "/dashboard/admin/owners/statement?id=S-90"], ["manager", "/dashboard/admin/tasks"], ["manager", "/dashboard/admin/contact-requests"], ["manager", "/dashboard/admin/knowledge"], ["manager", "/dashboard/admin/settings"], ["manager", "/dashboard/admin/settings/team"], ["manager", "/dashboard/admin/settings/integrations"], ["manager", "/dashboard/admin/settings/appearance"],
+  ["tenant", "/dashboard/documents/view?id=D-5"], ["manager", "/dashboard/admin/documents/view?id=D-2"], ["manager", "/dashboard/admin/tickets/view?id=T-100"],
   ["contractor", "/dashboard/jobs"],
   ["owner", "/dashboard/owner"], ["owner", "/dashboard/owner/statement?id=S-90"],
 ];
@@ -247,7 +248,7 @@ for (const theme of ["light", "dark"] as const) for (const who of ["tenant", "ma
 
 test("a phoned-in repair is logged, and an invoice is cancelled with a reason", async ({ page }) => {
   await as(page, "manager");
-  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening)/, level: 1 })).toBeVisible();
   await page.getByRole("link", { name: "Tickets", exact: true }).click();
   await page.getByRole("button", { name: "Log a repair" }).click();
   await page.getByLabel("Home", { exact: true }).selectOption({ label: "Lindengracht 42B" });
