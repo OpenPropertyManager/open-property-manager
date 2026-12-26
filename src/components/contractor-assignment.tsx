@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useApp } from "@/client/app";
 import { CityMap } from "@/components/city-map";
 import { ConfirmDialog } from "@/components/form-dialog";
+import { JobForms } from "@/components/job-forms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,7 +45,7 @@ export function ContractorAssignment({ ticket, home }: { ticket: Ticket; home: H
   const assigned = state.contractors.find((c) => c.id === ticket.contractorId);
   const open = ticket.status === "awaiting_approval" && ticket.acknowledged;
   const [cancelling, setCancelling] = useState(false);
-  const { candidates, excluded, used, max } = rankContractors(ticket, home.at, state.contractors.map((c) => ({ ...c, planned: visitsOf(state, c) })));
+  const { candidates, excluded, used, max } = rankContractors(ticket, home.at, state.contractors.map((c) => ({ ...c, planned: visitsOf(state, c) })), new Date().toISOString(), state.settings.timeZone);
   const located = used.includes("travel");
   const selected = candidates.some((c) => c.contractor.id === chosen) ? chosen : candidates[0]?.contractor.id;
   const pick = candidates.find((c) => c.contractor.id === selected);
@@ -68,6 +69,13 @@ export function ContractorAssignment({ ticket, home }: { ticket: Ticket; home: H
             {ticket.status === "offered" && <Button variant="outline" size="sm" disabled={busy} onClick={() => send({ type: "ticket.withdraw", ticketId: ticket.id })}>{t("assign.withdraw")}</Button>}
           </div>
         )}
+        {assigned && (ticket.status === "offered" || ticket.status === "accepted") && (
+          <details className="rounded-lg border px-4 py-1">
+            <summary className="flex min-h-10 cursor-pointer items-center font-medium max-lg:min-h-11">{t("office.job", { name: assigned.name })}</summary>
+            <p className="pb-3 text-sm text-muted-foreground">{t("office.jobText")}</p>
+            <div className="space-y-4 pb-4"><JobForms key={ticket.status} job={ticket} me={assigned} /></div>
+          </details>
+        )}
         {open && candidates.length === 0 && <p role="alert" className="rounded-lg border border-destructive p-4">{t("assign.none")}</p>}
         {open && candidates.length > 0 && (
           <div className="grid gap-4 @4xl/main:grid-cols-2">
@@ -89,7 +97,7 @@ export function ContractorAssignment({ ticket, home }: { ticket: Ticket; home: H
         {open && excluded.length > 0 && (
           <details className="text-sm">
             <summary className="cursor-pointer py-1 text-muted-foreground">{t("assign.excluded", { n: excluded.length })}</summary>
-            <ul className="mt-1 space-y-1">{excluded.map((e) => <li key={e.contractor.id}><span className="font-medium">{e.contractor.name}</span>: {say(e.reason)}</li>)}</ul>
+            <ul className="mt-1 space-y-1">{excluded.map((e) => <li key={e.contractor.id} className="flex flex-wrap items-center gap-x-3 gap-y-1"><span><span className="font-medium">{e.contractor.name}</span>: {say(e.reason)}</span>{typeof e.reason !== "string" && e.reason.k === "why.declined" && <Button size="sm" variant="outline" disabled={busy} aria-label={`${t("assign.again")}: ${e.contractor.name}`} onClick={() => send({ type: "ticket.offer", ticketId: ticket.id, contractorId: e.contractor.id })}>{t("assign.again")}</Button>}</li>)}</ul>
           </details>
         )}
       </CardContent>

@@ -1,8 +1,8 @@
 import { say, formatDate, formatMoney } from "@/i18n/catalog";
 import { validDate } from "./csv";
 import { clip, find, isAmount, need, refuse, replace } from "./kit";
-import { leaseStatus, rentAt, rentersOf } from "./rent";
-import { invoiceTotal } from "./text";
+import { chargeFor, isFit, leaseStatus, rentAt, rentersOf } from "./rent";
+import { hash, invoiceTotal } from "./text";
 import { addDays, dayOf, daysBetween } from "./time";
 import type { Actor, Command, Doc, FileRef, Inspection, Invoice, InvoiceLine, Lang, Lease, Settlement, ServiceCost, State, Template, Text } from "./types";
 
@@ -13,9 +13,11 @@ import type { Actor, Command, Doc, FileRef, Inspection, Invoice, InvoiceLine, La
 /** What a renter may see: shared with them, asked to sign, or about their home in general. */
 export function documentsOf(state: Pick<State, "documents" | "residents">, residentId: string): Doc[] {
   const me = state.residents.find((r) => r.id === residentId);
-  return state.documents.filter((d) => d.shared && me && (d.residentId === me.id || d.signers?.includes(me.id) || (!d.residentId && d.homeId === me.homeId)));
+  return state.documents.filter((d) => d.shared && me && (d.residentId === me.id || d.signers?.includes(me.id) || (!d.residentId && d.homeId === me.homeId && me.status !== "moved_out")));
 }
 export const mustSign = (d: Doc, residentId: string) => Boolean(d.signers?.includes(residentId) && !d.signatures?.some((s) => s.residentId === residentId));
+/** Changes when the text or the file changes, so nobody agrees to something they did not read. */
+export const fingerprint = (d: Pick<Doc, "file" | "body">) => hash(JSON.stringify([d.file?.id ?? "", d.body ?? ""]));
 export const signedByAll = (d: Doc) => Boolean(d.signers?.length && d.signers.every((id) => d.signatures?.some((s) => s.residentId === id)));
 
 export const TEMPLATE_IDS = ["lease", "reference", "addendum"] as const;
@@ -80,15 +82,18 @@ const isAdvance = (l: InvoiceLine): boolean => {
 
 export type SettlementDraft = Pick<Settlement, "leaseId" | "homeId" | "days" | "of" | "lines" | "advanceCents"> & {
   lease: Lease;
-  /** No invoices of that year are in the app, so the advance comes from the lease. */
+  /** Not every month has an invoice in the app, so part of the advance comes from the lease. */
   estimated: boolean;
   /** An invoice was corrected in that year, so the advance needs a look. */
   corrected: boolean;
+  /** More than one lease ran in this home at the same time, so its share is divided. */
+  shared: boolean;
 };
 
 /**
  * Splits the costs of a year over the homes they are for, and each share over
- * the days a lease ran. Days without a renter stay with the landlord.
+ * the days a lease ran. Days without a renter stay with the landlord, and days
+ * with several leases in one home count for a part.
  */
 export function settlementDrafts(state: Pick<State, "leases" | "invoices" | "settlements">, year: number, costs: ServiceCost[], today: string): SettlementDraft[] {
   if (!Number.isInteger(year) || year < 2000 || year > Number(today.slice(0, 4))) return [];
@@ -101,13 +106,25 @@ export function settlementDrafts(state: Pick<State, "leases" | "invoices" | "set
     // Only when the year is over for this renter: it ended, or they left.
     if (from > to || to >= today || state.settlements.some((s) => s.leaseId === lease.id && s.year === year)) return [];
     const days = daysBetween(from, to) + 1;
-    const lines = costs.filter((c) => c.homeIds.includes(lease.homeId) && c.cents > 0).map((c) => ({ label: c.label, total: c.cents, homes: c.homeIds.length, cents: Math.round((c.cents * days) / of / c.homeIds.length) }));
+    const others = state.leases.filter((l) => l.id !== lease.id && l.homeId === lease.homeId && l.start <= to && (!l.end || (l.end >= from && l.end >= l.start)));
+    let share = days;
+    if (others.length) {
+      share = 0;
+      for (let day = from; day <= to; day = addDays(day, 1)) share += 1 / (1 + others.filter((l) => l.start <= day && (!l.end || l.end >= day)).length);
+    }
+    const lines = costs.filter((c) => c.homeIds.includes(lease.homeId) && c.cents > 0).map((c) => ({ label: c.label, total: c.cents, homes: c.homeIds.length, cents: Math.round((c.cents * share) / of / c.homeIds.length) }));
     const invoices = state.invoices.filter((i) => i.status !== "cancelled" && !i.kind && i.month.startsWith(`${year}-`) && (i.leaseId === lease.id || (!i.leaseId && i.rent && rentersOf(lease).includes(i.residentId))));
     const charged = invoices.flatMap((i) => i.lines).filter(isAdvance).reduce((s, l) => s + l.cents, 0);
-    const estimated = invoices.length === 0;
+    // Months from before the app was used: what the lease says.
+    let missing = 0;
+    for (let m = Number(from.slice(5, 7)); m <= Number(to.slice(5, 7)); m++) {
+      const month = `${year}-${String(m).padStart(2, "0")}`;
+      if (!invoices.some((i) => i.month === month)) missing += chargeFor(lease, month)?.lines.find((l) => l.service)?.cents ?? 0;
+    }
     return [{
-      lease, leaseId: lease.id, homeId: lease.homeId, days, of, lines, estimated, corrected: invoices.some((i) => i.lines.some((l) => l.cents < 0)),
-      advanceCents: estimated ? Math.round((lease.serviceCents * 12 * days) / of) : charged,
+      lease, leaseId: lease.id, homeId: lease.homeId, days, of, lines, estimated: missing > 0, shared: others.length > 0,
+      corrected: invoices.some((i) => i.lines.some((l) => l.cents < 0 && !isFit(l))),
+      advanceCents: Math.max(0, charged + missing),
     }];
   });
 }
@@ -147,7 +164,8 @@ export function applyPaper(state: State, command: PaperCommand, { actor, now, ne
     case "document.sign": {
       const d = find(state.documents, command.documentId);
       if (!mustSign(d, actor.id)) return refuse("error.status");
-      return done({ documents: replace(state.documents, d.id, { signatures: [...(d.signatures ?? []), { residentId: actor.id, name: need(command.name, 120), at: now }] }) });
+      if (command.of !== fingerprint(d)) return refuse("error.changed");
+      return done({ documents: replace(state.documents, d.id, { signatures: [...(d.signatures ?? []), { residentId: actor.id, name: need(command.name, 120), at: now, of: command.of }] }) });
     }
     case "template.save": {
       const t = command.template;
@@ -246,6 +264,11 @@ export function applyPaper(state: State, command: PaperCommand, { actor, now, ne
     }
     case "service.refunded": {
       const s = find(state.settlements, command.settlementId);
+      if (command.undo) {
+        if (!s.refundedOn) return refuse("error.status");
+        if (state.statements.some((x) => x.lines.some((l) => l.ref === `refund:${s.id}`))) return refuse("error.onStatement");
+        return done({ settlements: replace(state.settlements, s.id, { refundedOn: undefined }) });
+      }
       if (!refundOf(s) || s.refundedOn) return refuse("error.status");
       return done({ settlements: replace(state.settlements, s.id, { refundedOn: today }) });
     }

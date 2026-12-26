@@ -29,7 +29,7 @@ export type Settings = { orgName: string; email: string; phone: string; address:
 export type FileRef = { id: string; mime: string; size: number };
 
 export type DocKind = "lease" | "letter" | "certificate" | "report" | "other";
-export type Signature = { residentId: string; name: string; at: string };
+export type Signature = { residentId: string; name: string; at: string; /** Fingerprint of the text or file that was agreed to. */ of?: string };
 /** An uploaded file, or a text made from a template. */
 export type Doc = {
   id: string;
@@ -124,7 +124,8 @@ export type StatementLine = { kind: "rent" | "cost" | "correction" | "fee"; ref:
 export type Statement = { id: string; ownerId: string; month: string; at: string; lines: StatementLine[] };
 
 export type Repeat = "none" | "month" | "quarter" | "year";
-export type Task = { id: string; title: Text; due: string; homeId?: string; repeat: Repeat; done: boolean; lastDone?: string };
+export type Task = { id: string; title: Text; due: string; homeId?: string; repeat: Repeat; done: boolean; lastDone?: string;
+  /** The day of the month it belongs to, so the 31st comes back after a short month. */ day?: number };
 
 export type ResidentStatus = "imported" | "invited" | "active" | "moved_out";
 export type Resident = {
@@ -137,6 +138,8 @@ export type Resident = {
   leaseStart: string;
   lang: Lang;
   contactBy: "email" | "phone";
+  /** Moves out on this day. With others on the lease, it ends when everyone leaves. */
+  leavingOn?: string;
 };
 
 export type Slot = { id: string; day: number; part: "am" | "pm" | "now" };
@@ -258,8 +261,9 @@ export type Lease = {
 export type RentIncrease = { from: string; bp: number; rentCents: number; at: string };
 
 /** Money that arrived. `bankId` marks a line of a bank statement, so importing it again changes nothing. */
-export type Payment = { id: string; cents: number; on: string; reference: string; bankId?: string; /** The account it came from, to recognise the next one. */ iban?: string };
-export type PaymentRow = Omit<Payment, "id"> & { invoiceId: string };
+export type Payment = { id: string; cents: number; on: string; reference: string; bankId?: string; /** The account it came from, to recognise the next one. */ iban?: string;
+  /** Moved from or to another invoice. Both halves have the same id. */ moved?: string };
+export type PaymentRow = Omit<Payment, "id" | "moved"> & { invoiceId: string };
 
 export type InvoiceLine = { label: Text; cents: number; /** An advance on the service costs, settled once a year. */ service?: boolean };
 export type Invoice = {
@@ -345,7 +349,7 @@ export type Command =
   | { type: "profile.save"; phone: string; lang: Lang; contactBy: "email" | "phone" }
   | { type: "onboarding.complete"; phone: string; lang: Lang; contactBy: "email" | "phone" }
   | { type: "request.send"; message: string }
-  | { type: "document.sign"; documentId: string; name: string }
+  | { type: "document.sign"; documentId: string; name: string; /** What was on screen, see fingerprint(). */ of: string }
   | { type: "inspection.sign"; inspectionId: string; name: string; remark: string }
   // manager
   | { type: "document.save"; document: { id?: string; name: string; kind: DocKind; homeId?: string; residentId?: string; expires?: string; shared: boolean; file?: FileRef; body?: string; sign: boolean } }
@@ -360,7 +364,7 @@ export type Command =
   | { type: "inspection.remove"; inspectionId: string }
   | { type: "service.settle"; year: number; costs: ServiceCost[]; advances: { leaseId: string; cents: number }[] }
   | { type: "service.cancel"; settlementId: string }
-  | { type: "service.refunded"; settlementId: string }
+  | { type: "service.refunded"; settlementId: string; undo?: boolean }
   | { type: "invoice.fee"; invoiceId: string }
   | { type: "ticket.acknowledge"; ticketId: string }
   | { type: "ticket.offer"; ticketId: string; contractorId: string }
@@ -371,6 +375,8 @@ export type Command =
   | { type: "ticket.close"; ticketId: string; reason: string }
   | { type: "ticket.log"; homeId: string; description: string; trade: Trade; urgency: Urgency; roomId: string }
   | { type: "ticket.confirm"; ticketId: string; solved: boolean }
+  | { type: "ticket.classify"; ticketId: string; trade: Trade; roomId: string }
+  | { type: "ticket.reopen"; ticketId: string }
   | { type: "residents.import"; rows: ImportRow[] }
   | { type: "resident.invite"; residentId: string }
   | { type: "resident.save"; resident: Pick<Resident, "name" | "email" | "phone" | "homeId" | "leaseStart" | "lang"> & { id?: string } }
@@ -407,12 +413,15 @@ export type Command =
   | { type: "invoice.lower"; invoiceId: string; cents: number; reason: string }
   | { type: "bill.decide"; billId: string; approved: boolean; reason?: string }
   | { type: "bill.paid"; billId: string }
+  | { type: "bill.reopen"; billId: string }
+  /** Money a renter paid too much: used for another invoice, or paid back when there is none. */
+  | { type: "credit.use"; invoiceId: string; to?: string }
   | { type: "entry.save"; entry: { id?: string; category: string; question: string; answer: string; keywords: string[] } }
   | { type: "entry.remove"; entryId: string }
   | { type: "request.answer"; requestId: string; answer: string }
   | { type: "request.resolve"; requestId: string; resolved: boolean }
   | { type: "settings.save"; settings: Settings }
-  // contractor
+  // contractor, or a manager for them
   | { type: "slots.save"; slots: string[] }
   | { type: "job.accept"; ticketId: string; slotId: string }
   | { type: "job.decline"; ticketId: string }

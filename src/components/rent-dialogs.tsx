@@ -5,12 +5,12 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/client/app";
 import { fromCents, toCents } from "@/client/money";
-import { Field, Tag } from "@/components/bits";
+import { Choice, Field, Tag } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { balanceOf, increaseChecks, matchPayments, openCharges, paymentRows, readBankFile, sampleStatement, type Match } from "@/core/rent";
+import { balanceOf, increaseChecks, invoicesOf, matchPayments, openCharges, paymentRows, readBankFile, rentersOf, sampleStatement, type Match } from "@/core/rent";
 import type { Invoice } from "@/core/types";
 
 /** The first day of a month, some months from a day. */
@@ -36,7 +36,7 @@ export function RentRunDialog({ onClose }: { onClose: () => void }) {
             {charges.map((c) => (
               <li key={c.lease.id}><label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 text-sm">
                 <input type="checkbox" className={box} checked={!off.includes(c.lease.id)} onChange={(e) => setOff(e.target.checked ? off.filter((x) => x !== c.lease.id) : [...off, c.lease.id])} />
-                <span className="flex-1"><span className="font-medium">{state.residents.find((r) => r.id === c.lease.residentId)?.name}</span><span className="block text-muted-foreground">{c.lines.map((l) => say(l.label)).join(" + ")} · {t("inv.due")} {date(c.due)}</span></span>
+                <span className="flex-1"><span className="font-medium">{state.residents.find((r) => r.id === c.lease.residentId)?.name}</span><span className="block text-muted-foreground">{c.lines.map((l) => say(l.label)).join(" + ")} · {t("inv.due")} {date(c.due)}</span>{!rentersOf(c.lease).some((id) => state.residents.find((r) => r.id === id)?.status === "active") && <span className="block">{t("run.noAccount")}</span>}</span>
                 <span className="tabular-nums">{money(sum(c))}</span>
               </label></li>
             ))}
@@ -91,9 +91,10 @@ export function RaiseDialog({ onClose }: { onClose: () => void }) {
 }
 
 export function PaymentDialog({ invoiceId, onClose }: { invoiceId: string; onClose: () => void }) {
-  const { t, state, send, busy, money, date, today } = useApp();
+  const { t, state, send, busy, money, date, month, today } = useApp();
   const invoice = state.invoices.find((i) => i.id === invoiceId) as Invoice;
   const balance = balanceOf(invoice);
+  const others = invoicesOf(state, invoice.residentId).filter((i) => i.status === "open" && i.id !== invoice.id && balanceOf(i) > 0);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
@@ -101,10 +102,17 @@ export function PaymentDialog({ invoiceId, onClose }: { invoiceId: string; onClo
         {(invoice.payments ?? []).length > 0 && (
           <ul className="divide-y rounded-lg border text-sm">
             {invoice.payments!.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 px-3 py-1.5"><span className="min-w-0 flex-1"><span className="tabular-nums">{money(p.cents)}</span><span className="block truncate text-muted-foreground">{date(p.on)}{p.reference && ` · ${p.reference}`}</span></span>
+              <li key={p.id} className="flex items-center gap-3 px-3 py-1.5"><span className="min-w-0 flex-1"><span className="tabular-nums">{money(p.cents)}</span><span className="block truncate text-muted-foreground">{[date(p.on), p.moved ? t("credit.moved", { id: p.moved }) : p.cents < 0 && t("pay.back"), p.reference].filter(Boolean).join(" · ")}</span></span>
                 <Button size="icon" variant="ghost" disabled={busy} aria-label={`${t("pay.undo")}: ${money(p.cents)}`} onClick={() => send({ type: "payment.remove", invoiceId, paymentId: p.id })}><Trash2 /></Button></li>
             ))}
           </ul>
+        )}
+        {balance < 0 && invoice.status !== "disputed" && (
+          <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const to = String(new FormData(e.currentTarget).get("to")); if (await send({ type: "credit.use", invoiceId, to: to === "back" ? undefined : to })) { toast.success(t("common.saved")); onClose(); } }}>
+            <p className="rounded-lg bg-accent p-3 text-sm text-accent-foreground">{t("credit.title", { amount: money(-balance) })}</p>
+            <Field id="to" label={t("credit.use")}><Choice id="to" options={[...others.map((i) => [i.id, `${i.id} · ${month(i.month)} · ${money(balanceOf(i))}`] as const), ["back", t("credit.back")]]} /></Field>
+            <DialogFooter><Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button><Button type="submit" disabled={busy}>{t("credit.save")}</Button></DialogFooter>
+          </form>
         )}
         {balance > 0 && (
           <form

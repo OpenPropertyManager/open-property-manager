@@ -3,7 +3,7 @@
 import { Menu } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/client/app";
-import { isHere, NAV, TABS } from "@/components/nav";
+import { isHere, navFor, TABS } from "@/components/nav";
 import { useSidebar } from "@/components/ui/sidebar";
 import { usePath } from "@/lib/use-path";
 import { cn } from "@/lib/utils";
@@ -16,8 +16,8 @@ export function TabBar() {
   const { t, actor, state } = useApp();
   const pathname = usePath();
   const { setOpenMobile } = useSidebar();
-  const all = NAV[actor.role].flatMap((g) => g.items);
-  const tabs = TABS[actor.role].map((url) => all.find((i) => i.url === url)!);
+  const all = navFor(state, actor).flatMap((g) => g.items);
+  const tabs = TABS[actor.role].flatMap((url) => all.find((i) => i.url === url) ?? []);
   const elsewhere = all.filter((i) => !tabs.includes(i));
   const more = elsewhere.some((i) => isHere(i.url, pathname)) && !tabs.some((i) => isHere(i.url, pathname));
   return (

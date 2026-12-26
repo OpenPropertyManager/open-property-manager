@@ -3,7 +3,7 @@
 import { Building2 } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/client/app";
-import { isHere, NAV } from "@/components/nav";
+import { isHere, navFor } from "@/components/nav";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, useSidebar,
 } from "@/components/ui/sidebar";
@@ -30,7 +30,7 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        {NAV[actor.role].map((group, i) => (
+        {navFor(state, actor).map((group, i) => (
           <SidebarGroup key={i}>
             {group.label && <SidebarGroupLabel>{t(group.label)}</SidebarGroupLabel>}
             <SidebarGroupContent>

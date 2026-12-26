@@ -38,11 +38,25 @@ export function slotText(id?: string, on?: string): Text {
 export const addressOf = (h: Home) => `${h.street} ${h.number}`;
 export const roomOf = (h: Home | undefined, id?: string): Room | undefined => h?.rooms.find((r) => r.id === id);
 export const isOpen = (t: Ticket) => t.status !== "closed";
+/** An emergency nobody took over yet, at whatever point the repair is. */
+export const needsTakeover = (t: Ticket) => isOpen(t) && !t.acknowledged;
+/** A person has the conversation and the renter wrote last. */
+export const unanswered = (t: Ticket) => isOpen(t) && t.human && t.messages.findLast((m) => m.tone !== "update" && m.from !== "agent")?.from === "tenant";
 
 /** The three states people see in lists; the detailed status explains who is next. */
 export function phaseOf(t: Ticket): "open" | "in_progress" | "closed" {
   if (t.status === "closed") return "closed";
   return t.status === "intake" || t.status === "awaiting_approval" ? "open" : "in_progress";
+}
+
+/** Short and quick, to compare texts. Not a secret. */
+export function hash(s: string) {
+  let a = 0x811c9dc5, b = 0x1000193;
+  for (let i = 0; i < s.length; i++) {
+    a = Math.imul(a ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    b = Math.imul(b ^ s.charCodeAt(i), 0x5bd1e995) >>> 0;
+  }
+  return a.toString(36) + b.toString(36);
 }
 
 export const invoiceTotal = (i: { lines: { cents: number }[] }) => i.lines.reduce((sum, l) => sum + l.cents, 0);

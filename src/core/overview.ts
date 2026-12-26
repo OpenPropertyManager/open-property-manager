@@ -1,12 +1,14 @@
 import { statementsDue } from "./owners";
 import { refundOf } from "./papers";
 import { leaseStatus, monthTotals, rentersOf } from "./rent";
+import { needsTakeover, unanswered } from "./text";
 import type { Repeat, State } from "./types";
 
 /** When a repeating task comes back: the first time after today, on the same day of the month where possible. */
-export function nextDue(due: string, repeat: Exclude<Repeat, "none">, today: string): string {
+export function nextDue(due: string, repeat: Exclude<Repeat, "none">, today: string, on?: number): string {
   const step = { month: 1, quarter: 3, year: 12 }[repeat];
-  const [y, m, d] = due.split("-").map(Number);
+  const [y, m, last] = due.split("-").map(Number);
+  const d = on ?? last;
   for (let n = 1; ; n++) {
     const days = new Date(Date.UTC(y, m + n * step, 0)).getUTCDate();
     const next = new Date(Date.UTC(y, m - 1 + n * step, Math.min(d, days))).toISOString().slice(0, 10);
@@ -30,10 +32,11 @@ export function overview(state: State, today: string) {
     let: state.homes.filter((h) => isLet(state, h.id, today)).length,
     money: monthTotals(state, today.slice(0, 7), today),
     openRepairs: repairs.length,
-    emergencies: waiting.filter((t) => !t.acknowledged).length,
+    emergencies: state.tickets.filter(needsTakeover).length,
     approvals: waiting.filter((t) => t.trade && t.acknowledged).length,
     invoiceQuestions: state.invoices.filter((i) => i.status === "disputed").length,
     questions: waiting.filter((t) => !t.trade && !t.invoiceId).length,
+    unanswered: state.tickets.filter((t) => unanswered(t) && t.status !== "awaiting_approval").length,
     unpaidBills: state.bills.filter((b) => b.status === "approved").length,
     bills: state.bills.filter((b) => b.status === "review").length,
     ending: active.filter((l) => l.end && l.end <= soon).length,

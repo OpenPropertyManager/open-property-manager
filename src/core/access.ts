@@ -16,26 +16,32 @@ const ALLOWED: Record<Command["type"], Role> = {
   "service.settle": "manager", "service.cancel": "manager", "service.refunded": "manager", "invoice.fee": "manager",
   "profile.save": "tenant", "onboarding.complete": "tenant", "request.send": "tenant",
   "ticket.acknowledge": "manager", "ticket.offer": "manager", "ticket.withdraw": "manager", "ticket.urgency": "manager",
-  "ticket.reply": "manager", "ticket.handback": "manager", "ticket.close": "manager", "ticket.log": "manager", "ticket.confirm": "manager",
+  "ticket.reply": "manager", "ticket.handback": "manager", "ticket.close": "manager", "ticket.log": "manager", "ticket.confirm": "manager", "ticket.classify": "manager", "ticket.reopen": "manager",
   "residents.import": "manager", "resident.invite": "manager", "resident.moveOut": "manager", "resident.save": "manager", "resident.remove": "manager", "resident.restore": "manager",
   "home.save": "manager", "home.remove": "manager", "home.rooms": "manager", "home.plan": "manager", "asset.save": "manager", "asset.remove": "manager",
   "contractor.save": "manager", "contractor.archive": "manager",
-  "invoice.create": "manager", "lease.save": "manager", "lease.remove": "manager", "invoice.cancel": "manager", "invoice.lower": "manager", "bill.paid": "manager", "rent.run": "manager", "payments.record": "manager", "payment.remove": "manager", "rent.increase": "manager", "rent.increase.cancel": "manager", "invoice.remind": "manager", "invoices.remind": "manager", "invoice.paid": "manager", "invoice.resolve": "manager", "bill.decide": "manager",
+  "invoice.create": "manager", "lease.save": "manager", "lease.remove": "manager", "invoice.cancel": "manager", "invoice.lower": "manager", "bill.paid": "manager", "bill.reopen": "manager", "credit.use": "manager", "rent.run": "manager", "payments.record": "manager", "payment.remove": "manager", "rent.increase": "manager", "rent.increase.cancel": "manager", "invoice.remind": "manager", "invoices.remind": "manager", "invoice.paid": "manager", "invoice.resolve": "manager", "bill.decide": "manager",
   "owner.save": "manager", "owner.archive": "manager", "statement.publish": "manager", "task.save": "manager", "task.done": "manager", "task.remove": "manager",
   "entry.save": "manager", "entry.remove": "manager", "request.answer": "manager", "request.resolve": "manager", "settings.save": "manager",
   "slots.save": "contractor", "job.accept": "contractor", "job.decline": "contractor", "job.reschedule": "contractor", "job.cancel": "contractor", "bill.correct": "contractor", "job.complete": "contractor",
 };
 
+/** Not every contractor uses the app: a manager can enter what they say on the phone. */
+const FOR_CONTRACTOR = new Set<Command["type"]>(["job.accept", "job.decline", "job.reschedule", "job.cancel", "job.complete", "bill.correct"]);
+/** Someone who moved out can still settle what is left: sign, pay and ask. */
+const AFTER_MOVING = new Set<Command["type"]>(["document.sign", "inspection.sign", "request.send", "profile.save"]);
+
 export function mayRun(state: State, actor: Actor, command: Command): boolean {
-  if (!Object.hasOwn(ALLOWED, command.type) || ALLOWED[command.type] !== actor.role) return false;
-  if (actor.role === "manager") return true;
+  if (!Object.hasOwn(ALLOWED, command.type)) return false;
+  if (actor.role === "manager") return ALLOWED[command.type] === "manager" || FOR_CONTRACTOR.has(command.type);
+  if (ALLOWED[command.type] !== actor.role) return false;
   if (actor.role === "owner") return false; // owners look, they change nothing
 
   if (actor.role === "tenant") {
     const me = state.residents.find((r) => r.id === actor.id);
     if (!me) return false;
     if (command.type === "onboarding.complete") return me.status === "invited";
-    if (me.status !== "active") return false;
+    if (me.status !== "active" && !(me.status === "moved_out" && AFTER_MOVING.has(command.type))) return false;
     if (command.type === "ticket.start" && command.invoiceId)
       return invoicesOf(state, actor.id).some((i) => i.id === command.invoiceId);
     if (command.type === "document.sign") return documentsOf(state, actor.id).some((d) => d.id === command.documentId);
@@ -65,7 +71,8 @@ export function viewFor(state: State, actor: Actor): State {
 
   if (actor.role === "tenant") {
     const me = state.residents.find((r) => r.id === actor.id);
-    if (!me || me.status === "moved_out" || me.status === "imported") return empty;
+    if (!me || me.status === "imported") return empty;
+    const gone = me.status === "moved_out";
     const tickets = state.tickets.filter((t) => t.residentId === me.id).map((t) => ({ ...t, declinedBy: [], estimate: undefined }));
     const names = new Set(tickets.map((t) => t.contractorId));
     const leases = state.leases.filter((l) => rentersOf(l).includes(me.id));
@@ -73,7 +80,7 @@ export function viewFor(state: State, actor: Actor): State {
     const mine = new Set(leases.map((l) => l.id));
     return {
       ...empty,
-      homes: state.homes.filter((h) => h.id === me.homeId).map((h) => ({ ...h, ownerId: undefined })),
+      homes: state.homes.filter((h) => h.id === me.homeId).map((h) => ({ ...h, ownerId: undefined, ...(gone && { rooms: [], assets: [], planImage: undefined }) })),
       // First the renter, then who else is on the lease: only their names.
       residents: [me, ...state.residents.filter((r) => r.id !== me.id && housemates.has(r.id)).map((r) => ({ ...r, email: "", phone: "", leaseStart: "" }))],
       // Only the name of whoever is coming: no rates, planning or scores.
@@ -82,7 +89,8 @@ export function viewFor(state: State, actor: Actor): State {
         .map((c) => ({ ...c, base: undefined, email: undefined, phone: undefined, hourlyRate: 0, planned: [], freeSlots: [], visits: 0, firstTimeFixes: 0, ratingSum: 0, ratingCount: 0 })),
       tickets,
       leases,
-      invoices: invoicesOf(state, me.id),
+      // The number a bank gave a payment is for the office.
+      invoices: invoicesOf(state, me.id).map((i) => (i.payments ? { ...i, payments: i.payments.map((p) => ({ ...p, bankId: undefined, iban: undefined })) } : i)),
       documents: documentsOf(state, me.id),
       inspections: state.inspections.filter((i) => i.doneAt && i.renterIds.includes(me.id)),
       settlements: state.settlements.filter((s) => mine.has(s.leaseId) && s.year >= Number(me.leaseStart.slice(0, 4))),

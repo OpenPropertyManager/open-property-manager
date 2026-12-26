@@ -24,7 +24,7 @@ import { balanceOf, isOverdue, lateFeeFor, leaseStatus, monthTotals, paidCents, 
 import { invoiceTotal } from "@/core/text";
 import type { Invoice } from "@/core/types";
 import { billChecks } from "@/core/workflow";
-import { adminResidentPath, adminTicketPath } from "@/lib/paths";
+import { adminInvoicePath, adminResidentPath, adminTicketPath } from "@/lib/paths";
 
 function AnswerDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {
   const { t, say, send, busy, money } = useApp();
@@ -140,6 +140,7 @@ function AdminInvoices({ search }: { search: string }) {
   }, [invoices, names, words, filter, today, month]);
   const { shown, more } = useMore(found);
   const billList = useMore(bills);
+  const settled = new Set(state.statements.flatMap((s) => s.lines.map((l) => l.ref)));
 
   return (
     <div className="space-y-6">
@@ -163,7 +164,7 @@ function AdminInvoices({ search }: { search: string }) {
                 <TableBody>
                   {shown.map((i) => (
                     <TableRow key={i.id}>
-                      <TableCell className="whitespace-normal"><Link href={adminResidentPath(i.residentId)} className="tap font-medium underline-offset-4 hover:underline">{nameOf(i.residentId)}</Link><p className="text-sm text-muted-foreground">{i.id}{i.remindedAt.length > 0 && ` · ${t("inv.reminded", { date: date(i.remindedAt.at(-1)!) })}`}</p></TableCell>
+                      <TableCell className="whitespace-normal"><Link href={adminResidentPath(i.residentId)} className="tap font-medium underline-offset-4 hover:underline">{nameOf(i.residentId)}</Link><p className="text-sm text-muted-foreground"><Link href={adminInvoicePath(i.id)} className="tap underline underline-offset-4">{i.id}</Link>{i.remindedAt.length > 0 && ` · ${t("inv.reminded", { date: date(i.remindedAt.at(-1)!) })}`}</p></TableCell>
                       <TableCell className="hidden md:table-cell">{i.kind ? t("svc.title") : month(i.month)}</TableCell>
                       <TableCell className="tabular-nums">{money(invoiceTotal(i))}{i.status !== "paid" && i.status !== "cancelled" && paidCents(i) > 0 && <span className="block text-sm text-muted-foreground">{t("pay.left", { amount: money(balanceOf(i)) })}</span>}{balanceOf(i) < 0 && <span className="block text-sm text-muted-foreground">{t("pay.over", { amount: money(-balanceOf(i)) })}</span>}</TableCell>
                       <TableCell className="hidden lg:table-cell">{date(i.due)}</TableCell>
@@ -173,7 +174,7 @@ function AdminInvoices({ search }: { search: string }) {
                         {i.status === "open" && <Button size="sm" variant="outline" disabled={busy} onClick={async () => { if (await send({ type: "invoice.remind", invoiceId: i.id })) toast.success(t(session?.mode === "live" ? "ainv.remindedAll" : "ainv.remindedOk")); }}>{t("ainv.remind")}</Button>}
                         {lateFeeFor(state.settings, i, now) > 0 && <Button size="sm" variant="outline" aria-label={`${t("fee.add")}: ${i.id}`} onClick={() => setFee(i)}>{t("fee.add")}</Button>}
                         {i.status === "open" && <Button size="sm" variant="outline" onClick={() => setPaying(i.id)}>{t("pay.record")}</Button>}
-                        {i.status !== "open" && (i.payments?.length ?? 0) > 0 && <Button size="sm" variant="ghost" onClick={() => setPaying(i.id)}>{t("pay.view")}</Button>}
+                        {i.status !== "open" && (i.payments?.length ?? 0) > 0 && <Button size="sm" variant="ghost" onClick={() => setPaying(i.id)}>{t(balanceOf(i) < 0 ? "pay.record" : "pay.view")}</Button>}
                         {(i.status === "open" || i.status === "paid") && <Button size="sm" variant="ghost" aria-label={`${t("ainv.change")}: ${i.id}`} onClick={() => setChanging(i)}>{t("ainv.change")}</Button>}
                       </div></TableCell>
                     </TableRow>
@@ -199,6 +200,7 @@ function AdminInvoices({ search }: { search: string }) {
                   <><Button size="sm" disabled={busy} onClick={() => send({ type: "bill.decide", billId: b.id, approved: true })}>{t("ainv.approve")}</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => setRejecting(b.id)}>{t("ainv.reject")}</Button></>
                 ) : <Tag tone={b.status === "rejected" ? "red" : b.status === "paid" ? "green" : "blue"}>{t(`billStatus.${b.status}`)}</Tag>}
                 {b.status === "approved" && <Button size="sm" variant="outline" disabled={busy} onClick={() => send({ type: "bill.paid", billId: b.id })}>{t("ainv.billPaid")}</Button>}
+                {(b.status === "paid" || (b.status === "approved" && !settled.has(b.id))) && <Button size="sm" variant="ghost" disabled={busy} aria-label={`${t("bill.undo")}: ${b.reference}`} onClick={() => send({ type: "bill.reopen", billId: b.id })}>{t("bill.undo")}</Button>}
               </div>
             </CardContent></Card>
           ))}

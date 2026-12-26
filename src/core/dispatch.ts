@@ -1,4 +1,5 @@
-import { dayText, SLOTS } from "./text";
+import { dayText, nextVisit, SLOTS } from "./text";
+import { dayOf, daysBetween } from "./time";
 import type { Contractor, Point, State, Text, Ticket } from "./types";
 
 /**
@@ -59,11 +60,12 @@ export function visitsOf(state: Pick<State, "tickets" | "homes">, c: Contractor)
  * Distance counts when the home and every suitable contractor have a location.
  * Otherwise nobody gets points for it, and the other factors make up the score.
  */
-export function rankContractors(job: Job, at: Point | undefined, contractors: Contractor[]) {
+export function rankContractors(job: Job, at: Point | undefined, contractors: Contractor[], now: string, zone?: string) {
   const located = Boolean(at) && contractors.every((c) => exclusion(c, job) || c.base);
   const used = FACTORS.filter((f) => located || (f !== "travel" && f !== "nearby"));
   const total = used.reduce((sum, f) => sum + WEIGHTS[f], 0);
   const max = Object.fromEntries(FACTORS.map((f) => [f, used.includes(f) ? Math.round((WEIGHTS[f] / total) * 100) : 0])) as Record<Factor, number>;
+  const today = dayOf(now, zone);
   const excluded: Excluded[] = [];
   const candidates: Candidate[] = [];
 
@@ -78,12 +80,13 @@ export function rankContractors(job: Job, at: Point | undefined, contractors: Co
     const freeDays = new Set(SLOTS.filter((s) => c.freeSlots.includes(s.id)).map((s) => s.day));
     const nearbyVisit = emergency || !located ? undefined : c.planned.find((p) => freeDays.has(p.day) && km(p.at, at!) <= 1);
     const minutes = located ? travelMinutes(nearbyVisit?.at ?? c.base!, at!) : undefined;
-    const firstDay = emergency ? 0 : Math.min(...freeDays);
+    // The first time that is really coming up: on a Thursday, Friday is sooner than Monday.
+    const first = emergency ? { days: 0, day: 0 } : SLOTS.filter((s) => c.freeSlots.includes(s.id)).map((s) => ({ days: daysBetween(today, nextVisit(s.id, now, zone)), day: s.day })).sort((a, b) => a.days - b.days)[0];
 
     const share: Record<Factor, number> = {
       travel: minutes === undefined ? 0 : clamp(1 - (minutes - 4) / 26),
       nearby: nearbyVisit ? 1 : 0,
-      availability: clamp(1 - firstDay / 5),
+      availability: clamp(1 - first.days / 7),
       quality: quality(c),
       price: clamp(1 - (c.hourlyRate - 45) / 50),
     };
@@ -96,12 +99,12 @@ export function rankContractors(job: Job, at: Point | undefined, contractors: Co
       score: FACTORS.reduce((sum, k) => sum + parts[k], 0),
       reasons: [
         minutes === undefined
-          ? emergency ? { k: "reason.nowPlain" } : { k: "reason.dayPlain", p: { day: dayText(firstDay) } }
+          ? emergency ? { k: "reason.nowPlain" } : { k: "reason.dayPlain", p: { day: dayText(first.day) } }
           : nearbyVisit
           ? { k: "reason.nearby", p: { day: dayText(nearbyVisit.day), min: minutes } }
           : emergency
             ? { k: "reason.now", p: { min: minutes } }
-            : { k: "reason.base", p: { min: minutes, day: dayText(firstDay) } },
+            : { k: "reason.base", p: { min: minutes, day: dayText(first.day) } },
         c.visits < 10
           ? { k: "reason.new", p: { visits: c.visits } }
           : { k: "reason.fixed", p: { rate: Math.round((c.firstTimeFixes / c.visits) * 100), visits: c.visits } },

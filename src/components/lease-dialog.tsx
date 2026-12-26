@@ -58,7 +58,7 @@ export function LeaseDialog({ lease, residentId: first, onClose }: { lease?: Lea
             <p className="text-xs text-muted-foreground">{t(mates.length ? "lease.othersHelp" : "lease.noOthers")}</p>
           </fieldset>
           {lease && <p className="text-sm text-muted-foreground">{t("lease.editNote")}</p>}
-          <DialogFooter>{lease && !state.invoices.some((i) => i.leaseId === lease.id) && <Button type="button" variant="ghost" className="mr-auto text-destructive" disabled={busy} onClick={async () => { if (await send({ type: "lease.remove", leaseId: lease.id })) onClose(); }}>{t("common.remove")}</Button>}<Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button><Button type="submit" disabled={busy || !residentId}>{t("common.save")}</Button></DialogFooter>
+          <DialogFooter>{lease && !state.invoices.some((i) => i.leaseId === lease.id && (i.status !== "cancelled" || i.payments?.length)) && !state.settlements.some((s) => s.leaseId === lease.id) && <Button type="button" variant="ghost" className="mr-auto text-destructive" disabled={busy} onClick={async () => { if (await send({ type: "lease.remove", leaseId: lease.id })) onClose(); }}>{t("common.remove")}</Button>}<Button type="button" variant="outline" onClick={onClose}>{t("common.cancel")}</Button><Button type="submit" disabled={busy || !residentId}>{t("common.save")}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

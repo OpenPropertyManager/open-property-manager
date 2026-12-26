@@ -1,6 +1,7 @@
 "use client";
 
 import { Mail, MapPin, Phone } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "@/client/app";
@@ -8,9 +9,11 @@ import { Field, Tag } from "@/components/bits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { chatPath } from "@/lib/paths";
 
 export default function ContactPage() {
   const { t, say, state, send, busy, ago } = useApp();
+  const router = useRouter();
   const [message, setMessage] = useState("");
   const s = state.settings;
   const tiles = [{ icon: Mail, label: t("common.email"), value: s.email }, { icon: Phone, label: t("common.phone"), value: s.phone }, { icon: MapPin, label: t("common.address"), value: s.address }];
@@ -25,7 +28,12 @@ export default function ContactPage() {
       </div>
       <Card>
         <CardContent>
-          <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (await send({ type: "request.send", message })) { setMessage(""); toast.success(t("contact.sent")); } }}>
+          <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const next = await send({ type: "request.send", message });
+            if (!next) return;
+            setMessage("");
+            // A message about a danger became an emergency: show what to do now.
+            if (next.tickets.length > state.tickets.length) router.push(chatPath(next.tickets[0].id));
+            else toast.success(t("contact.sent")); }}>
             <Field id="message" label={t("contact.message")}><Textarea id="message" required rows={5} maxLength={1000} value={message} onChange={(e) => setMessage(e.target.value)} /></Field>
             <Button type="submit" disabled={busy || !message.trim()}>{t("contact.send")}</Button>
           </form>

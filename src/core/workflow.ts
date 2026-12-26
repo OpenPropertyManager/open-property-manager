@@ -7,7 +7,7 @@ import { applyPaper, isPaper } from "./papers";
 import { clip, find, need, refuse, replace, WorkflowError } from "./kit";
 import { addDays, dayOf, validZone } from "./time";
 import { draftStatement, statementTotal } from "./owners";
-import { balanceOf, increaseChecks, isOverdue, invoicesOf, lateFeeFor, leaseStatus, openCharges, raise, rentersOf, rentAt, chargeFor, cleanIban, validIban } from "./rent";
+import { balanceOf, fitInvoices, increaseChecks, isOverdue, invoicesOf, lateFeeFor, leaseStatus, ONLINE, openCharges, raise, rentersOf, rentAt, chargeFor, cleanIban, validIban } from "./rent";
 import { detectHazard, hazardOf, type Hazard } from "./safety";
 import { defaultRooms, layoutRooms } from "./seed";
 import { fold, nextVisit, NOW, SLOTS, slotText } from "./text";
@@ -54,8 +54,7 @@ function pay(i: Invoice, payment: Payment): Partial<Invoice> {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** Marks a payment that came in through a payment provider. */
-export const ONLINE = "online:";
+export { ONLINE };
 const VISIT = { contractorId: undefined, slotId: undefined, visitOn: undefined };
 
 export function apply(state: State, command: Command, ctx: Context): State {
@@ -83,6 +82,16 @@ export function apply(state: State, command: Command, ctx: Context): State {
   /** The visit is over or off: its time is free again. */
   const release = (t: Ticket) =>
     state.contractors.map((c) => (c.id === t.contractorId && t.slotId && t.slotId !== NOW.id && !c.freeSlots.includes(t.slotId) ? { ...c, freeSlots: [...c.freeSlots, t.slotId] } : c));
+
+  /** One verified outcome per visit. A repair that came back no longer counts as a first-time fix. */
+  const outcome = (t: Ticket, solved: boolean, rating?: number) =>
+    state.contractors.map((c) =>
+      c.id !== t.contractorId ? c : {
+        ...c, visits: c.visits + 1, firstTimeFixes: c.firstTimeFixes + (solved && t.reopened === 0 ? 1 : 0),
+        ratingSum: c.ratingSum + (rating ?? 0), ratingCount: c.ratingCount + (rating ? 1 : 0),
+      },
+    );
+  const BACK = (t: Ticket): Partial<Ticket> => ({ status: "awaiting_approval", ...VISIT, completionNote: undefined, rating: undefined, reopened: t.reopened + 1 });
 
   function ticketIn(id: string, allowed: TicketStatus[]): Ticket {
     const t = find(state.tickets, id);
@@ -119,6 +128,11 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const id = open?.id ?? blankTicket().id;
       const here = change(t, {}, [], [from, safety(id)]);
       const tickets = state.tickets.map((x) => (x.id === t.id ? here : x));
+      // The same danger again: whoever took it over has to look again, also when the visit seemed done.
+      if (open?.acknowledged) {
+        const back = open.status === "awaiting_tenant";
+        return done({ tickets: tickets.map((x) => (x.id === open.id ? change(x, { ...(back && BACK(x)), acknowledged: false }, [event("system", { k: "event.again" })]) : x)), ...(back && { contractors: outcome(open, false) }) });
+      }
       if (open) return done({ tickets });
       return done({ tickets: [change(blankTicket(), alarm(hazard, text), alerted, [from, safety(id)]), ...tickets] });
     };
@@ -204,18 +218,11 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const by = command.type === "ticket.verify" ? "tenant" : "manager";
       const rating = command.type === "ticket.verify" ? command.rating : undefined;
       if (rating !== undefined && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) return refuse("error.rating");
-      // One verified outcome per visit. A repair that already came back no longer counts as a first-time fix.
-      const firstTime = command.solved && t.reopened === 0;
-      const contractors = state.contractors.map((c) =>
-        c.id !== t.contractorId ? c : {
-          ...c, visits: c.visits + 1, firstTimeFixes: c.firstTimeFixes + (firstTime ? 1 : 0),
-          ratingSum: c.ratingSum + (rating ?? 0), ratingCount: c.ratingCount + (rating ? 1 : 0),
-        },
-      );
+      const contractors = outcome(t, command.solved, rating);
       if (command.solved)
         return withTicket(change(t, { status: "closed", rating }, [event(by, { k: "event.solved" })], [update("agent.closed", { id: t.id })]), { contractors });
       return withTicket(
-        change(t, { status: "awaiting_approval", ...VISIT, completionNote: undefined, rating: undefined, reopened: t.reopened + 1 },
+        change(t, BACK(t),
           [event(by, { k: "event.reopened" })], [update("agent.reopened", { id: t.id })]),
         { contractors },
       );
@@ -227,12 +234,15 @@ export function apply(state: State, command: Command, ctx: Context): State {
       return done({ residents: replace(state.residents, actor.id, command.type === "profile.save" ? profile : { ...profile, status: "active" }) });
     }
 
-    case "request.send":
+    case "request.send": {
+      // A danger is never left in a list of questions. Someone who moved out has no home here to make safe.
+      if (detectHazard(command.message) && find(state.residents, actor.id).status === "active") return say(blankTicket(), { text: command.message });
       return done({ requests: [{ id: `q${nextId()}`, residentId: actor.id, message: need(command.message, 1000), at: now, resolved: false }, ...state.requests] });
+    }
 
     // ---- manager: tickets
     case "ticket.acknowledge": {
-      const t = ticketIn(command.ticketId, ["awaiting_approval"]);
+      const t = ticketIn(command.ticketId, ["awaiting_approval", "offered", "accepted", "awaiting_tenant"]);
       if (t.acknowledged) return state;
       return withTicket(change(t, { acknowledged: true }, [event("manager", { k: "event.acknowledged" })], [update("agent.acknowledged", { id: t.id })]));
     }
@@ -241,7 +251,8 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const t = ticketIn(command.ticketId, ["awaiting_approval"]);
       if (!t.trade) return refuse("error.status");
       if (!t.acknowledged) return refuse("error.acknowledge");
-      const pick = rankContractors(t, find(state.homes, t.homeId).at, state.contractors.map((c) => ({ ...c, planned: visitsOf(state, c) }))).candidates.find((c) => c.contractor.id === command.contractorId);
+      // Asking someone again who said no before is up to the manager.
+      const pick = rankContractors({ ...t, declinedBy: [] }, find(state.homes, t.homeId).at, state.contractors.map((c) => ({ ...c, planned: visitsOf(state, c) })), now, zone).candidates.find((c) => c.contractor.id === command.contractorId);
       if (!pick) return refuse("error.notEligible");
       return withTicket(change(t, { status: "offered", contractorId: pick.contractor.id }, [event("manager", { k: "event.offered", p: { name: pick.contractor.name } })]));
     }
@@ -257,7 +268,8 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const h = find(state.homes, command.homeId);
       if (!h.rooms.some((x) => x.id === command.roomId)) return refuse("error.notFound");
       const description = need(command.description, 1000);
-      const renter = state.residents.find((x) => x.homeId === h.id && x.status === "active");
+      const here = state.residents.filter((x) => x.homeId === h.id && x.status !== "moved_out");
+      const renter = here.find((x) => x.status === "active") ?? here[0];
       const t: Ticket = {
         id: `T-${101 + state.tickets.length}`, residentId: renter?.id ?? "", homeId: h.id, title: { k: `trade.${command.trade}` }, description, roomId: command.roomId, trade: command.trade,
         urgency: command.urgency, why: { k: "whyUrgency.manager" }, needsGasCertificate: command.trade === "heating", estimate: estimateFor(command.trade), status: "awaiting_approval", acknowledged: true, human: false,
@@ -269,6 +281,20 @@ export function apply(state: State, command: Command, ctx: Context): State {
     case "ticket.urgency": {
       const t = ticketIn(command.ticketId, ["awaiting_approval"]);
       return withTicket(change(t, { urgency: command.urgency, acknowledged: true, why: { k: "whyUrgency.manager" } }, [event("manager", { k: "event.urgency", p: { urgency: { k: `urgency.${command.urgency}` } } })]));
+    }
+
+    // What kind of work it is, when a question turns out to be a repair or the first guess was wrong.
+    case "ticket.classify": {
+      const t = ticketIn(command.ticketId, ["awaiting_approval"]);
+      if (t.invoiceId && !t.trade) return refuse("error.status");
+      if (!find(state.homes, t.homeId).rooms.some((x) => x.id === command.roomId)) return refuse("error.notFound");
+      const { trade } = command;
+      const asked = typeof t.title !== "string" && ["ticket.questionTitle", "ticket.newTitle"].includes(t.title.k);
+      return withTicket(change(t, { trade, roomId: command.roomId, needsGasCertificate: trade === "heating", estimate: estimateFor(trade), ...(asked && { title: { k: `trade.${trade}` as const } }) }, [event("manager", { k: "event.classified", p: { trade: { k: `trade.${trade}` } } })]));
+    }
+    case "ticket.reopen": {
+      const t = ticketIn(command.ticketId, ["closed"]);
+      return withTicket(change(t, BACK(t), [event("manager", { k: "event.reopenedOffice" })], [update("agent.reopenedOffice", { id: t.id })]));
     }
 
     case "ticket.reply": {
@@ -322,19 +348,27 @@ export function apply(state: State, command: Command, ctx: Context): State {
       // With others on the lease, it goes on in the name of the next one.
       const stays = (l: Lease): Lease => {
         const left = rentersOf(l).filter((id) => id !== leaving.id);
-        return { ...l, residentId: left[0], coIds: left.slice(1) };
+        return ends({ ...l, residentId: left[0], coIds: left.slice(1) }, state.residents);
       };
+      // When everyone who is left has a last day, the lease ends on the latest one.
+      const ends = (l: Lease, people: Resident[]): Lease => {
+        const days = rentersOf(l).map((id) => people.find((r) => r.id === id)?.leavingOn);
+        const end = days.every(Boolean) ? (days as string[]).sort().at(-1)! : "";
+        return end && end >= l.start && (!l.end || l.end > end) ? { ...l, end } : l;
+      };
+      const changed = (leases: Lease[]) => ({ leases, invoices: leases.reduce((list, l, n) => fitInvoices(list, state.leases[n], l, today, now), state.invoices) });
       const joint = (l: Lease) => rentersOf(l).length > 1 && rentersOf(l).includes(leaving.id) && leaseStatus(l, today) !== "ended";
       if (on > today) {
         // The lease ends on that day; a task reminds the manager to hand over the home and close the account.
         const running = state.leases.some((l) => l.residentId === leaving.id && (!l.end || l.end > on) && l.start > on);
         if (running) return refuse("error.dates");
         const task: Task = { id: `t${nextId()}`, title: { k: "task.moveOut", p: { name: leaving.name } }, due: on, homeId: leaving.homeId, repeat: "none", done: false };
-        return done({ leases: state.leases.map((l) => (l.residentId === leaving.id && !joint(l) && (!l.end || l.end > on) ? { ...l, end: on } : l)), tasks: [...state.tasks, task] });
+        const residents = replace(state.residents, leaving.id, { leavingOn: on });
+        return done({ ...changed(state.leases.map((l) => (joint(l) ? ends(l, residents) : l.residentId === leaving.id && (!l.end || l.end > on) ? { ...l, end: on } : l))), residents, tasks: [...state.tasks, task] });
       }
       // The lease stops too, so the next rent run charges nothing after today.
       const leases = state.leases.map((l) => (joint(l) ? stays(l) : l.residentId === command.residentId && (!l.end || l.end > today) ? { ...l, end: today } : l));
-      return done({ residents: replace(state.residents, command.residentId, { status: "moved_out" }), leases });
+      return done({ residents: replace(state.residents, command.residentId, { status: "moved_out", leavingOn: undefined }), ...changed(leases) });
     }
 
     // Undoes a mistake. The lease keeps its end date, so rent only continues when a manager changes that.
@@ -467,11 +501,13 @@ export function apply(state: State, command: Command, ctx: Context): State {
           saved.increases = old.increases.filter((i) => i.from > today).map((i) => ({ ...i, rentCents: (rent = raise(rent, i.bp)) }));
         }
       }
-      return done({ leases: old ? replace(state.leases, saved.id, saved) : [saved, ...state.leases] });
+      // Without a last day, nobody is leaving any more.
+      const residents = old && !l.end && state.residents.some((x) => x.leavingOn && rentersOf(saved).includes(x.id)) ? state.residents.map((x) => (rentersOf(saved).includes(x.id) ? { ...x, leavingOn: undefined } : x)) : state.residents;
+      return done(old ? { leases: replace(state.leases, saved.id, saved), invoices: fitInvoices(state.invoices, old, saved, today, now), residents } : { leases: [saved, ...state.leases] });
     }
     case "lease.remove": {
       const l = find(state.leases, command.leaseId);
-      if (state.invoices.some((i) => i.leaseId === l.id)) return refuse("error.inUse");
+      if (state.invoices.some((i) => i.leaseId === l.id && (i.status !== "cancelled" || i.payments?.length)) || state.settlements.some((x) => x.leaseId === l.id)) return refuse("error.inUse");
       return done({ leases: state.leases.filter((x) => x.id !== l.id) });
     }
     case "rent.run": {
@@ -497,10 +533,30 @@ export function apply(state: State, command: Command, ctx: Context): State {
       return invoices === state.invoices ? state : done({ invoices });
     }
     case "payment.remove": {
+      const p = find(state.invoices, command.invoiceId).payments?.find((x) => x.id === command.paymentId);
+      if (!p) return refuse("error.notFound");
+      // Money that was moved goes back on both sides.
+      const ids = p.moved ? [command.invoiceId, p.moved] : [command.invoiceId];
+      return done({
+        invoices: state.invoices.map((i) => {
+          if (!ids.includes(i.id)) return i;
+          const payments = (i.payments ?? []).filter((x) => x.id !== p.id);
+          const left = balanceOf({ ...i, payments });
+          return { ...i, payments, status: i.status === "paid" && left > 0 ? "open" : i.status === "open" && left <= 0 ? "paid" : i.status };
+        }),
+      });
+    }
+    case "credit.use": {
       const i = find(state.invoices, command.invoiceId);
-      if (!i.payments?.some((p) => p.id === command.paymentId)) return refuse("error.notFound");
-      const payments = i.payments.filter((p) => p.id !== command.paymentId);
-      return done({ invoices: replace(state.invoices, i.id, { payments, status: i.status === "paid" && balanceOf({ ...i, payments }) > 0 ? "open" : i.status }) });
+      const credit = -balanceOf(i);
+      if (credit <= 0 || i.status === "disputed") return refuse("error.status");
+      const id = `p${nextId()}`;
+      const give = (cents: number, moved?: string) => replace(state.invoices, i.id, { payments: [...(i.payments ?? []), { id, cents: -cents, on: today, reference: "", ...(moved && { moved }) }] });
+      if (!command.to) return done({ invoices: give(credit) });
+      const to = find(state.invoices, command.to);
+      if (to.id === i.id || to.status !== "open" || !(invoicesOf(state, i.residentId).includes(to) || invoicesOf(state, to.residentId).includes(i))) return refuse("error.status");
+      const cents = Math.min(credit, balanceOf(to));
+      return done({ invoices: replace(give(cents, to.id), to.id, pay(to, { id, cents, on: today, reference: "", moved: i.id })) });
     }
     case "rent.increase": {
       const { from, bp } = command;
@@ -562,13 +618,13 @@ export function apply(state: State, command: Command, ctx: Context): State {
       const old = x.id ? find(state.tasks, x.id) : undefined;
       if (!validDate(x.due)) return refuse("error.dates");
       if (x.homeId) find(state.homes, x.homeId);
-      const saved: Task = { ...old, id: old?.id ?? `t${nextId()}`, title: need(x.title, 120), due: x.due, homeId: x.homeId, repeat: x.repeat, done: false };
+      const saved: Task = { ...old, id: old?.id ?? `t${nextId()}`, title: need(x.title, 120), due: x.due, homeId: x.homeId, repeat: x.repeat, done: false, day: Number(x.due.slice(8)) };
       return done({ tasks: old ? replace(state.tasks, saved.id, saved) : [...state.tasks, saved] });
     }
     case "task.done": {
       const x = find(state.tasks, command.taskId);
       if (x.done) return refuse("error.status");
-      return done({ tasks: replace(state.tasks, x.id, x.repeat === "none" ? { done: true, lastDone: today } : { due: nextDue(x.due, x.repeat, today), lastDone: today }) });
+      return done({ tasks: replace(state.tasks, x.id, x.repeat === "none" ? { done: true, lastDone: today } : { due: nextDue(x.due, x.repeat, today, x.day), lastDone: today }) });
     }
     case "task.remove":
       return done({ tasks: state.tasks.filter((x) => x.id !== command.taskId) });
@@ -634,6 +690,14 @@ export function apply(state: State, command: Command, ctx: Context): State {
       if (b.status !== "approved") return refuse("error.status");
       return done({ bills: replace(state.bills, b.id, { status: "paid" }) });
     }
+    // Undoes a mistake, one step at a time. What is on a published statement stays approved.
+    case "bill.reopen": {
+      const b = find(state.bills, command.billId);
+      if (b.status === "paid") return done({ bills: replace(state.bills, b.id, { status: "approved" }) });
+      if (b.status !== "approved") return refuse("error.status");
+      if (state.statements.some((s) => s.lines.some((l) => l.ref === b.id))) return refuse("error.onStatement");
+      return done({ bills: replace(state.bills, b.id, { status: "review" }) });
+    }
 
     // ---- manager: knowledge, requests, settings
     case "entry.save": {
@@ -661,7 +725,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
       return done({ settings: { timeZone: s.timeZone || undefined, lateFeeCents, lateFeeDays, iban, orgName: need(s.orgName, 80), email: need(s.email, 120), phone: need(s.phone, 40), address: need(s.address, 160) } });
     }
 
-    // ---- contractor
+    // ---- contractor, or a manager who has them on the phone
     // Weekly availability. A booked time stays taken until that job is finished.
     case "slots.save": {
       const booked = state.tickets.filter((t) => t.contractorId === actor.id && t.status === "accepted").map((t) => t.slotId);
@@ -670,32 +734,32 @@ export function apply(state: State, command: Command, ctx: Context): State {
     }
     case "job.decline": {
       const t = ticketIn(command.ticketId, ["offered"]);
-      return withTicket(change(t, { status: "awaiting_approval", contractorId: undefined, declinedBy: [...t.declinedBy, actor.id] }, [event("contractor", { k: "event.declined" })]));
+      return withTicket(change(t, { status: "awaiting_approval", contractorId: undefined, declinedBy: [...t.declinedBy, t.contractorId!] }, [event(actor.role, { k: "event.declined" })]));
     }
     case "job.accept": {
       const t = ticketIn(command.ticketId, ["offered"]);
-      const contractor = find(state.contractors, actor.id);
+      const contractor = find(state.contractors, t.contractorId!);
       if (!bookableSlots(t, contractor).some((s) => s.id === command.slotId)) return refuse("error.slot");
       const contractors = replace(state.contractors, contractor.id, { freeSlots: contractor.freeSlots.filter((s) => s !== command.slotId) });
       const visitOn = nextVisit(command.slotId, now, zone);
       const when = slotText(command.slotId, visitOn);
       return withTicket(
-        change(t, { status: "accepted", slotId: command.slotId, visitOn }, [event("contractor", { k: "event.accepted", p: { when } })], [update("agent.booked", { name: contractor.name, when, id: t.id })]),
+        change(t, { status: "accepted", slotId: command.slotId, visitOn }, [event(actor.role, { k: "event.accepted", p: { when } })], [update("agent.booked", { name: contractor.name, when, id: t.id })]),
         { contractors },
       );
     }
     case "job.reschedule": {
       const t = ticketIn(command.ticketId, ["accepted"]);
-      const contractor = find(state.contractors, actor.id);
+      const contractor = find(state.contractors, t.contractorId!);
       if (!bookableSlots(t, contractor).some((s) => s.id === command.slotId && s.id !== NOW.id)) return refuse("error.slot");
-      const contractors = replace(release(t), actor.id, { freeSlots: find(release(t), actor.id).freeSlots.filter((x) => x !== command.slotId) });
+      const contractors = replace(release(t), contractor.id, { freeSlots: find(release(t), contractor.id).freeSlots.filter((x) => x !== command.slotId) });
       const visitOn = nextVisit(command.slotId, now, zone);
       const when = slotText(command.slotId, visitOn);
-      return withTicket(change(t, { slotId: command.slotId, visitOn }, [event("contractor", { k: "event.moved", p: { when } })], [update("agent.moved", { name: contractor.name, when, id: t.id })]), { contractors });
+      return withTicket(change(t, { slotId: command.slotId, visitOn }, [event(actor.role, { k: "event.moved", p: { when } })], [update("agent.moved", { name: contractor.name, when, id: t.id })]), { contractors });
     }
     case "job.cancel": {
       const t = ticketIn(command.ticketId, ["accepted"]);
-      return withTicket(change(t, { status: "awaiting_approval", ...VISIT, declinedBy: [...t.declinedBy, actor.id] }, [event("contractor", { k: "event.jobOff", p: { reason: need(command.reason, 280) } })], [update("agent.visitOff", { id: t.id })]), { contractors: release(t) });
+      return withTicket(change(t, { status: "awaiting_approval", ...VISIT, declinedBy: [...t.declinedBy, t.contractorId!] }, [event(actor.role, { k: "event.jobOff", p: { reason: need(command.reason, 280) } })], [update("agent.visitOff", { id: t.id })]), { contractors: release(t) });
     }
     case "bill.correct": {
       const b = find(state.bills, command.billId);
@@ -706,10 +770,11 @@ export function apply(state: State, command: Command, ctx: Context): State {
     case "job.complete": {
       const t = ticketIn(command.ticketId, ["accepted"]);
       const note = need(command.note, 280);
-      if (!(Number.isInteger(command.cents) && command.cents > 0 && command.cents <= 1_000_000)) return refuse("error.amount");
-      const bill = { id: `b${nextId()}`, contractorId: actor.id, ticketId: t.id, reference: need(command.reference, 40), cents: command.cents, status: "review" as const, at: now };
-      return withTicket(change(t, { status: "awaiting_tenant", completionNote: note }, [event("contractor", { k: "event.completed", p: { note } })], [update("agent.completed", { id: t.id, note })]), {
-        bills: [bill, ...state.bills], contractors: release(t),
+      if (!(Number.isInteger(command.cents) && command.cents >= 0 && command.cents <= 1_000_000)) return refuse("error.amount");
+      // Work under warranty costs nothing and needs no bill.
+      const bill = command.cents > 0 && { id: `b${nextId()}`, contractorId: t.contractorId!, ticketId: t.id, reference: need(command.reference, 40), cents: command.cents, status: "review" as const, at: now };
+      return withTicket(change(t, { status: "awaiting_tenant", completionNote: note }, [event(actor.role, { k: "event.completed", p: { note } })], [update("agent.completed", { id: t.id, note })]), {
+        bills: bill ? [bill, ...state.bills] : state.bills, contractors: release(t),
       });
     }
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, CircleCheck, Clock, HandCoins, House, Wrench } from "lucide-react";
+import { ChevronRight, CircleCheck, Clock, HandCoins, House, MailWarning, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/client/app";
 import { PageHeader, StatCard, Tag } from "@/components/bits";
@@ -10,12 +10,12 @@ import type { Key } from "@/i18n/catalog";
 import { PATHS } from "@/lib/paths";
 
 export default function OverviewPage() {
-  const { t, state, money, month, today } = useApp();
+  const { t, state, money, month, today, session } = useApp();
   const o = overview(state, today);
   const admin = PATHS.admin;
   // Most urgent first. A line without anything waiting is left out.
   const waiting: [Key, number, string][] = [
-    ["over.emergencies", o.emergencies, admin.tickets], ["over.approvals", o.approvals, admin.tickets], ["over.renterQuestions", o.questions, admin.tickets], ["over.questions", o.invoiceQuestions, admin.invoices], ["over.late", o.money.late, admin.invoices],
+    ["over.emergencies", o.emergencies, admin.tickets], ["over.approvals", o.approvals, admin.tickets], ["over.renterQuestions", o.questions, admin.tickets], ["over.unanswered", o.unanswered, admin.tickets], ["over.questions", o.invoiceQuestions, admin.invoices], ["over.late", o.money.late, admin.invoices],
     ["over.requests", o.requests, admin.requests], ["over.bills", o.bills, admin.invoices], ["over.unpaidBills", o.unpaidBills, admin.invoices], ["over.tasks", o.tasks, admin.tasks], ["over.statements", o.statements, admin.owners], ["over.withoutLease", o.withoutLease, admin.leases], ["over.ending", o.ending, admin.leases], ["over.inspections", o.inspections, admin.inspections], ["over.expiring", o.expiring, admin.documents], ["over.refunds", o.refunds, admin.invoices],
   ];
   const list = waiting.filter(([, n]) => n > 0);
@@ -23,6 +23,7 @@ export default function OverviewPage() {
   return (
     <div className="flex flex-col gap-6 max-md:gap-4">
       <div className="max-md:-order-2"><PageHeader title={t("over.title")} subtitle={t("over.subtitle")} /></div>
+      {session?.mode === "live" && session.stuck > 0 && <p role="alert" className="flex items-start gap-3 rounded-xl border-2 border-destructive p-4"><MailWarning className="mt-0.5 size-5 shrink-0 text-destructive" />{t("mail.stuck", { n: session.stuck })}</p>}
       <div className="grid grid-cols-2 gap-4 max-md:gap-2 @4xl/main:grid-cols-4">
         <StatCard title={t("ainv.received")} value={money(o.money.received)} sub={t("ainv.receivedSub", { amount: money(o.money.charged), month: month(today.slice(0, 7)) })} icon={HandCoins} tone="text-green-500" />
         <StatCard title={t("ainv.overdue")} value={money(o.money.overdue)} sub={t("ainv.overdueSub", { n: o.money.late })} icon={Clock} tone="text-red-500" />

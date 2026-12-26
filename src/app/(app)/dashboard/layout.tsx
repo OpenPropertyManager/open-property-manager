@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { useApp } from "@/client/app";
 import { AppSidebar } from "@/components/app-sidebar";
+import { hasLeft, navFor } from "@/components/nav";
 import { TabBar } from "@/components/tab-bar";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -21,14 +22,15 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const chat = pathname === PATHS.chat;
   const invited = ready && actor.role === "tenant" && state.residents[0]?.status === "invited";
   const role = roleOf(pathname);
-  const wrong = role !== null && role !== actor.role;
+  const left = hasLeft(state, actor);
+  const wrong = (role !== null && role !== actor.role) || (left && role === "tenant" && !navFor(state, actor).some((g) => g.items.some((i) => pathname.startsWith(i.url))));
 
   useEffect(() => {
     if (!ready || moving) return;
     if (signedOut) router.replace("/");
     else if (invited) router.replace(PATHS.onboarding);
-    else if (wrong) router.replace(HOME_OF[actor.role]);
-  }, [ready, moving, signedOut, invited, wrong, actor.role, router]);
+    else if (wrong) router.replace(left ? PATHS.invoices : HOME_OF[actor.role]);
+  }, [ready, moving, signedOut, invited, wrong, left, actor.role, router]);
 
   if (!ready || signedOut || invited || wrong)
     return (
@@ -45,6 +47,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         <SiteHeader />
         <div className={cn("flex flex-1 flex-col bg-background lg:px-8 lg:py-5", chat ? "max-lg:p-0" : "max-lg:p-3 max-lg:pb-[calc(var(--bar)+0.75rem)]")}>
           <div id="content" tabIndex={-1} className="@container/main flex min-w-0 flex-1 flex-col gap-2 outline-none lg:min-h-[calc(100dvh-10rem)] lg:rounded-xl lg:border lg:border-border lg:bg-card lg:p-6 lg:shadow-sm">
+            {left && <p className="mb-2 rounded-lg bg-accent p-3 text-sm text-accent-foreground print:hidden">{t("res.gone")}</p>}
             {children}
           </div>
         </div>

@@ -4,19 +4,19 @@ import { Plus, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "@/client/app";
-import { Empty, PageHeader, SearchInput, StatusBadge, UrgencyBadge, useMore } from "@/components/bits";
+import { Empty, PageHeader, SearchInput, StatusBadge, Tag, UrgencyBadge, useMore } from "@/components/bits";
 import { LogRepairDialog } from "@/components/log-repair";
 import { TicketStats } from "@/components/ticket-stats";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { addressOf, phaseOf } from "@/core/text";
+import { addressOf, needsTakeover, phaseOf, unanswered } from "@/core/text";
 import type { Ticket } from "@/core/types";
 import { adminTicketPath } from "@/lib/paths";
 
 const URGENCY = { emergency: 0, urgent: 1, routine: 2 } as const;
-const waits = (x: Ticket) => (x.status === "awaiting_approval" ? 0 : x.status === "closed" ? 2 : 1);
+const waits = (x: Ticket) => (x.status === "awaiting_approval" || needsTakeover(x) || unanswered(x) ? 0 : x.status === "closed" ? 2 : 1);
 const TABS = ["all", "open", "urgent", "in_progress", "closed"] as const;
 
 export default function AdminTicketsPage() {
@@ -72,7 +72,7 @@ export default function AdminTicketsPage() {
                       <div className="text-sm text-muted-foreground">{x.id}{home && ` · ${addressOf(home)}`}</div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">{resident?.name}</TableCell>
-                    <TableCell><StatusBadge ticket={x} /></TableCell>
+                    <TableCell><span className="flex flex-wrap gap-1.5"><StatusBadge ticket={x} />{needsTakeover(x) ? <Tag tone="red">{t("tag.takeOver")}</Tag> : unanswered(x) && <Tag tone="yellow">{t("tag.unanswered")}</Tag>}</span></TableCell>
                     <TableCell>{x.trade && <UrgencyBadge urgency={x.urgency} />}</TableCell>
                     <TableCell className="hidden text-sm lg:table-cell">{contractor ? <span className="flex items-center gap-2"><Wrench className="h-4 w-4 text-muted-foreground" />{contractor.name}</span> : <span className="text-muted-foreground">{x.trade ? t("admin.unassigned") : ""}</span>}</TableCell>
                     <TableCell className="hidden text-sm xl:table-cell">{ago(x.createdAt)}</TableCell>

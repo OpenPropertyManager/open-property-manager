@@ -6,7 +6,7 @@ import type { Bill, Contractor, Doc, Home, Inspection, Invoice, Lease, Owner, Re
 
 /** Everything here is fictional: city, people and companies. */
 
-export const STATE_VERSION = 6;
+export const STATE_VERSION = 7;
 
 /** Every list, empty. Add a new kind of record here, in the types and in src/server/db. */
 export const NO_RECORDS = {

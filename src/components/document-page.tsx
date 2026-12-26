@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/form-dialog";
 import { DocTags, Paper, SignCard, Signatures, StoredFile, useAbout, useBody } from "@/components/papers";
 import { RecordPage } from "@/components/record-page";
 import { Button } from "@/components/ui/button";
-import { mustSign } from "@/core/papers";
+import { fingerprint, mustSign } from "@/core/papers";
 import { PATHS } from "@/lib/paths";
 
 function DocumentView({ id }: { id: string }) {
@@ -42,7 +42,7 @@ function DocumentView({ id }: { id: string }) {
       {doc.file && <StoredFile file={doc.file} name={say(doc.name)} />}
       {body && <Paper text={body} />}
       {doc.signers && <Signatures signers={doc.signers} signatures={doc.signatures ?? []} />}
-      {!manager && mustSign(doc, actor.id) && <SignCard text={t("sign.text")} onSign={(name) => send({ type: "document.sign", documentId: doc.id, name })} />}
+      {!manager && mustSign(doc, actor.id) && <SignCard text={t("sign.text")} onSign={(name) => send({ type: "document.sign", documentId: doc.id, name, of: fingerprint(doc) })} />}
       {dialog === "edit" && <DocumentDialog doc={{ ...doc, body: body || undefined }} mode={doc.file ? "file" : "text"} onClose={() => setDialog(undefined)} />}
       {dialog === "remove" && <ConfirmDialog title={t("doc.removeTitle")} text={t("doc.removeText")} confirm={t("common.remove")} onClose={() => setDialog(undefined)} onConfirm={async () => { if (await send({ type: "document.remove", documentId: doc.id })) router.push(list); }} />}
     </div>

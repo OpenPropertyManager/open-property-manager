@@ -1,6 +1,6 @@
 import { parseCsv, readAmount, validDate } from "./csv";
-import { fold, invoiceTotal } from "./text";
-import { dayOf } from "./time";
+import { fold, hash, invoiceTotal } from "./text";
+import { addDays, dayOf, daysBetween } from "./time";
 import type { Invoice, InvoiceLine, Lease, Msg, PaymentRow, Settings, State } from "./types";
 
 /** Leases, monthly charges, payments and matching them to a bank statement. Pure functions, like the rest of the core. */
@@ -22,10 +22,10 @@ export function invoicesOf(state: Pick<State, "invoices" | "leases" | "residents
 /** The rent of a month, not a settlement of service costs. */
 const isRent = (i: Invoice) => !i.kind && i.status !== "cancelled";
 
-/** May a fee for paying late be added? Only once, after a reminder and the days that were given. */
+/** May a fee for paying late be added? Only once, after a reminder that it was late and the days that were given. */
 export function lateFeeFor(settings: Settings, i: Invoice, now: string): number {
   const fee = settings.lateFeeCents ?? 0;
-  const first = i.remindedAt[0];
+  const first = i.remindedAt.find((at) => dayOf(at, settings.timeZone) > i.due);
   if (!fee || !first || !isOverdue(i, dayOf(now, settings.timeZone)) || i.lines.some(isLateFee)) return 0;
   return Date.parse(now) - Date.parse(first) >= (settings.lateFeeDays ?? 14) * 864e5 ? fee : 0;
 }
@@ -85,6 +85,42 @@ export function chargeFor(lease: Lease, month: string): Charge | null {
   return lines.length ? { lease, month, due, days, of, lines } : null;
 }
 
+/** A line that follows from a lease that became shorter or longer. */
+export const isFit = (l: InvoiceLine) => typeof l.label !== "string" && l.label.k === "line.fit";
+
+/**
+ * Keeps invoices right when the first or last day of a lease changes after they
+ * were made. Nothing is rewritten: the difference is a new line, so a renter
+ * sees what changed. Invoices that were typed in by hand are left alone.
+ */
+export function fitInvoices(invoices: Invoice[], old: Lease, next: Lease, today: string, now: string): Invoice[] {
+  if (old.start === next.start && old.end === next.end) return invoices;
+  return invoices.map((i) => {
+    if (i.leaseId !== old.id || i.rent || i.kind || i.status === "cancelled") return i;
+    // Only the days change here. A new rent never changes an old invoice.
+    const was = chargeFor(old, i.month), is = chargeFor({ ...old, start: next.start, end: next.end }, i.month);
+    if (was?.days === is?.days) return i;
+    if (!is && i.status === "open" && !i.payments?.length) return { ...i, status: "cancelled", cancelled: { reason: { k: "inv.leaseOff" }, at: now } };
+    const centsOf = (c: Charge | null, service: boolean) => c?.lines.filter((l) => Boolean(l.service) === service).reduce((s, l) => s + l.cents, 0) ?? 0;
+    const lines = [...i.lines];
+    for (const service of [false, true]) {
+      const full = centsOf(is, service);
+      let cents = full - centsOf(was, service);
+      // Never below nothing, and never more than the days that are rented now.
+      if (cents < 0) cents = -Math.min(-cents, Math.max(0, invoiceTotal({ lines })));
+      else cents = Math.min(cents, Math.max(0, full - i.lines.filter((l) => isRentLine(l) && Boolean(l.service) === service).reduce((s, l) => s + l.cents, 0)));
+      if (cents) lines.push({ label: { k: "line.fit", p: { line: { k: service ? "line.service" : "line.rent" }, days: is?.days ?? 0, of: daysIn(i.month) } }, cents, ...(service && { service: true }) });
+    }
+    if (lines.length === i.lines.length) return i;
+    const left = balanceOf({ ...i, lines, ...(i.status === "paid" && i.payments && { status: "open" }) });
+    if (i.status === "open" && left <= 0) return { ...i, lines, status: "paid" };
+    // More days than were paid for: open again, with time to pay.
+    if (i.status === "paid" && i.payments && left > 0) return { ...i, lines, status: "open", due: i.due > addDays(today, 14) ? i.due : addDays(today, 14) };
+    return { ...i, lines };
+  });
+}
+const isRentLine = (l: InvoiceLine) => typeof l.label !== "string" && ["line.rent", "line.service", "line.days", "line.fit"].includes(l.label.k);
+
 /** Charges that do not exist yet. Running a month twice never charges anyone twice. */
 export function openCharges(state: Pick<State, "leases" | "invoices">, month: string): Charge[] {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return [];
@@ -104,6 +140,8 @@ export function monthTotals(state: Pick<State, "invoices">, month: string, today
 
 // ---- bank statement
 
+/** Marks a payment that came in through a payment provider. */
+export const ONLINE = "online:";
 export const cleanIban = (s: string) => s.replace(/\s/g, "").toUpperCase();
 /** The check digits of an account number, so a typing mistake is noticed. */
 export function validIban(iban: string): boolean {
@@ -121,7 +159,9 @@ const HEADERS = {
   amount: ["amount", "bedrag", "bedrageur", "transactiebedrag", "tutar"],
   name: ["name", "payer", "counterparty", "description", "naam", "naamomschrijving", "naamtegenpartij", "tegenpartij", "ad", "gonderen"],
   text: ["reference", "description", "remittanceinformation", "details", "mededelingen", "omschrijving", "omschrijving1", "aciklama"],
-  iban: ["iban", "tegenrekening", "tegenrekeningibanbban", "ibantegenpartij", "tegenrekeningiban", "counterpartyiban", "payeriban"],
+  // Some banks spread what the payer typed over several columns.
+  more: ["omschrijving2", "omschrijving3", "betalingskenmerk"],
+  iban: ["iban", "tegenrekening", "tegenrekeningibanbban", "ibantegenpartij", "tegenrekeningiban", "counterpartyiban", "counterpartyaccount", "payeriban"],
   sign: ["afbij", "debitcredit", "creditdebit", "dc"],
 };
 const plain = (s: string) => fold(s).replace(/[^a-z0-9]/g, "");
@@ -135,19 +175,15 @@ function readDate(raw: string, monthFirst: boolean): string | null {
   return day && validDate(day) ? day : null;
 }
 
-function hash(s: string) {
-  let a = 0x811c9dc5, b = 0x1000193;
-  for (let i = 0; i < s.length; i++) {
-    a = Math.imul(a ^ s.charCodeAt(i), 0x01000193) >>> 0;
-    b = Math.imul(b ^ s.charCodeAt(i), 0x5bd1e995) >>> 0;
-  }
-  return a.toString(36) + b.toString(36);
-}
-
 export const MAX_BANK_ROWS = 2000;
 
 /** Money that came in, from a CAMT.053 statement or the CSV download of a bank. */
-export const readBankFile = (text: string): BankFile => (/^\s*(\uFEFF)?\s*</.test(text) ? readCamt(text) : readBankCsv(text));
+export function readBankFile(text: string): BankFile {
+  if (/^\s*(\uFEFF)?\s*</.test(text)) return readCamt(text);
+  // MT940 and the tab file of ABN AMRO have no column names to go by.
+  if (/^:(20|25|60F):/m.test(text) || /^\d{8,10}\t[A-Z]{3}\t\d{8}\t/.test(text)) return { error: { k: "import.otherFormat" }, lines: [], skipped: 0 };
+  return readBankCsv(text);
+}
 
 const tags = (xml: string, name: string) => [...xml.matchAll(new RegExp(`<(?:[\\w-]+:)?${name}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?${name}>`, "g"))].map((m) => m[1]);
 const ENTITY: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -200,6 +236,7 @@ function readBankCsv(text: string): BankFile {
   const col = (keys: string[], not = -1) => { for (const k of keys) { const i = names.findIndex((n, x) => n === k && x !== not); if (i >= 0) return i; } return -1; };
   const at = { date: col(HEADERS.date), amount: col(HEADERS.amount), name: col(HEADERS.name), sign: col(HEADERS.sign), iban: col(HEADERS.iban), text: -1 };
   at.text = col(HEADERS.text, at.name);
+  const more = HEADERS.more.map((k) => names.indexOf(k)).filter((i) => i >= 0 && i !== at.text && i !== at.name);
   const missing = (["date", "amount", "name"] as const).filter((k) => at[k] < 0);
   if (missing.length) return { error: { k: "import.columns", p: { columns: missing.join(", ") } }, lines: [], skipped: 0 };
 
@@ -216,7 +253,7 @@ function readBankCsv(text: string): BankFile {
     const cents = out ? -Math.abs(read) : read;
     if (cents <= 0) continue; // money going out
     const name = (r[at.name] ?? "").trim().slice(0, 120);
-    const note = (at.text >= 0 ? (r[at.text] ?? "") : "").trim().slice(0, 200);
+    const note = [at.text, ...more].map((i) => (r[i] ?? "").trim()).filter(Boolean).join(" ").slice(0, 200);
     const key = `${on}|${cents}|${plain(name)}|${plain(note)}`;
     const n = (seen.get(key) ?? 0) + 1; // two identical payments on one day are two payments
     seen.set(key, n);
@@ -244,6 +281,12 @@ export function matchPayments(state: Pick<State, "invoices" | "residents" | "lea
   for (const i of state.invoices) for (const p of i.payments ?? []) if (p.iban) accounts.set(p.iban, (accounts.get(p.iban) ?? i.residentId) === i.residentId ? i.residentId : null);
   const left = new Map(state.invoices.filter((i) => i.status !== "paid" && balanceOf(i) > 0).map((i) => [i.id, balanceOf(i)]));
   const owed = state.invoices.filter((i) => left.has(i.id)).sort((a, b) => a.month.localeCompare(b.month) || a.due.localeCompare(b.due));
+  /** Money someone already recorded by hand or that came in online. Each can explain one line of the bank. */
+  const typed = state.invoices.flatMap((i) => (i.payments ?? []).filter((p) => p.cents > 0 && !p.moved && (!p.bankId || p.bankId.startsWith(ONLINE))).map((p) => ({ i, p })));
+  const already = (line: BankLine, mine: (i: Invoice) => boolean, days = true) => {
+    const at = typed.findIndex(({ i, p }) => p.cents === line.cents && mine(i) && (!days || Math.abs(daysBetween(line.on, p.on)) <= 5));
+    return at >= 0 && typed.splice(at, 1).length > 0;
+  };
   const take = (parts: Match["parts"]) => parts.forEach((p) => left.set(p.invoiceId, left.get(p.invoiceId)! - p.cents));
 
   return [...lines].sort((a, b) => a.on.localeCompare(b.on)).map((line): Match => {
@@ -253,6 +296,8 @@ export function matchPayments(state: Pick<State, "invoices" | "residents" | "lea
     const words = new Set(fold(`${line.name} ${line.text}`).split(/[^a-z0-9]+/));
 
     const numbers = new Set([...`${line.name} ${line.text}`.matchAll(/\bF-?(\d{3,})\b/gi)].map((m) => `F-${m[1]}`));
+    const maybe: Match = { line, parts: [], sure: false, why: { k: "match.maybe" } };
+    if (numbers.size && already(line, (i) => numbers.has(i.id), false)) return maybe;
     const named = free.filter((i) => numbers.has(i.id));
     if (named.length === 1 && line.cents <= left.get(named[0].id)!) return found([{ invoiceId: named[0].id, cents: line.cents }], true, { k: "match.number" });
 
@@ -260,12 +305,21 @@ export function matchPayments(state: Pick<State, "invoices" | "residents" | "lea
     const payers = known ? state.residents.filter((r) => r.id === known) : state.residents.filter((r) => { const parts = fold(r.name).split(/[^a-z0-9]+/).filter((w) => w.length > 1); return parts.length > 1 && parts.every((w) => words.has(w)); });
     if (payers.length === 1) {
       const ids = new Set(invoicesOf(state, payers[0].id).map((i) => i.id));
+      if (already(line, (i) => ids.has(i.id))) return maybe;
       const mine = free.filter((i) => ids.has(i.id));
       const exact = mine.filter((i) => left.get(i.id) === line.cents);
       if (exact[0]) return found([{ invoiceId: exact[0].id, cents: line.cents }], true, { k: known ? "match.account" : "match.nameAmount" });
       const all = mine.reduce((s, i) => s + left.get(i.id)!, 0);
       if (mine.length > 1 && all === line.cents) return found(mine.map((i) => ({ invoiceId: i.id, cents: left.get(i.id)! })), true, { k: "match.several", p: { n: mine.length } });
       if (mine[0] && line.cents < left.get(mine[0].id)!) return found([{ invoiceId: mine[0].id, cents: line.cents }], false, { k: "match.part" });
+      if (mine.length) {
+        // More than the oldest invoice: the oldest first, and what is left over on the last one.
+        let rest = line.cents;
+        const parts: Match["parts"] = [];
+        for (const i of mine) if (rest > 0) { const cents = Math.min(rest, left.get(i.id)!); parts.push({ invoiceId: i.id, cents }); rest -= cents; }
+        parts.at(-1)!.cents += rest;
+        return found(parts, false, rest ? { k: "match.over" } : { k: "match.several", p: { n: parts.length } });
+      }
     }
     // "Hr P. de Vries e/o": the last name and the exact amount. Good enough to suggest.
     if (!payers.length) {

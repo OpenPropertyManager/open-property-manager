@@ -44,12 +44,19 @@ describe("safety", () => {
     ["Fire!", "fire"], ["Brandlucht in de keuken", "fire"], ["I see fire", "fire"], ["my oven caught fire", "fire"], ["het brandalarm gaat af", "fire"], ["ik ruik een schroeilucht", "fire"], ["Mutfak yanıyor", "fire"],
     ["De CV-ketel lekt gas", "gas"], ["alles staat onder water", "flood"], ["su borusu patladı", "flood"], ["Er stroomt water door het plafond", "flood"], ["Tavandan su akıyor", "flood"],
     ["a pipe burst", "flood"], ["De waterleiding is gesprongen", "flood"], ["Boru patladı", "flood"], ["Evi su bastı", "flood"],
+    ["Koolstofmonoxide alarm gaat af", "carbon_monoxide"], ["It smells like rotten eggs in the kitchen", "gas"], ["Mutfakta çürük yumurta kokusu var", "gas"],
+    ["Het ruikt aangebrand bij de meterkast", "fire"], ["Het stinkt naar verbrand plastic", "fire"], ["De lamp staat in brand", "fire"], ["Een uur geleden begon het, het brandt nog", "fire"], ["Bisiklet yanıyor", "fire"],
+    ["Mijn stopcontact smelt", "electric"], ["The socket is melting", "electric"], ["Ik kreeg een schok van de kraan", "electric"], ["The tap gives me a shock", "electric"], ["Priz eriyor", "electric"],
+    ["Het water komt door het plafond", "flood"], ["Er komt water uit het plafond", "flood"], ["Er spuit water uit de leiding", "flood"], ["De waterleiding is gebarsten", "flood"], ["Water is spraying from the pipe", "flood"],
+    ["Borudan su fışkırıyor", "flood"], ["Su her yere akıyor", "flood"], ["The ceiling is falling down", "flood"], ["Tavan çöktü", "flood"],
   ])("%s", (text, id) => expect(detectHazard(text)?.id).toBe(id));
 
   it.each([
     "I burst out laughing", "De branddeur klemt", "Is mijn brandverzekering geregeld?", "Can I put a fireplace in?", "De stroom is uitgevallen", "The fire extinguisher is missing",
     "My radiators are cold", LEAK, "The smoke detector needs a battery", "My gas bill is too high", "My brand new oven is broken", "De rookmelder piept",
     "Sizi rahatsız ettiğim için özür dilerim, musluk bozuk", "Kalorifer peteklerim soğuk", "Duman dedektörünün pili bitti",
+    "De elektrische deurbel doet het niet", "Ik heb een vraag over mijn elektriciteitsrekening", "Elektrik faturası çok yüksek", "Het stopcontact werkt niet lekker", "Het rode lampje van de ketel brandt",
+    "Het storingslicht van de cv brandt steeds", "Kombinin kırmızı ışığı yanıyor", "De ruit in de slaapkamer is gesprongen", "Er is een tegel gesprongen in de badkamer", "The light in the hall is broken", "Er komt geen warm water uit de kraan",
   ])("no alarm: %s", (text) => expect(detectHazard(text)).toBeNull());
 
   it("turns the conversation into an emergency with fixed instructions", () => {
@@ -132,7 +139,7 @@ describe("agent", () => {
 });
 
 describe("dispatch", () => {
-  const rank = (s: State, id = ID) => rankContractors(ticket(s, id), s.homes[0].at, s.contractors);
+  const rank = (s: State, id = ID) => rankContractors(ticket(s, id), s.homes[0].at, s.contractors, NOW);
 
   it("applies hard rules before scoring", () => {
     const { candidates, excluded } = rank(run([open("I smell gas")]));
@@ -179,7 +186,9 @@ describe("repair", () => {
   it("returns a declined or withdrawn job to the manager", () => {
     const declined = run([[vries, { type: "job.decline", ticketId: ID }]], offered());
     expect(ticket(declined).status).toBe("awaiting_approval");
-    expect(() => run([[manager, { type: "ticket.offer", ticketId: ID, contractorId: "c1" }]], declined)).toThrow("error.notEligible");
+    // Not suggested any more, but a manager may ask again.
+    expect(rankContractors(ticket(declined), undefined, declined.contractors, NOW).candidates.map((c) => c.contractor.id)).not.toContain("c1");
+    expect(ticket(run([[manager, { type: "ticket.offer", ticketId: ID, contractorId: "c1" }]], declined)).status).toBe("offered");
     expect(ticket(run([[manager, { type: "ticket.withdraw", ticketId: ID }]], offered()))).toMatchObject({ status: "awaiting_approval", contractorId: undefined });
   });
 
@@ -323,7 +332,8 @@ describe("onboarding", () => {
     s = run([[tim, { type: "onboarding.complete", ...profile }]], s);
     expect(mayRun(s, tim, { type: "ticket.start", text: "hi" })).toBe(true);
     s = run([[manager, { type: "resident.moveOut", residentId: "r6" }]], s);
-    expect(viewFor(s, tim).homes).toHaveLength(0);
+    expect(viewFor(s, tim).tickets).toHaveLength(0);
+    expect(viewFor(s, tim).homes[0].assets).toEqual([]);
     expect(mayRun(s, tim, { type: "ticket.start", text: "hi" })).toBe(false);
   });
 });

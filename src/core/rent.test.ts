@@ -161,7 +161,8 @@ describe("bank statement", () => {
     expect(match(start(), `2027-01-10,P de Boer,${owed("F-2003")},`)[0]).toMatchObject({ sure: false, why: { k: "match.amountOnly" }, parts: [{ invoiceId: "F-2003" }] });
     expect(match(start(), `2027-01-10,P Jansen,${owed("F-2001")},`)[0].sure).toBe(false);
     expect(match(start(), "2027-01-10,Garden Centre,42.00,")[0].parts).toEqual([]);
-    expect(match(start(), "2027-01-10,Noor Jansen,9999.00,")[0].parts).toEqual([]);
+    expect(match(start(), "2027-01-10,Noor Jansen,9999.00,")[0]).toMatchObject({ sure: false, why: { k: "match.over" } });
+    expect(match(start(), "2027-01-10,Someone Else,9999.00,")[0].parts).toEqual([]);
   });
 
   it("splits one transfer over two months, oldest first", () => {

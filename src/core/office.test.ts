@@ -199,7 +199,7 @@ describe("homes and renters entered by hand", () => {
     expect(later.leases.find((l) => l.residentId === "r2")!.end).toBe("2027-03-31");
     expect(later.tasks.at(-1)).toMatchObject({ due: "2027-03-31" });
     const gone = go(start(), { type: "resident.moveOut", residentId: "r2" });
-    expect(viewFor(gone, { role: "tenant", id: "r2" }).homes).toEqual([]);
+    expect(viewFor(gone, { role: "tenant", id: "r2" }).homes[0].rooms).toEqual([]);
     expect(go(gone, { type: "resident.restore", residentId: "r2" }).residents.find((r) => r.id === "r2")!.status).toBe("active");
   });
   it("reads Dutch column names, dates and languages", () => {
@@ -213,7 +213,7 @@ describe("distance", () => {
   it("does not count when the address is not on the map", () => {
     const s = start();
     const job = { trade: "plumbing", urgency: "routine", needsGasCertificate: false, declinedBy: [] } as const;
-    const { candidates, max } = rankContractors({ ...job, declinedBy: [] }, undefined, s.contractors);
+    const { candidates, max } = rankContractors({ ...job, declinedBy: [] }, undefined, s.contractors, "2027-01-13T10:00:00.000Z");
     expect(max.travel + max.nearby).toBe(0);
     expect(candidates.every((c) => c.minutes === undefined && c.parts.travel === 0)).toBe(true);
   });

@@ -86,6 +86,7 @@ function SettleDialog({ onClose }: { onClose: () => void }) {
               <p className="text-muted-foreground">{t("svc.share", { amount: money(d.lines.reduce((s, l) => s + l.cents, 0)), days: d.days, of: d.of })}</p>
               <label className="flex items-center justify-between gap-3"><span>{t("svc.advance", { name: nameOf(d.leaseId) })}</span><Input className="w-28 shrink-0 text-right" inputMode="decimal" pattern="[0-9.,]+" value={d.typed} onChange={(e) => setAdvances({ ...advances, [d.leaseId]: e.target.value })} /></label>
               {(d.estimated || d.corrected) && <p className="text-xs text-muted-foreground">{t(d.estimated ? "svc.estimated" : "svc.corrected")}</p>}
+              {d.shared && <p className="text-xs text-muted-foreground">{t("svc.shared")}</p>}
             </li>
           ))}</ul>
         )}
@@ -115,6 +116,7 @@ export function ServiceCosts() {
                 <span className="min-w-0 flex-1 basis-52"><span className="block font-medium">{nameOf(s.leaseId)}</span><span className="block text-sm text-muted-foreground">{t("svc.one", { year: String(s.year) })} · {t("svc.total")}: {money(s.lines.reduce((x, l) => x + l.cents, 0))}{invoice && ` · ${invoice.id}`}</span><span className="mt-1.5 flex flex-wrap gap-1.5"><Difference s={s} />{s.refundedOn && <Tag tone="green">{t("svc.paidBack", { date: date(s.refundedOn) })}</Tag>}</span></span>
                 <span className="flex gap-2">
                   {refund > 0 && !s.refundedOn && <Button size="sm" variant="outline" disabled={busy} aria-label={`${t("svc.refunded")}: ${nameOf(s.leaseId)}`} onClick={() => send({ type: "service.refunded", settlementId: s.id })}>{t("svc.refunded")}</Button>}
+                  {s.refundedOn && !state.statements.some((x) => x.lines.some((l) => l.ref === `refund:${s.id}`)) && <Button size="sm" variant="ghost" disabled={busy} aria-label={`${t("bill.undo")}: ${nameOf(s.leaseId)}`} onClick={() => send({ type: "service.refunded", settlementId: s.id, undo: true })}>{t("bill.undo")}</Button>}
                   {!touched && <Button size="sm" variant="ghost" aria-label={`${t("svc.cancel")}: ${nameOf(s.leaseId)}`} onClick={() => setUndoing(s)}>{t("svc.cancel")}</Button>}
                 </span>
               </li>

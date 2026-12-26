@@ -40,6 +40,8 @@ export const adminHomePath = (id: string) => `${PATHS.admin.homes}/view?id=${enc
 export const adminResidentPath = (id: string) => `${PATHS.admin.residents}/view?id=${encodeURIComponent(id)}`;
 /** The invoice list, already searched. */
 export const adminInvoicesFor = (query: string) => `${PATHS.admin.invoices}?q=${encodeURIComponent(query)}`;
+/** One invoice, to read or print for a renter without an account. */
+export const adminInvoicePath = (id: string) => `${PATHS.admin.invoices}/view?id=${encodeURIComponent(id)}`;
 export const invoicePath = (id: string) => `${PATHS.invoices}/view?id=${encodeURIComponent(id)}`;
 export const payPath = (id: string) => `${PATHS.invoices}/pay?id=${encodeURIComponent(id)}`;
 export const documentPath = (role: Role, id: string) => `${role === "manager" ? PATHS.admin.documents : PATHS.documents}/view?id=${encodeURIComponent(id)}`;

@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { balanceOf, invoicesOf, isOverdue, leaseStatus, rentAt, rentersOf } from "@/core/rent";
 import { addressOf, invoiceTotal, isOpen } from "@/core/text";
-import { adminHomePath, adminInvoicesFor, adminTicketPath, documentPath, PATHS } from "@/lib/paths";
+import { adminHomePath, adminInvoicePath, adminInvoicesFor, adminTicketPath, documentPath, PATHS } from "@/lib/paths";
 
 function List({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode[] }) {
   const { t } = useApp();
@@ -52,7 +52,7 @@ function RenterDetails({ id }: { id: string }) {
   return (
     <div className="space-y-6">
       <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={PATHS.admin.residents}><ArrowLeft />{t("renter.back")}</Link></Button>
-      <PageHeader title={renter.name} subtitle={t(`resStatus.${renter.status}`)}>
+      <PageHeader title={renter.name} subtitle={[t(`resStatus.${renter.status}`), renter.leavingOn && t("res.leaves", { date: date(renter.leavingOn) })].filter(Boolean).join(" · ")}>
         {here && home && <Button onClick={() => setDialog("repair")}><Wrench />{t("log.title")}</Button>}
         {here && <Button variant="outline" onClick={() => setDialog("edit")}><Pencil />{t("common.edit")}</Button>}
         {renter.status === "active" && <Button variant="outline" onClick={() => setDialog("leave")}>{t("res.moveOut")}</Button>}
@@ -84,7 +84,7 @@ function RenterDetails({ id }: { id: string }) {
           </CardContent>
         </Card>
         <List title={t("renter.invoices")} action={invoices.length > 0 && <Button asChild size="sm" variant="outline"><Link href={adminInvoicesFor(state.residents.find((r) => r.id === lease?.residentId)?.name ?? renter.name)}>{t("renter.allInvoices")}</Link></Button>}>
-          {invoices.slice(0, 6).map((i) => <Row key={i.id} href={adminInvoicesFor(i.id)} title={i.kind ? t("svc.title") : month(i.month)} sub={`${i.id} · ${t("inv.due")}: ${date(i.due)}`}><span className="tabular-nums">{money(invoiceTotal(i))}</span><InvoiceBadge invoice={i} /></Row>)}
+          {invoices.slice(0, 6).map((i) => <Row key={i.id} href={adminInvoicePath(i.id)} title={i.kind ? t("svc.title") : month(i.month)} sub={`${i.id} · ${t("inv.due")}: ${date(i.due)}`}><span className="tabular-nums">{money(invoiceTotal(i))}</span><InvoiceBadge invoice={i} /></Row>)}
         </List>
         <List title={t("renter.tickets")}>
           {tickets.slice(0, 8).map((x) => <Row key={x.id} href={adminTicketPath(x.id)} title={say(x.title)} sub={`${x.id} · ${date(x.createdAt)}`}><StatusBadge ticket={x} /></Row>)}

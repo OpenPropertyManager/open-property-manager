@@ -4,7 +4,7 @@ import { fileIds, viewFor } from "./access";
 import { ledger, ledgerCsv } from "./ledger";
 import { noticesFor } from "./notices";
 import { draftStatement } from "./owners";
-import { before, differenceOf, documentsOf, fillTemplate, settlementDrafts, signedByAll, templatesOf } from "./papers";
+import { before, differenceOf, fingerprint, documentsOf, fillTemplate, settlementDrafts, signedByAll, templatesOf } from "./papers";
 import { balanceOf, invoicesOf, lateFeeFor, matchPayments, openCharges, readBankFile } from "./rent";
 import { initialState } from "./seed";
 import { dayOf } from "./time";
@@ -40,12 +40,12 @@ describe("documents", () => {
     const id = s.documents[0].id;
     expect(s.documents[0]).toMatchObject({ signers: ["r4", "r7"], shared: true, homeId: "h4" });
     expect(noticesFor(start(), s).map((n) => [n.to.id, n.subject.k])).toEqual([["r4", "mail.sign"], ["r7", "mail.sign"]]);
-    expect(() => run(s, noor, { type: "document.sign", documentId: id, name: "Noor" })).toThrow("error.forbidden");
-    s = run(s, marcus, { type: "document.sign", documentId: id, name: "Marcus Reed" });
+    expect(() => run(s, noor, { type: "document.sign", documentId: id, name: "Noor", of: fingerprint(s.documents[0]) })).toThrow("error.forbidden");
+    s = run(s, marcus, { type: "document.sign", documentId: id, name: "Marcus Reed", of: fingerprint(s.documents[0]) });
     expect(signedByAll(s.documents[0])).toBe(false);
-    expect(() => run(s, marcus, { type: "document.sign", documentId: id, name: "Marcus Reed" })).toThrow("error.status");
+    expect(() => run(s, marcus, { type: "document.sign", documentId: id, name: "Marcus Reed", of: fingerprint(s.documents[0]) })).toThrow("error.status");
     expect(() => run(s, manager, doc({ id, residentId: "r4" }))).toThrow("error.signed");
-    s = run(s, lena, { type: "document.sign", documentId: id, name: "Lena Reed" });
+    s = run(s, lena, { type: "document.sign", documentId: id, name: "Lena Reed", of: fingerprint(s.documents[0]) });
     expect(signedByAll(s.documents[0])).toBe(true);
   });
 
@@ -116,7 +116,7 @@ describe("service costs", () => {
     const s = only(lease({ end: "2026-06-30" }), lease({ id: "L-10", residentId: "r3", start: "2026-10-01" }), lease({ id: "L-11", residentId: "r4", homeId: "h9" }));
     const drafts = settlementDrafts(s, 2026, costs, "2027-01-13");
     expect(drafts.map((d) => [d.leaseId, d.days, d.of, d.lines[0]?.cents])).toEqual([["L-9", 181, 365, 29753], ["L-10", 92, 365, 15123], ["L-11", 365, 365, undefined]]);
-    expect(drafts[0]).toMatchObject({ estimated: true, advanceCents: Math.round((5000 * 12 * 181) / 365) });
+    expect(drafts[0]).toMatchObject({ estimated: true, advanceCents: 6 * 5000 });
   });
 
   it("waits until the year is over, except for someone who left", () => {
@@ -130,7 +130,7 @@ describe("service costs", () => {
     s = run(s, manager, { type: "rent.run", month: "2026-01", leaseIds: ["L-9"] }, { type: "rent.run", month: "2026-02", leaseIds: ["L-9"] });
     s = run(s, manager, { type: "invoice.cancel", invoiceId: s.invoices[0].id, reason: "x" });
     s = run(s, manager, { type: "invoice.lower", invoiceId: s.invoices[1].id, cents: 100, reason: "x" });
-    expect(settlementDrafts(s, 2026, costs, "2027-01-13")[0]).toMatchObject({ advanceCents: 5000, estimated: false, corrected: true });
+    expect(settlementDrafts(s, 2026, costs, "2027-01-13")[0]).toMatchObject({ advanceCents: 12 * 5000, estimated: true, corrected: true });
   });
 
   it("makes an invoice for who pays extra, a refund for who paid too much, and settles once", () => {

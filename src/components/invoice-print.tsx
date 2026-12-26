@@ -34,17 +34,18 @@ function PaymentNotice({ invoice }: { invoice: Invoice }) {
 }
 
 function Print({ id }: { id: string }) {
-  const { t, say, state, money, date, month } = useApp();
+  const { t, say, state, money, date, month, actor } = useApp();
+  const office = actor.role === "manager";
   const i = state.invoices.find((x) => x.id === id);
   if (!i) return <Empty>{t("error.notFound")}</Empty>;
   const { settings: s } = state;
   const renter = state.residents.find((r) => r.id === i.residentId);
-  const home = state.homes.find((h) => h.id === renter?.homeId);
+  const home = state.homes.find((h) => h.id === (state.leases.find((l) => l.id === i.leaseId)?.homeId ?? renter?.homeId));
   const line = (label: string, cents: number, strong = false) => <tr className={strong ? "border-t-2 font-bold" : "border-t"}><th scope="row" className={`py-2 text-left ${strong ? "" : "font-normal"}`}>{label}</th><td className="py-2 text-right tabular-nums">{money(cents)}</td></tr>;
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <div className="flex flex-wrap justify-between gap-2 print:hidden">
-        <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={PATHS.invoices}><ArrowLeft />{t("inv.back")}</Link></Button>
+        <Button asChild variant="ghost" size="sm" className="-ml-2"><Link href={office ? PATHS.admin.invoices : PATHS.invoices}><ArrowLeft />{t("inv.back")}</Link></Button>
         <Button variant="outline" onClick={() => window.print()}><Printer />{t("stmt.print")}</Button>
       </div>
       <PaymentNotice invoice={i} />
@@ -62,7 +63,7 @@ function Print({ id }: { id: string }) {
         </tbody>
       </table>
       {i.status === "open" && <HowToPay invoice={i} />}
-      <div className="print:hidden"><PayButton invoice={i} /></div>
+      {!office && <div className="print:hidden"><PayButton invoice={i} /></div>}
     </div>
   );
 }

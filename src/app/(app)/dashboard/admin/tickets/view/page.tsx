@@ -4,9 +4,10 @@ import { ArrowLeft, Brain, MapPin, MessageSquare, Send, TriangleAlert, User } fr
 import Link from "next/link";
 import { useState } from "react";
 import { useApp } from "@/client/app";
-import { Empty, Field, Info, StatusBadge, UrgencyBadge } from "@/components/bits";
+import { Choice, Empty, Field, Info, StatusBadge, UrgencyBadge } from "@/components/bits";
 import { ContractorAssignment } from "@/components/contractor-assignment";
 import { FloorPlan } from "@/components/floor-plan";
+import { FormDialog } from "@/components/form-dialog";
 import { MessageBubble } from "@/components/message-bubble";
 import { RecordPage } from "@/components/record-page";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { addressOf, roomOf } from "@/core/text";
-import type { Ticket, Urgency } from "@/core/types";
+import { addressOf, needsTakeover, roomOf } from "@/core/text";
+import type { Home, Ticket, Trade, Urgency } from "@/core/types";
 import { adminHomePath, adminResidentPath, PATHS } from "@/lib/paths";
 
 function CloseDialog({ ticket }: { ticket: Ticket }) {
@@ -34,6 +35,24 @@ function CloseDialog({ ticket }: { ticket: Ticket }) {
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A question that turns out to be a repair, or a first guess that was wrong. */
+function KindOfWork({ ticket, home }: { ticket: Ticket; home: Home }) {
+  const { t, say, send } = useApp();
+  const [open, setOpen] = useState(false);
+  const title = t(ticket.trade ? "detail.classify" : "detail.makeRepair");
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>{title}</Button>
+      {open && (
+        <FormDialog title={title} text={t("detail.classifyText")} onClose={() => setOpen(false)} onSave={(v) => send({ type: "ticket.classify", ticketId: ticket.id, trade: v("trade") as Trade, roomId: v("room") })}>
+          <Field id="trade" label={t("detail.issue")}><Choice id="trade" initial={ticket.trade} options={(["plumbing", "heating", "electrical", "locks", "general"] as const).map((x) => [x, t(`trade.${x}`)])} /></Field>
+          <Field id="room" label={t("detail.location")}><Choice id="room" initial={ticket.roomId} options={home.rooms.map((r) => [r.id, say(r.name)])} /></Field>
+        </FormDialog>
+      )}
+    </>
   );
 }
 
@@ -88,12 +107,14 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
                 <SelectContent>{(["emergency", "urgent", "routine"] as const).map((u) => <SelectItem key={u} value={u}>{t(`urgency.${u}`)}</SelectItem>)}</SelectContent>
               </Select>
             )}
+            {ticket.status === "awaiting_approval" && ticket.acknowledged && (ticket.trade || !ticket.invoiceId) && <KindOfWork ticket={ticket} home={home} />}
             <CloseDialog ticket={ticket} />
           </div>
         )}
+        {ticket.status === "closed" && <Button variant="outline" disabled={busy} onClick={() => send({ type: "ticket.reopen", ticketId: ticket.id })}>{t("detail.reopen")}</Button>}
       </div>
 
-      {!ticket.acknowledged && ticket.status === "awaiting_approval" && (
+      {needsTakeover(ticket) && (
         <div role="alert" className="flex flex-col gap-3 rounded-xl border-2 border-destructive bg-red-50 p-4 text-red-950 sm:flex-row sm:items-center sm:justify-between dark:bg-red-950 dark:text-red-50">
           <p className="flex items-center gap-2 font-semibold"><TriangleAlert className="shrink-0" />{t("detail.emergency")}</p>
           <Button variant="destructive" disabled={busy} onClick={() => send({ type: "ticket.acknowledge", ticketId: ticket.id })}>{t("detail.takeOver")}</Button>
