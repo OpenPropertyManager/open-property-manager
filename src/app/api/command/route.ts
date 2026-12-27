@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { WorkflowError } from "@/core/workflow";
+import { WorkflowError } from "@/core/kit";
 import { memberOf } from "@/server/auth";
 import { CommandSchema } from "@/server/command-schema";
 import { isLive } from "@/server/db/pool";

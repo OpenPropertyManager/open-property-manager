@@ -1,5 +1,5 @@
 import type { Key } from "@/i18n/catalog";
-import { WorkflowError } from "@/core/workflow";
+import { WorkflowError } from "@/core/kit";
 
 export const fail = (error: Key, status: number) => Response.json({ error }, { status, headers: { "cache-control": "no-store" } });
 export const ok = (body: unknown) => Response.json(body, { headers: { "cache-control": "no-store" } });

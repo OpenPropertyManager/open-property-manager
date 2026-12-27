@@ -1,5 +1,5 @@
 import { MAX_FILE } from "@/core/papers";
-import { WorkflowError } from "@/core/workflow";
+import { WorkflowError } from "@/core/kit";
 import { memberOf } from "@/server/auth";
 import { isLive } from "@/server/db/pool";
 import { mayStore, storeFile } from "@/server/files";

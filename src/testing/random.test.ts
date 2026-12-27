@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { attention } from "@/client/attention";
 import { isKey, LANGS, say as print } from "@/i18n/catalog";
-import { fileIds, viewFor } from "./access";
-import { figures, related, stalled } from "./followup";
-import { WorkflowError } from "./kit";
-import { ledger } from "./ledger";
-import { noticesFor } from "./notices";
-import { overview, rentByMonth } from "./overview";
-import { statementsDue } from "./owners";
-import { balanceOf, rentersOf } from "./rent";
+import { fileIds, viewFor } from "@/core/access";
+import { figures, related, stalled } from "@/core/followup";
+import { WorkflowError } from "@/core/kit";
+import { ledger } from "@/core/ledger";
+import { noticesFor } from "@/core/notices";
+import { overview, rentByMonth } from "@/core/overview";
+import { statementsDue } from "@/core/owners";
+import { balanceOf, rentersOf } from "@/core/rent";
 import { dice, next, SHAPES } from "./robot";
-import { initialState } from "./seed";
-import { invoiceTotal } from "./text";
-import { dayOf } from "./time";
-import type { Actor, State } from "./types";
-import { apply } from "./workflow";
+import { initialState } from "@/core/seed";
+import { invoiceTotal } from "@/core/text";
+import { dayOf } from "@/core/time";
+import type { Actor, State } from "@/core/types";
+import { apply } from "@/core/workflow";
 
 /**
  * A robot that presses random buttons as all four roles. It knows every command,

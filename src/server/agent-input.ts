@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { AgentInput } from "@/core/agent";
 import type { Text } from "@/core/types";
 import { isKey, type Key } from "@/i18n/catalog";
-import { MAX_PHOTO } from "@/core/workflow";
+import { MAX_PHOTO } from "@/core/kit";
 
 /** In the demo the browser sends the conversation, so everything in it is checked and kept small. */
 const id = z.string().max(40);

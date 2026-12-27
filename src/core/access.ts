@@ -1,6 +1,6 @@
 import { documentsOf } from "./papers";
 import { invoicesOf, rentersOf } from "./rent";
-import { NO_RECORDS } from "./seed";
+import { NO_RECORDS } from "./records";
 import type { Actor, Attachment, Command, Role, State, Ticket } from "./types";
 
 /**

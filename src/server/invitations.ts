@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import type { PoolClient } from "pg";
 import type { Contractor, Lang, Owner, Resident, Role } from "@/core/types";
-import { WorkflowError } from "@/core/workflow";
+import { WorkflowError } from "@/core/kit";
 import { auth, MIN_PASSWORD } from "./auth";
 import { link, mailInvitation, officeLang } from "./mail";
 import { pool, transaction } from "./db/pool";

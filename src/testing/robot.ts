@@ -1,12 +1,12 @@
 import { say as print } from "@/i18n/catalog";
 import { CommandSchema } from "@/server/command-schema";
-import { mayRun } from "./access";
-import { draftStatement, statementTotal } from "./owners";
-import { fingerprint } from "./papers";
-import { balanceOf, openCharges, paidCents } from "./rent";
-import { SLOTS } from "./text";
-import { addDays } from "./time";
-import type { Actor, Command, State } from "./types";
+import { mayRun } from "@/core/access";
+import { draftStatement, statementTotal } from "@/core/owners";
+import { fingerprint } from "@/core/papers";
+import { balanceOf, openCharges, paidCents } from "@/core/rent";
+import { SLOTS } from "@/core/text";
+import { addDays } from "@/core/time";
+import type { Actor, Command, State } from "@/core/types";
 
 /** For tests only: decides what the robot of random.test.ts presses next. */
 

@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FILE_TYPES } from "@/core/papers";
 import { nextVisit, slotText } from "@/core/text";
 import type { Contractor, Ticket } from "@/core/types";
-import { bookableSlots } from "@/core/workflow";
+import { bookableSlots } from "@/core/dispatch";
 import { cn } from "@/lib/utils";
 
 type Props = { job: Ticket; me: Contractor };
