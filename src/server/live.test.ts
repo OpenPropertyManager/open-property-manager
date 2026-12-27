@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { server as fakeAi } from "../../e2e/fake-ai.mjs";
 import { fakePay } from "../../e2e/fake-pay.mjs";
 import { fakeSmtp } from "../../e2e/fake-smtp.mjs";
 import { dice, next } from "@/core/robot";
@@ -357,6 +358,35 @@ describe.runIf(url)("accounts and database", () => {
     await runCommand(boss, { type: "ticket.detach", ticketId: job, attachmentId });
     await cleanFiles(a);
     expect((await pool().query("select 1 from property_manager.files where org_id = $1 and id = $2", [a, quote.id])).rowCount).toBe(0);
+  });
+
+  it("gives the model a photo from earlier, and says who answered", async () => {
+    await new Promise<void>((r) => fakeAi.listen(0, r));
+    const asked: string[] = [];
+    fakeAi.on("request", (req) => { let body = ""; req.on("data", (c: Buffer) => (body += c)); req.on("end", () => asked.push(JSON.stringify(JSON.parse(body).messages.at(-1)))); });
+    vi.stubEnv("ANTHROPIC_BASE_URL", `http://localhost:${(fakeAi.address() as { port: number }).port}`);
+    vi.stubEnv("ANTHROPIC_API_KEY", "test");
+    const quiet = [vi.spyOn(console, "error"), vi.spyOn(console, "info")].map((s) => s.mockImplementation(() => {}));
+    const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(90, 7)]).toString("base64");
+    try {
+      const first = (await runCommand(noor, { type: "ticket.start", text: "", photo: `data:image/jpeg;base64,${jpg}` })).state!.tickets[0];
+      expect(first.messages.at(-1)).toMatchObject({ text: "Model: hello", by: "model" });
+      const say = async (text: string) => (await runCommand(noor, { type: "ticket.say", ticketId: first.id, text })).state!.tickets.find((t) => t.id === first.id)!.messages.at(-1);
+      expect(await say("My shower drips")).toMatchObject({ by: "model" });
+      expect(asked).toHaveLength(2);
+      for (const body of asked) expect(body).toContain(jpg);
+      expect(await say("are you overloaded")).toMatchObject({ by: "failed" });
+      vi.stubEnv("AI_DAILY_LIMIT", "0");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      expect(await say("Since today")).toMatchObject({ by: "limit" });
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    } finally {
+      quiet.forEach((s) => s.mockRestore());
+      vi.stubEnv("ANTHROPIC_API_KEY", "");
+      vi.stubEnv("AI_DAILY_LIMIT", "");
+      fakeAi.close();
+    }
   });
 
   it("keeps pictures out of the records, for the people who may see them", async () => {

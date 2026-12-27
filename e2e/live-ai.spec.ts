@@ -37,3 +37,25 @@ test("the model endpoint refuses other sites, bad input and large bodies", async
   expect(await post({ text: "hi" })).toBe(400);
   expect(await post({ text: "x".repeat(800_000) })).toBe(400);
 });
+
+test("the model hands a question to a person, and the manager hears when it stops answering", async ({ page }) => {
+  await page.goto("/demo");
+  await page.getByTestId("role-tenant").click();
+  await page.getByLabel("Describe a problem or ask a question...").fill("Can I get a dog?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Model: shall I pass it on?")).toBeVisible();
+  await page.getByRole("button", { name: "Ask my manager" }).click();
+  await expect(page.getByText("is with your manager. They will answer here.", { exact: false })).toBeVisible();
+
+  await page.goto("/demo");
+  await page.getByTestId("role-tenant").click();
+  await page.getByLabel("Describe a problem or ask a question...").fill("My radiators are cold, are you overloaded?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Tap the room on your floor plan")).toBeVisible();
+  await page.getByLabel("Message the AI agent...").fill("the bedroom, overloaded again");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Is the whole home cold, or just part of it?")).toBeVisible();
+  await page.goto("/demo");
+  await page.getByTestId("role-manager").click();
+  await expect(page.getByText("The AI model doesn't answer.", { exact: false })).toBeVisible();
+});

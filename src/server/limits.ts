@@ -36,6 +36,7 @@ const WINDOW = 10 * 60_000;
 const visitors = new Map<string, number[]>();
 let day = "";
 let today = 0;
+let told = "";
 
 export function mayUseModel(visitor: string, now = Date.now()): boolean {
   const date = new Date(now).toISOString().slice(0, 10);
@@ -44,7 +45,11 @@ export function mayUseModel(visitor: string, now = Date.now()): boolean {
     today = 0;
     visitors.clear();
   }
-  if (today >= number("AI_DAILY_LIMIT", 300)) return false;
+  if (today >= number("AI_DAILY_LIMIT", 300)) {
+    if (told !== date) console.warn(`AI model: daily limit reached (AI_DAILY_LIMIT), ${date}`);
+    told = date;
+    return false;
+  }
   const recent = (visitors.get(visitor) ?? []).filter((t) => now - t < WINDOW);
   if (recent.length >= number("AI_VISITOR_LIMIT", 20)) return false;
   visitors.set(visitor, [...recent, now]);

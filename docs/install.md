@@ -132,7 +132,8 @@ Without a key, a scripted agent answers. Set `ANTHROPIC_API_KEY` to use a langua
 
 - The default is `claude-opus-5-6`. Set `AI_MODEL=claude-haiku-5-5` for a much lower price.
 - Set a spending limit at the provider. The limits in this app (`AI_DAILY_LIMIT`, `AI_VISITOR_LIMIT`) are kept in memory: they count per server and reset on a restart.
-- Chat messages, photos, the renter's first name, address, home details and invoices go to the provider. Check its data retention terms first.
+- Chat messages, photos, the renter's first name, address, home details and invoices go to the provider. Check its data retention terms first. Claude Opus 5.6 needs an account that lets Anthropic keep data for 30 days. Without that, every request fails and the scripted agent answers; use `AI_MODEL=claude-opus-5-5` instead.
+- The server log has one line per answer with the tokens and time, never the text. When the last two answers came without the model, managers see a notice on their overview.
 - `npm run eval` runs the test messages in `evals/cases.ts` against the real model. It costs up to one request per message.
 
 To use another provider, replace the function `ask` in `src/server/model-agent.ts`.

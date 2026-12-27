@@ -9,6 +9,7 @@ const id = z.string().max(40);
 const text: z.ZodType<Text> = z.lazy(() =>
   z.union([z.string().max(2000), z.object({ k: z.custom<Key>((k) => typeof k === "string" && isKey(k)), p: z.record(z.string().max(20), z.union([text, z.number()])).optional() })]),
 );
+const IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 const trade = z.enum(["plumbing", "heating", "electrical", "locks", "general"]);
 const draft = z.union([
   z.object({
@@ -21,8 +22,10 @@ const draft = z.union([
 export const AgentInputSchema = z.object({
   text: z.string().trim().min(1).max(1000),
   choice: z.string().max(60).optional(),
-  photo: z.string().max(MAX_PHOTO).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/).optional(),
+  photo: z.string().max(MAX_PHOTO).regex(IMAGE).optional(),
+  earlierPhoto: z.string().max(MAX_PHOTO).regex(IMAGE).optional(),
   ticket: z.object({
+    title: text.optional(), trade: trade.optional(), urgency: z.enum(["emergency", "urgent", "routine"]).optional(), slotId: id.optional(), visitOn: z.string().max(10).optional(),
     id, status: z.enum(["intake", "awaiting_approval", "offered", "accepted", "awaiting_tenant", "closed"]), draft: draft.nullable(), description: text.optional(), invoiceId: id.optional(),
     messages: z.array(z.object({ id: z.number(), at: z.string().max(40), from: z.enum(["tenant", "agent", "manager"]), text })).max(60),
   }),

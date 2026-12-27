@@ -1,7 +1,7 @@
 import { viewFor } from "@/core/access";
-import { scriptedAgent, type AgentInput, type AgentTurn } from "@/core/agent";
+import { scriptedAgent, type AgentInput, type AgentTurn, type HomeAgent } from "@/core/agent";
 import { invoicesOf } from "@/core/rent";
-import { detectHazard } from "@/core/safety";
+import { detectHazardIn } from "@/core/safety";
 import { initialState, STATE_VERSION } from "@/core/seed";
 import type { Actor, Command, State } from "@/core/types";
 import { apply } from "@/core/workflow";
@@ -81,7 +81,7 @@ export const demoStorage = {
   key: STORE,
 };
 
-async function askModel(input: AgentInput): Promise<AgentTurn | null> {
+async function askModel(input: AgentInput): Promise<HomeAgent> {
   try {
     const res = await fetch("/api/agent", {
       method: "POST",
@@ -89,24 +89,28 @@ async function askModel(input: AgentInput): Promise<AgentTurn | null> {
       body: JSON.stringify(input),
       signal: AbortSignal.timeout(25_000),
     });
-    return res.ok ? ((await res.json()) as AgentTurn) : null;
+    if (!res.ok) return { ...scriptedAgent, by: res.status === 429 ? "limit" : "failed" };
+    const turn = (await res.json()) as AgentTurn;
+    return { by: "model", respond: () => turn };
   } catch {
-    return null;
+    return { ...scriptedAgent, by: "failed" };
   }
 }
 
 /** Runs a command in the browser. Safety rules come first and never wait for a model. */
 export async function runDemo(read: () => State, actor: Actor, command: Command, live: boolean): Promise<State> {
-  let turn: AgentTurn | null = null;
+  let agent: HomeAgent = scriptedAgent;
   const talking = command.type === "ticket.start" || command.type === "ticket.say";
-  if (live && talking && command.choice !== "reply.solved" && !detectHazard(command.text)) {
+  if (live && talking && command.choice !== "reply.solved" && command.choice !== "reply.toManager") {
     const state = read();
     const ticket = command.type === "ticket.say" ? state.tickets.find((t) => t.id === command.ticketId) : undefined;
     const resident = state.residents.find((r) => r.id === actor.id);
     const home = state.homes.find((h) => h.id === resident?.homeId);
-    if (resident && home && !ticket?.human)
-      turn = await askModel({
-        text: command.text,
+    const text = command.text.trim() || (command.photo ? "📷" : "");
+    if (resident && home && text && !ticket?.human && !detectHazardIn(ticket?.messages ?? [], text, new Date().toISOString()))
+      agent = await askModel({
+        text,
+        earlierPhoto: command.photo ? undefined : ticket?.messages.findLast((m) => m.photo)?.photo,
         choice: command.choice,
         photo: command.photo,
         ticket: ticket ? { ...ticket, messages: ticket.messages.slice(-20).map((m) => ({ ...m, photo: undefined })) } : { id: "", status: "intake", draft: null, invoiceId: command.type === "ticket.start" ? command.invoiceId : undefined, messages: [] },
@@ -116,7 +120,7 @@ export async function runDemo(read: () => State, actor: Actor, command: Command,
         invoices: invoicesOf(state, resident.id).slice(0, 24),
       });
   }
-  const next = apply(read(), command, { actor, now: new Date().toISOString(), agent: turn ? { respond: () => turn } : scriptedAgent });
+  const next = apply(read(), command, { actor, now: new Date().toISOString(), agent });
   demoStorage.save(next);
   return next;
 }

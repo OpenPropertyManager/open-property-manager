@@ -18,6 +18,13 @@ export function nextDue(due: string, repeat: Exclude<Repeat, "none">, today: str
 }
 
 /** Is someone living here, or about to? */
+/** Why renters no longer get answers from the AI model: the last two answers of the past day came without it. */
+export function modelTrouble(state: Pick<State, "tickets">, now: string): "failed" | "limit" | null {
+  const since = new Date(Date.parse(now) - 864e5).toISOString();
+  const [last, before] = state.tickets.flatMap((t) => t.messages.filter((m) => m.by && m.at >= since)).sort((a, b) => b.id - a.id);
+  return last?.by && before && last.by !== "model" && before.by !== "model" ? last.by : null;
+}
+
 export const isLet = (state: Pick<State, "leases" | "residents">, homeId: string, today: string) =>
   state.leases.some((l) => l.homeId === homeId && leaseStatus(l, today) === "active") || state.residents.some((r) => r.homeId === homeId && r.status !== "moved_out");
 

@@ -2,6 +2,18 @@
 
 This project follows [semantic versioning](https://semver.org). Before 1.0, a minor version may contain breaking changes.
 
+## Unreleased
+
+**The agent, with an AI model switched on**
+- Passes a question to your manager with a button that really does it
+- Knows the status and planned visit of a request that was sent, and no longer asks to send something that can't be sent
+- Sees a photo without text, and the last photo from earlier in the chat
+- When the built-in agent takes over halfway, it keeps what was collected and asks how bad it is, instead of taking any message for the answer
+- Managers see a notice when the model stops answering, and the server log shows the tokens and time of each answer
+
+**Safety**
+- Recognises a danger told in two or three messages, such as "a strange smell" and then "like gas"
+
 ## 0.6.1
 
 - The built-in agent understands more everyday reports: lights, no electricity, water pressure, a doorbell, a chirping smoke alarm, appliances and mice
