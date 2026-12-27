@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { explainInvoice, type AgentInput, type AgentTurn } from "@/core/agent";
+import { explainInvoice, SOMEWHERE_ELSE, type AgentInput, type AgentTurn } from "@/core/agent";
 import { HAZARDS } from "@/core/safety";
 import { addressOf, invoiceTotal } from "@/core/text";
 import type { DisputeDraft, Lang, RepairDraft } from "@/core/types";
@@ -120,14 +120,16 @@ export function toTurn(a: Answer, input: AgentInput): AgentTurn {
   if (a.action === "repair" && a.repair) {
     const r = a.repair;
     const room = home.rooms.find((x) => x.id === r.room_id);
+    // The renter said it is not in one of the rooms.
+    const elsewhere = !room && (input.choice === SOMEWHERE_ELSE || (ticket.draft?.kind === "repair" && ticket.draft.elsewhere));
     const draft: RepairDraft = {
       kind: "repair", topic: r.trade, trade: r.trade, urgency: r.urgency,
       title: clip(r.title, 60) || { k: "ticket.newTitle" }, description: clip(r.description, 600) || clip(input.text, 600), why: clip(r.why, 200),
       needsGasCertificate: r.gas_appliance || r.trade === "heating",
-      roomId: room?.id, severityAsked: true, ready: r.ready && Boolean(room),
+      roomId: room?.id, ...(elsewhere && { elsewhere }), severityAsked: true, ready: r.ready && Boolean(room || elsewhere),
     };
     // Without a known room the app asks for it, whatever the model said.
-    if (r.ready && !room) return { text: { k: "agent.askRoom" }, quickReplies: home.rooms.map((x) => x.name), draft, hazard };
+    if (r.ready && !room && !elsewhere) return { text: { k: "agent.askRoom" }, quickReplies: [...home.rooms.map((x) => x.name), { k: SOMEWHERE_ELSE }], draft, hazard };
     return { text, quickReplies: draft.ready ? [] : quickReplies.length || room ? quickReplies : home.rooms.map((x) => x.name), draft, hazard };
   }
   if (a.action === "dispute" && a.dispute && invoice?.status === "open") {

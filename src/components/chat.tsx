@@ -14,7 +14,7 @@ import { FloorPlan } from "@/components/floor-plan";
 import { MessageBubble } from "@/components/message-bubble";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { STARTERS } from "@/core/agent";
+import { SOMEWHERE_ELSE, STARTERS } from "@/core/agent";
 import { roomOf } from "@/core/text";
 import type { QuickReply, Said, Ticket } from "@/core/types";
 import { PATHS } from "@/lib/paths";
@@ -105,7 +105,7 @@ export function Chat({ ticketId }: { ticketId?: string }) {
 
   const home = state.homes[0];
   const draft = ticket?.draft;
-  const pickRoom = !busy && draft?.kind === "repair" && !draft.roomId && home;
+  const pickRoom = !busy && draft?.kind === "repair" && !draft.roomId && !draft.elsewhere && home;
   const quick = ticket ? (pickRoom ? [] : ticket.quickReplies) : STARTERS;
   const nameOf = (from: string) => (from === "tenant" ? (state.residents[0]?.name ?? "") : from === "manager" ? state.settings.orgName : t("role.agent"));
 
@@ -135,6 +135,7 @@ export function Chat({ ticketId }: { ticketId?: string }) {
           <div className="max-w-md rounded-xl border bg-card p-3">
             <p className="mb-2 text-sm font-medium">{t("chat.pickRoom")}</p>
             <FloorPlan home={home} showAssets={false} onPick={(id) => { const r = home.rooms.find((x) => x.id === id)!; void reply(r.name); }} />
+            <Button variant="outline" size="sm" className="mt-3 max-lg:h-10" onClick={() => void reply({ k: SOMEWHERE_ELSE })}>{t("room.elsewhere")}</Button>
           </div>
         )}
         {ticket && ticket.status !== "intake" && !sending && <div className="max-w-md rounded-xl border bg-card p-3"><TicketFiles ticket={ticket} plain /></div>}

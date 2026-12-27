@@ -211,6 +211,8 @@ export type RepairDraft = {
   why: Text;
   needsGasCertificate: boolean;
   roomId?: string;
+  /** Not in one of the rooms: the stairs, a balcony, the whole home. */
+  elsewhere?: boolean;
   severityAsked?: boolean;
   ready: boolean;
 };

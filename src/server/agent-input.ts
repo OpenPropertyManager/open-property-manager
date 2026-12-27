@@ -13,7 +13,7 @@ const trade = z.enum(["plumbing", "heating", "electrical", "locks", "general"]);
 const draft = z.union([
   z.object({
     kind: z.literal("repair"), topic: z.string().max(40), title: text, description: z.string().max(2500), trade, urgency: z.enum(["emergency", "urgent", "routine"]),
-    why: text, needsGasCertificate: z.boolean(), roomId: id.optional(), severityAsked: z.boolean().optional(), ready: z.boolean(),
+    why: text, needsGasCertificate: z.boolean(), roomId: id.optional(), elsewhere: z.boolean().optional(), severityAsked: z.boolean().optional(), ready: z.boolean(),
   }),
   z.object({ kind: z.literal("dispute"), invoiceId: id, reason: z.string().max(500), ready: z.boolean() }),
 ]);
@@ -23,7 +23,7 @@ export const AgentInputSchema = z.object({
   choice: z.string().max(60).optional(),
   photo: z.string().max(MAX_PHOTO).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/).optional(),
   ticket: z.object({
-    id, status: z.enum(["intake", "awaiting_approval", "offered", "accepted", "awaiting_tenant", "closed"]), draft: draft.nullable(), invoiceId: id.optional(),
+    id, status: z.enum(["intake", "awaiting_approval", "offered", "accepted", "awaiting_tenant", "closed"]), draft: draft.nullable(), description: text.optional(), invoiceId: id.optional(),
     messages: z.array(z.object({ id: z.number(), at: z.string().max(40), from: z.enum(["tenant", "agent", "manager"]), text })).max(60),
   }),
   home: z.object({

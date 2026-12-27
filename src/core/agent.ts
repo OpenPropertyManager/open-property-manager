@@ -14,7 +14,7 @@ export type AgentInput = {
   /** Catalog key when the tenant tapped a suggested reply instead of typing. */
   choice?: string;
   photo?: string;
-  ticket: Pick<Ticket, "id" | "status" | "draft" | "invoiceId" | "messages">;
+  ticket: Pick<Ticket, "id" | "status" | "draft" | "invoiceId" | "messages"> & Partial<Pick<Ticket, "description">>;
   home: Home;
   resident: Resident;
   entries: Entry[];
@@ -40,16 +40,20 @@ export interface HomeAgent {
 
 type TopicId = "leak" | "drain" | "heating" | "power" | "lock" | "general";
 const TOPICS: { id: TopicId; match: RegExp; trade: Trade; gas: boolean }[] = [
-  { id: "leak", trade: "plumbing", gas: false, match: /\bleak|water.{0,30}(ceiling|plafond)|(ceiling|plafond).{0,30}water|\bdrip|\blek|druppel|water stain/ },
-  { id: "drain", trade: "plumbing", gas: false, match: /\bdrain|clog|\bblock(ed|age)|verstop|toilet|\bwc\b|afvoer/ },
-  { id: "heating", trade: "heating", gas: true, match: /radiator|heating|boiler|hot water|verwarming|\bketel|\bcv\b|warm water|\bcold (house|home|flat|apartment)/ },
+  { id: "leak", trade: "plumbing", gas: false, match: /\bleak|water.{0,30}(ceiling|plafond)|(ceiling|plafond).{0,30}water|\bdrip|\blek|druppel|water stain|puddle|plasje|\bdamp\b|\b(natte|vochtige) plek|vochtplek|plas water|\bwater\b.{0,8}\b(on|in|under|op|onder)\b.{0,6}(floor|basement|cellar|vloer|grond|kelder)/ },
+  { id: "drain", trade: "plumbing", gas: false, match: /\bdrain|clog|\bblock(ed|age)|verstop|toilet|\bwc\b|afvoer|riool|sewage|sewer|backing up|(loopt|spoelt) niet (door|weg)/ },
+  { id: "heating", trade: "heating", gas: true, match: /radiator|heating|boiler|hot water|verwarming|\bketel|\bcv\b|warm water|\bcold (house|home|flat|apartment)|thermosta|\bno heat\b|\b(is|it'?s) (\w+ )?freezing\b|\bcold (in here|inside)|\bin de kou\b|koud (in|binnen)\b|(house|home|flat|apartment|huis|woning|kamer) is (\w+ )?(cold|koud|ijskoud)|\b(shower|water|tap|douche|kraan)\b.{0,25}\b(cold|koud|lauw|lukewarm)\b|water.{0,20}(not|n'?t|niet) .{0,8}warm/ },
   // After heating, so that a boiler without pressure stays a heating problem.
-  { id: "drain", trade: "plumbing", gas: false, match: /pressure|waterdruk|geen druk|\bno water\b|geen water\b/ },
-  { id: "power", trade: "electrical", gas: false, match: /\bpower\b|socket|outlet|lights? (is|are|does|do|won|not|flicker)|flicker|\bstroom(storing|uitval)?\b|stopcontact|\blamp|electricity|elektriciteit|\blights?\b.{0,30}(work|broken|out\b)|\blicht\b.{0,30}(doet|werkt|kapot|stuk|flikker)|(smoke|fire) (alarm|detector)|rookmelder|doorbell|deurbel|\bbel (doet|werkt|is)\b/ },
-  { id: "lock", trade: "locks", gas: false, match: /\block|\bkey|\bdoor|\bslot|sleutel|\bdeur/ },
-  { id: "general", trade: "general", gas: false, match: /broken|crack|\bmou?ld|schimmel|window|\braam|\btile|\btegel|cupboard|handle|kapot|\bstuk\b|repair|\bfix\b|(doesn'?t|does not|won'?t|will not|not) (work|start|close|open)|(doet|doen) het niet|werkt niet|\b(mice|mouse|rats?|cockroach(es)?|muis|muizen|ratten|kakkerlak(ken)?|ongedierte)\b/ },
+  { id: "drain", trade: "plumbing", gas: false, match: /pressure|waterdruk|geen druk|\bno water\b|geen water\b|\btaps?\b|shower ?head|douchekop|faucet|\bkraan|\bbath(tub)?\b|\bsink\b|wasbak|wastafel|gootsteen|stortbak|cistern/ },
+  { id: "power", trade: "electrical", gas: false, match: /\bpower\b|socket|outlet|lights? (is|are|does|do|won|not|flicker)|flicker|\bstroom(storing|uitval)?\b|stopcontact|\blamp|electricity|elektriciteit|\blights?\b.{0,30}(work|broken|out\b)|\blicht\b.{0,30}(doet|werkt|kapot|stuk|flikker)|(smoke|fire) (alarm|detector)|rookmelder|doorbell|deurbel|\bbell\b.{0,15}(ring|work|broken)|intercom|\bfuses?\b|zekering|\bstoppen\b|aardlek|light ?switch|lichtknop|schakelaar|\bbel (doet|werkt|is)\b/ },
+  { id: "lock", trade: "locks", gas: false, match: /\block|\bkey|\bdoors?\b(?! (het|de|een|mijn)\b)|\bslot|sleutel|\bdeur|buitengesloten|\bsta buiten\b|can'?t get (in|into|inside)\b|(kan|kom).{0,20}niet in\b|mailbox|brievenbus/ },
+  { id: "general", trade: "general", gas: false, match: /broken|crack|\bmou?ld|schimmel|window|\bram(en)?\b|\braam|\btocht|draught|drafty|\bfence|schutting|herrie|\btile|\btegel|cupboard|handle|kapot|\bstuk\b|repair|\bfix\b|(doesn'?t|does not|won'?t|will not|not) (work|start|close|open)|(doet|doen) het niet|werkt niet|\b(mice|mouse|rats?|cockroach(es)?|muis|muizen|ratten|kakkerlak(ken)?|ongedierte|wasps?|wespen\w*|ants|mieren|bed ?bugs?|bedwants(en)?|houtworm|silverfish|zilvervis\w*|insects?|insecten|bees|bijen|pigeons?|duiven)\b|\bholes? in|\bgat in|(fell|falling|come|came) off|gevallen|\bstuck\b|\bklemt\b|\bfloor|vloer|peeling|bladdert|stopped working|\bis dead\b|\bdamp|\bvocht|stairs|\btrap\b|\bbarst|shutters?|rolluik|\b(horrible|strange|weird|loud|raar|vreemd|hard) (sound|noise|geluid)|(gaat|gaan) niet (meer )?(open|dicht|aan|uit|omhoog|omlaag)|\bloose\b|\blos\b|railing|leuning|\blift\b|elevator|damaged|beschadigd|\bscheur|\bstink|\bstank\b|smells/ },
 ];
 
+/** Questions only a person can answer. The agent says so and offers to pass them on. */
+const OFFICE = /\b(dogs?|cats?|pets?|huisdier\w*|hond|kat|sublet\w*|onderhu\w*|roommate|huisgeno\w*|(can|may|to) (i |we )?paint|schilderen|verven|drill\w*|boren|park|parking|parkeren|parkeer\w*|garbage|trash|rubbish|vuilnis|afval|complain\w*|klacht|human|real person|medewerker|colleague|neighbou?rs?|buren|buurman|buurvrouw|noise|noisy|loud|\w*overlast|landlord|verhuurder|manager|beheerder)\b|\b(talk|speak) (to|with)\b|\bspreken\b|call me|\bbel (mij|me)\b|(copy|kopie) (of|van)|on the lease|huurcontract/;
+/** About money, but not about what is on an invoice. */
+const MONEY = /already paid|(al|heb) betaald|pay (it )?later|later betalen|termijnen|instal?ments?|payment plan|betalingsregeling|(can'?t|cannot|can not|unable to) (pay|afford)|kan.{0,40}niet.{0,10}betalen|deposit|\bborg\b|waarborg|refund|geld terug|afrekening|service charges?/;
 const INVOICE = /invoice|\brent\b|\bbill\b|payment|service cost|factuur|\bhuur\b|servicekosten|betaling/;
 const SEND_SOMEONE = /send someone|stuur iemand|didn'?t help|hielp niet/;
 const WORSE = /worse|getting bad|urgent|more water|erger|dringend|spoed/;
@@ -62,7 +66,7 @@ const plain = (t: Text) => (typeof t === "string" ? t : t.k);
 
 const ROOM_WORDS: Record<string, RegExp> = {
   "room.kitchen": /kitchen|keuken/,
-  "room.bathroom": /bathroom|badkamer|shower|douche/,
+  "room.bathroom": /bathroom|badkamer|shower|douche|toilet|\bwc\b/,
   "room.living": /living|woonkamer/,
   "room.bedroom": /bedroom|slaapkamer/,
   "room.hallway": /hall|\bgang\b|\bhal\b/,
@@ -72,11 +76,15 @@ export function findRoom(text: string, home: Home) {
   return home.rooms.find((r) => ROOM_WORDS[plain(r.name)]?.test(t) || t.includes(fold(plain(r.name))));
 }
 
-const roomReplies = (home: Home): QuickReply[] => home.rooms.map((r) => r.name);
+/** Not everything is broken in one room. */
+const ELSEWHERE = /balcon|balkon|garden|\btuin|stair|\btrap(pen|penhuis)?\b|attic|zolder|basement|cellar|kelder|garage|storage|berging|roof|\bdak\b|outside|\bbuiten\b|whole (house|home|flat|apartment)|hele (huis|woning)|everywhere|\boveral\b|every room|all rooms|elke kamer|alle kamers|\blift\b|elevator|front door|voordeur|mailbox|brievenbus/;
+export const SOMEWHERE_ELSE = "room.elsewhere";
+
+const roomReplies = (home: Home): QuickReply[] => [...home.rooms.map((r) => r.name), { k: SOMEWHERE_ELSE }];
 
 function nextQuestion(draft: RepairDraft, home: Home): AgentTurn {
   const topic = draft.topic as TopicId;
-  if (!draft.roomId) return { text: { k: "agent.askRoom" }, quickReplies: roomReplies(home), draft };
+  if (!draft.roomId && !draft.elsewhere) return { text: { k: "agent.askRoom" }, quickReplies: roomReplies(home), draft };
   if (!draft.severityAsked)
     return { text: { k: `topic.${topic}.ask` }, quickReplies: [{ k: `topic.${topic}.bad` }, { k: `topic.${topic}.fine` }], draft: { ...draft, severityAsked: true } };
   return { text: { k: draft.urgency === "urgent" ? "agent.readyUrgent" : "agent.ready" }, quickReplies: [], draft: { ...draft, ready: true } };
@@ -103,11 +111,15 @@ export function explainInvoice(invoice: Invoice, invoices: Invoice[], residentId
 /** Amounts and dates are marked, and formatted in the reader's language when shown. */
 export const money = (cents: number) => `#eur:${cents}`;
 
-const greeting = /^(hi|hello|hey|hallo|hoi|goedemorgen|goedemiddag)\b.{0,12}$/;
+const greeting = /^(hi|hello|hey|hallo|hoi|good (morning|afternoon|evening)|goedemorgen|goedemiddag|goedenavond)\b.{0,12}$/;
+const thanks = /^(thanks|thank you|thx|dank (je|u)|dankjewel|dankuwel|bedankt|ok|oke|okay|bye|goodbye|doei|tot ziens|great|super|top|perfect)\b.{0,20}$/;
+const bare = (text: string) => fold(text).trim().replace(/[!.?]+$/, "");
+/** Hello and thank you say nothing about what someone needs. */
+export const isSmallTalk = (text: Text) => typeof text === "string" && (greeting.test(bare(text)) || thanks.test(bare(text)));
 
 export const scriptedAgent: HomeAgent = {
   respond({ text, choice, ticket, home, resident, entries, invoices }): AgentTurn {
-    const t = fold(text);
+    const t = fold(text).replace(/[\u2018\u2019]/g, "'");
     const { draft } = ticket;
 
     // The request is already with the manager: pass messages on, watch for escalation.
@@ -119,10 +131,14 @@ export const scriptedAgent: HomeAgent = {
 
     if (draft?.kind === "repair" && !draft.ready) {
       const next: RepairDraft = { ...draft };
-      if (!next.roomId) {
+      if (!next.roomId && !next.elsewhere) {
         const room = home.rooms.find((r) => plain(r.name) === choice) ?? findRoom(text, home);
-        if (!room) return { text: { k: "agent.askRoomAgain" }, quickReplies: roomReplies(home), draft };
-        next.roomId = room.id;
+        const last = ticket.messages.at(-1)?.text;
+        // Asked twice is enough: what they said goes along, and a person reads it.
+        const enough = choice === SOMEWHERE_ELSE || ELSEWHERE.test(t) || (typeof last === "object" && last.k === "agent.askRoomAgain");
+        if (!room && !enough) return { text: { k: "agent.askRoomAgain" }, quickReplies: roomReplies(home), draft };
+        if (room) next.roomId = room.id;
+        else Object.assign(next, { elsewhere: true, ...(choice !== SOMEWHERE_ELSE && { description: `${next.description}. ${sentence(text)}` }) });
       } else if (next.severityAsked) {
         // An unclear answer counts as serious: a manager can always lower it.
         const fine = choice === `topic.${next.topic}.fine`;
@@ -138,36 +154,44 @@ export const scriptedAgent: HomeAgent = {
       return { text: { k: "agent.askDispute" }, quickReplies: [], draft: { kind: "dispute", invoiceId: invoice.id, reason: "", ready: false }, invoiceId: invoice.id };
     if (invoice) return explainInvoice(invoice, invoices, resident.id);
 
-    if (greeting.test(t.replace(/[!.?]+$/, ""))) return { text: { k: "agent.hello", p: { name: resident.name.split(" ")[0] } }, quickReplies: STARTERS, draft: null };
+    if (thanks.test(bare(text))) return { text: { k: "agent.welcome" }, quickReplies: [{ k: "reply.solved" }, { k: "reply.broken" }, { k: "reply.invoice" }], draft: null };
+    if (greeting.test(bare(text))) return { text: { k: "agent.hello", p: { name: resident.name.split(" ")[0] } }, quickReplies: STARTERS, draft: null };
 
+    const wantsPerson = choice === "reply.sendSomeone" || SEND_SOMEONE.test(t);
+    // What the office wrote about its own homes comes before anything general.
+    const entry = wantsPerson ? undefined : entries.find((e) => e.keywords.some((w) => w && t.includes(fold(w))));
+    if (entry) return { text: entry.answer, quickReplies: [{ k: "reply.solved" }, { k: "reply.sendSomeone" }], draft: null };
+
+    const forOffice: AgentTurn = { text: { k: "agent.forOffice" }, quickReplies: [{ k: "reply.toManager" }, { k: "reply.broken" }], draft: null };
+    const topic = TOPICS.find((x) => x.match.test(t)) ?? (wantsPerson ? TOPICS.at(-1)! : undefined);
+    if (MONEY.test(t) && !topic) return forOffice;
     if (INVOICE.test(t)) {
       const mine = invoices.filter((i) => i.residentId === resident.id).sort((a, b) => b.month.localeCompare(a.month));
       if (mine[0]) return explainInvoice(mine[0], invoices, resident.id);
     }
 
-    const wantsPerson = choice === "reply.sendSomeone" || SEND_SOMEONE.test(t);
-    const entry = wantsPerson ? undefined : entries.find((e) => e.keywords.some((w) => w && t.includes(fold(w))));
-    if (entry) return { text: entry.answer, quickReplies: [{ k: "reply.solved" }, { k: "reply.sendSomeone" }], draft: null };
-
-    const topic = TOPICS.find((x) => x.match.test(t)) ?? (wantsPerson ? TOPICS.at(-1)! : undefined);
+    if (!wantsPerson && OFFICE.test(t) && (!topic || (topic.id === "general" && !/broken|kapot|\bstuk\b|machine|fridge|koelkast|washer|dryer|droger|\bfan\b/.test(t)))) return forOffice;
     if (topic)
       return nextQuestion(
         {
           kind: "repair",
           topic: topic.id,
           title: { k: `topic.${topic.id}` },
-          description: sentence(text).replace(/[.!?]+$/, ""),
+          // After "Something is broken", what they typed before it says what.
+          description: sentence((choice === "reply.broken" && typeof ticket.description === "string" && !isSmallTalk(ticket.description) && ticket.description) || text).replace(/[.!?]+$/, ""),
           trade: topic.trade,
           urgency: "routine",
           why: { k: "whyUrgency.unknown" },
           needsGasCertificate: topic.gas,
           roomId: findRoom(text, home)?.id,
+          ...(!findRoom(text, home) && ELSEWHERE.test(t) && { elsewhere: true }),
           ready: false,
         },
         home,
       );
 
-    return { text: { k: "agent.unsure" }, quickReplies: [{ k: "reply.toManager" }, { k: "reply.broken" }, { k: "reply.invoice" }], draft: null };
+    // No list of words knows every danger, so whoever is not understood can always raise the alarm.
+    return { text: { k: "agent.unsure" }, quickReplies: [{ k: "reply.toManager" }, { k: "reply.broken" }, { k: "reply.danger" }, { k: "reply.invoice" }], draft: null };
   },
 };
 
