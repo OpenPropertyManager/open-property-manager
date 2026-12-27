@@ -1,7 +1,7 @@
 // Stand-in for the AI provider in tests. It answers a few fixed sentences and fails on purpose for others.
 import { createServer } from "node:http";
 
-const blank = { suggestions: [], invoice_id: null, repair: null, dispute: null, worse: false, danger: "none" };
+const blank = { suggestions: [], invoice_id: null, question: null, repair: null, dispute: null, worse: false, danger: "none" };
 const repair = (ready) => ({
   ...blank, action: "repair",
   reply: ready ? "Model: I have enough. Check the request and send it." : "Model: How bad is it?",
@@ -11,6 +11,7 @@ const repair = (ready) => ({
 
 export function answer(text) {
   if (/odd smell/.test(text)) return { ...blank, action: "answer", reply: "Model: careful", danger: "gas" };
+  if (/dog/.test(text)) return { ...blank, action: "pass_to_manager", reply: "Model: shall I pass it on?", question: "Can I keep a dog?" };
   if (/shower/.test(text)) return repair(false);
   if (/little/.test(text)) return repair(true);
   if (/invoice/.test(text)) return { ...blank, action: "explain_invoice", reply: "Model: here is your invoice.", invoice_id: "F-2001" };

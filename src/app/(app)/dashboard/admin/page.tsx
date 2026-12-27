@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Circle, CircleCheck, Clock, HandCoins, House, MailWarning, Wrench } from "lucide-react";
+import { BotOff, ChevronRight, Circle, CircleCheck, Clock, HandCoins, House, MailWarning, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useApp } from "@/client/app";
 import { attention } from "@/client/attention";
@@ -10,7 +10,7 @@ import { QuickActions } from "@/components/create";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { overview, rentByMonth } from "@/core/overview";
+import { modelTrouble, overview, rentByMonth } from "@/core/overview";
 import { addressOf, phaseOf } from "@/core/text";
 import { DEFAULT_ZONE } from "@/core/time";
 import type { Key } from "@/i18n/catalog";
@@ -19,6 +19,7 @@ import { adminTicketPath, PATHS } from "@/lib/paths";
 export default function OverviewPage() {
   const { t, say, ago, state, actor, money, month, today, session } = useApp();
   const o = overview(state, today, new Date().toISOString());
+  const trouble = session?.model ? modelTrouble(state, new Date().toISOString()) : null;
   const admin = PATHS.admin;
   const list = attention(state, actor, today);
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: state.settings.timeZone ?? DEFAULT_ZONE }).format(new Date()));
@@ -30,6 +31,7 @@ export default function OverviewPage() {
     <div className="flex flex-col gap-6 max-md:gap-4">
       <div className="max-md:-order-2"><PageHeader title={t(hour < 12 ? "hi.morning" : hour < 18 ? "hi.afternoon" : "hi.evening", { name: state.settings.orgName })} subtitle={t("over.subtitle")} /></div>
       {session?.mode === "live" && session.stuck > 0 && <p role="alert" className="flex items-start gap-3 rounded-xl border-2 border-destructive p-4 max-md:-order-1"><MailWarning className="mt-0.5 size-5 shrink-0 text-destructive" />{t("mail.stuck", { n: session.stuck })}</p>}
+      {trouble && <p role="status" className="flex items-start gap-3 rounded-xl border-2 border-yellow-500 p-4 max-md:-order-1"><BotOff aria-hidden className="mt-0.5 size-5 shrink-0" />{t(`model.${trouble}`)}</p>}
       {steps.some(([, done]) => !done) && (
         <Card className="gap-3 py-5 max-md:-order-1">
           <CardHeader><CardTitle>{t("first.title")}</CardTitle></CardHeader>

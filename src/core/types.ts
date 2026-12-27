@@ -195,7 +195,11 @@ export type Message = {
   tone?: "danger" | "update";
   steps?: Text[];
   photo?: string;
+  /** Only when an AI model is switched on: who wrote this answer. */
+  by?: AnsweredBy;
 };
+/** `failed` and `limit` mean that the scripted agent stood in for the model, and why. */
+export type AnsweredBy = "model" | "failed" | "limit";
 
 /** `value` is what the tenant is taken to have said; the label is its translation. */
 export type QuickReply = Msg | string;

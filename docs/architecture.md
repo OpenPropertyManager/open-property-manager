@@ -43,7 +43,7 @@ The demo runs that function in the browser. With a database, the server runs the
 3. Code checks the proposal: the room and invoice must exist, and amounts and cost ranges come from the data.
 4. The renter confirms the request. A manager approves it and chooses the contractor.
 
-If the model is slow, fails, refuses or is over its limit, the scripted agent answers.
+If the model is slow, fails, refuses or is over its limit, the scripted agent answers. It keeps what the model collected and asks for the rest. Each answer records who gave it, so managers see a notice when the model stops.
 
 ## Contractor matching
 

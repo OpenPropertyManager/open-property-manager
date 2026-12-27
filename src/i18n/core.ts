@@ -45,6 +45,8 @@ export const core = {
   "agent.sent": ["Request {id} is with your manager. I'll message you here when something changes.", "Melding {id} ligt bij je beheerder. Ik laat het je hier weten als er iets verandert."],
   "agent.added": ["I've added this to {id}. Your manager can read it there.", "Ik heb dit toegevoegd aan {id}. Je beheerder kan het daar lezen."],
   "agent.addedWorse": ["I've added this to {id} and marked it urgent for your manager. In danger? Call 112.", "Ik heb dit toegevoegd aan {id} en het als dringend gemarkeerd. Gevaar? Bel 112."],
+  "agent.addedNew": ["I've added this to {id}, so your manager reads it. Is it a different problem? Then start a new chat for it, so the right person comes.", "Ik heb dit toegevoegd aan {id}, dus je beheerder leest het. Is het een ander probleem? Start daar dan een nieuwe chat voor, zodat de juiste persoon komt."],
+  "agent.askSeverityAgain": ["Your manager can answer that once you've sent the request. First: how bad is it?", "Dat kan je beheerder beantwoorden als je de melding hebt verstuurd. Eerst nog: hoe erg is het?"],
   "agent.danger": ["{message} I've flagged {id} for your manager, but don't wait for a reply.", "{message} Ik heb {id} gemeld bij je beheerder, maar wacht niet op antwoord."],
   "agent.answered": ["Glad that helped. Start a new chat whenever you need me.", "Fijn dat het gelukt is. Start gerust een nieuwe chat als je me nodig hebt."],
   "agent.closed": ["Great, {id} is closed. Thanks for confirming.", "Mooi, {id} is afgerond. Bedankt voor je bevestiging."],

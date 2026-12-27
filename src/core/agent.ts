@@ -1,6 +1,6 @@
 import { fold, invoiceTotal } from "./text";
 import type { HazardId } from "./safety";
-import type { Draft, Entry, Home, Invoice, QuickReply, RepairDraft, Resident, Text, Ticket, Trade } from "./types";
+import type { AnsweredBy, Draft, Entry, Home, Invoice, QuickReply, RepairDraft, Resident, Text, Ticket, Trade } from "./types";
 
 /**
  * The scripted agent is deterministic: no model, no key, no cost, same answer
@@ -14,7 +14,9 @@ export type AgentInput = {
   /** Catalog key when the tenant tapped a suggested reply instead of typing. */
   choice?: string;
   photo?: string;
-  ticket: Pick<Ticket, "id" | "status" | "draft" | "invoiceId" | "messages"> & Partial<Pick<Ticket, "description">>;
+  /** The last photo from earlier in this conversation, when this message has none. */
+  earlierPhoto?: string;
+  ticket: Pick<Ticket, "id" | "status" | "draft" | "invoiceId" | "messages"> & Partial<Pick<Ticket, "description" | "title" | "trade" | "urgency" | "slotId" | "visitOn">>;
   home: Home;
   resident: Resident;
   entries: Entry[];
@@ -32,9 +34,12 @@ export type AgentTurn = {
   worse?: boolean;
   /** Danger the fixed rules did not catch. An agent can add an alarm, never cancel one. */
   hazard?: HazardId;
+  /** What goes to the manager when the renter taps "Ask my manager". */
+  question?: string;
 };
 
 export interface HomeAgent {
+  by?: AnsweredBy;
   respond(input: AgentInput): AgentTurn;
 }
 
@@ -59,9 +64,12 @@ const SEND_SOMEONE = /send someone|stuur iemand|didn'?t help|hielp niet/;
 const WORSE = /worse|getting bad|urgent|more water|erger|dringend|spoed/;
 
 const ESTIMATE: Record<Trade, [number, number]> = { plumbing: [90, 180], heating: [95, 220], electrical: [85, 190], locks: [75, 170], general: [60, 150] };
+/** So the scripted agent can take over a request that a model started. */
+export const topicFor = (trade: Trade): string => TOPICS.find((x) => x.trade === trade)!.id;
 export const estimateFor = (trade: Trade) => ESTIMATE[trade];
 
 const sentence = (t: string) => t.trim().replace(/\s+/g, " ").slice(0, 400);
+const isQuestion = (t: string) => /\?\s*$/.test(t);
 const plain = (t: Text) => (typeof t === "string" ? t : t.k);
 
 const ROOM_WORDS: Record<string, RegExp> = {
@@ -82,11 +90,15 @@ export const SOMEWHERE_ELSE = "room.elsewhere";
 
 const roomReplies = (home: Home): QuickReply[] => [...home.rooms.map((r) => r.name), { k: SOMEWHERE_ELSE }];
 
-function nextQuestion(draft: RepairDraft, home: Home): AgentTurn {
+function severity(draft: RepairDraft): AgentTurn {
   const topic = draft.topic as TopicId;
+  return { text: { k: `topic.${topic}.ask` }, quickReplies: [{ k: `topic.${topic}.bad` }, { k: `topic.${topic}.fine` }], draft: { ...draft, severityAsked: true } };
+}
+const askedAgain = (messages: Ticket["messages"]) => messages.some((m) => typeof m.text === "object" && m.text.k === "agent.askSeverityAgain");
+
+function nextQuestion(draft: RepairDraft, home: Home): AgentTurn {
   if (!draft.roomId && !draft.elsewhere) return { text: { k: "agent.askRoom" }, quickReplies: roomReplies(home), draft };
-  if (!draft.severityAsked)
-    return { text: { k: `topic.${topic}.ask` }, quickReplies: [{ k: `topic.${topic}.bad` }, { k: `topic.${topic}.fine` }], draft: { ...draft, severityAsked: true } };
+  if (!draft.severityAsked) return severity(draft);
   return { text: { k: draft.urgency === "urgent" ? "agent.readyUrgent" : "agent.ready" }, quickReplies: [], draft: { ...draft, ready: true } };
 }
 
@@ -126,8 +138,16 @@ export const scriptedAgent: HomeAgent = {
     if (ticket.status !== "intake")
       return { text: { k: WORSE.test(t) ? "agent.addedWorse" : "agent.added", p: { id: ticket.id } }, quickReplies: [], draft: null, worse: WORSE.test(t) };
 
-    if (draft?.kind === "dispute" && !draft.ready)
-      return { text: { k: "agent.disputeReady" }, quickReplies: [], draft: { ...draft, reason: sentence(text), ready: true } };
+    // Thanks, or a hello, does not throw away a request that only has to be sent.
+    if (draft?.ready && isSmallTalk(text))
+      return { text: { k: draft.kind === "dispute" ? "agent.disputeReady" : draft.urgency === "urgent" ? "agent.readyUrgent" : "agent.ready" }, quickReplies: [], draft };
+
+    if (draft?.kind === "dispute" && !draft.ready) {
+      // A model may have collected the reason already: add to it, never replace it.
+      const extra = isSmallTalk(text) || isQuestion(text) ? "" : sentence(text);
+      const reason = draft.reason ? [draft.reason, extra].filter(Boolean).join(". ").slice(0, 400) : sentence(text);
+      return { text: { k: "agent.disputeReady" }, quickReplies: [], draft: { ...draft, reason, ready: true } };
+    }
 
     if (draft?.kind === "repair" && !draft.ready) {
       const next: RepairDraft = { ...draft };
@@ -139,11 +159,18 @@ export const scriptedAgent: HomeAgent = {
         if (!room && !enough) return { text: { k: "agent.askRoomAgain" }, quickReplies: roomReplies(home), draft };
         if (room) next.roomId = room.id;
         else Object.assign(next, { elsewhere: true, ...(choice !== SOMEWHERE_ELSE && { description: `${next.description}. ${sentence(text)}` }) });
-      } else if (next.severityAsked) {
+      } else if (!next.severityAsked) {
+        // A model collected this and stopped answering. Keep what the renter adds, and ask how bad it is.
+        if (!isQuestion(text) && !isSmallTalk(text)) next.description = `${next.description}. ${sentence(text)}`;
+      } else if (!choice && isQuestion(text) && !askedAgain(ticket.messages)) {
+        // A question is not an answer. Ask once more; after that, unclear counts as serious.
+        return { ...severity(next), text: { k: "agent.askSeverityAgain" } };
+      } else {
         // An unclear answer counts as serious: a manager can always lower it.
         const fine = choice === `topic.${next.topic}.fine`;
-        next.urgency = fine ? "routine" : "urgent";
-        next.why = { k: fine ? "whyUrgency.fine" : "whyUrgency.bad", p: { said: sentence(text) } };
+        // What the model already called urgent stays urgent: a manager can lower it.
+        if (!fine || next.urgency !== "urgent") next.why = { k: fine ? "whyUrgency.fine" : "whyUrgency.bad", p: { said: sentence(text) } };
+        if (!fine) next.urgency = "urgent";
         next.description = `${next.description}. ${sentence(text)}`;
       }
       return nextQuestion(next, home);

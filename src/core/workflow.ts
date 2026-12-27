@@ -8,7 +8,7 @@ import { clip, find, need, refuse, replace, WorkflowError } from "./kit";
 import { addDays, dayOf, validZone } from "./time";
 import { draftStatement, statementTotal } from "./owners";
 import { balanceOf, fitInvoices, increaseChecks, isOverdue, invoicesOf, lateFeeFor, leaseStatus, ONLINE, openCharges, raise, rentersOf, rentAt, chargeFor, cleanIban, validIban } from "./rent";
-import { detectHazard, hazardOf, type Hazard } from "./safety";
+import { detectHazard, detectHazardIn, hazardOf, type Hazard } from "./safety";
 import { defaultRooms, layoutRooms } from "./seed";
 import { fold, nextVisit, NOW, SLOTS, slotText } from "./text";
 import type { Key } from "@/i18n/catalog";
@@ -121,13 +121,13 @@ export function apply(state: State, command: Command, ctx: Context): State {
     const photo = said.photo ? image(said.photo, MAX_PHOTO) : undefined;
     const from: Omit<Message, "id" | "at"> = { from: "tenant", text, ...(photo && { photo }) };
 
-    const alarmed = (hazard: Hazard) => {
+    const alarmed = (hazard: Hazard, all = text) => {
       const safety = (id: string): Omit<Message, "id" | "at"> => ({
         from: "agent", tone: "danger", text: { k: "agent.danger", p: { message: hazard.message, id } }, steps: hazard.steps,
       });
       const alerted = [event("system", { k: "event.rule" })];
       // The button says that it is dangerous, the words before it say what is.
-      const what: Text = (said.choice === "reply.danger" && t.description) || text;
+      const what: Text = (said.choice === "reply.danger" && t.description) || clip(all, 1000);
       if (t.status === "intake") return withTicket(change(t, alarm(hazard, what), alerted, [from, safety(t.id)]));
       // This conversation is about something else: open a separate emergency, once.
       const open = state.tickets.find((x) => x.residentId === actor.id && x.urgency === "emergency" && x.status !== "closed" && JSON.stringify(x.title) === JSON.stringify(hazard.title));
@@ -142,8 +142,8 @@ export function apply(state: State, command: Command, ctx: Context): State {
       if (open) return done({ tickets });
       return done({ tickets: [change(blankTicket(), alarm(hazard, what), alerted, [from, safety(id)]), ...tickets] });
     };
-    const hazard = detectHazard(text);
-    if (hazard) return alarmed(hazard);
+    const danger = detectHazardIn(t.messages, text, now);
+    if (danger) return alarmed(danger.hazard, danger.said);
 
     if (said.choice === "reply.solved")
       return withTicket(change(t, { status: "closed", quickReplies: [], draft: null }, [event("tenant", { k: "event.answered" })], [from, update("agent.answered")]));
@@ -152,7 +152,8 @@ export function apply(state: State, command: Command, ctx: Context): State {
     if (said.choice === "reply.toManager" && t.status === "intake")
       return withTicket(change(t, { status: "awaiting_approval", human: true, description: t.description || text, title: { k: "ticket.questionTitle" }, draft: null, quickReplies: [] }, [event("tenant", { k: "event.sent" })], [from, update("agent.questionSent", { id: t.id })]));
 
-    const turn = (ctx.agent ?? scriptedAgent).respond({
+    const agent = ctx.agent ?? scriptedAgent;
+    const turn = agent.respond({
       text, choice: said.choice, photo, ticket: t, entries: state.entries,
       home: find(state.homes, t.homeId), resident: find(state.residents, t.residentId),
       invoices: invoicesOf(state, t.residentId),
@@ -160,7 +161,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
     if (turn.hazard) return alarmed(hazardOf(turn.hazard));
     // The question that goes to the office is the one the agent had no answer to, not the hello before it.
     const unanswered = !said.choice && typeof turn.text !== "string" && ["agent.unsure", "agent.forOffice"].includes(turn.text.k);
-    const asked = t.description && !isSmallTalk(t.description) && !unanswered ? t.description : text;
+    const asked = turn.question ? turn.question : t.description && !isSmallTalk(t.description) && !unanswered ? t.description : text;
     const raise = turn.worse && t.urgency === "routine";
     const title: Text = turn.draft?.kind === "repair" ? turn.draft.title : turn.invoiceId ? { k: "ticket.invoiceTitle", p: { id: turn.invoiceId } } : t.description ? t.title : { k: "ticket.questionTitle" };
     return withTicket(
@@ -174,7 +175,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
           ...(raise && { urgency: "urgent" as const, why: { k: "whyUrgency.worse" as const } }),
         },
         raise ? [event("agent", { k: "event.raised" })] : [],
-        [from, { from: "agent", text: turn.text, ...(turn.steps && { steps: turn.steps }) }],
+        [from, { from: "agent", text: turn.text, ...(turn.steps && { steps: turn.steps }), ...(agent.by && { by: agent.by }) }],
       ),
     );
   }

@@ -1,6 +1,6 @@
 import type { Key } from "@/i18n/catalog";
 import { fold } from "./text";
-import type { Msg, Trade } from "./types";
+import type { Message, Msg, Trade } from "./types";
 
 /**
  * Safety runs before anything else, on every message, and never depends on a
@@ -87,6 +87,31 @@ export function detectHazard(input: string): Hazard | null {
   const text = clean(fold(input).replace(/[‘’]/g, "'"));
   const rule = RULES.find((r) => r.match(text));
   return rule ? hazardOf(rule.id) : null;
+}
+
+const SMELL = /\b(smell\w*|odou?r|stink\w*|stank|ruik\w*|ruikt|geur\w*|lucht|luchtje)\b/;
+const GAS = /\bgas\b(?! ?(bill|meter|stove|fornuis|rekening|company))/;
+const HOUR = 36e5;
+/** "Right above the socket" goes on about the water. "Two sockets are dead" is another problem. */
+const GOES_ON = /^(and |en |also |ook )?(it'?s |it is |het is )?(right |just |directly |close |precies |vlak |net |recht )?(it|that|this|above|over|next|near|close|onto|into|on|from|by|het|dat|dit|boven|naast|bij|op|langs|uit|door|tegen|in)\b/;
+
+/**
+ * The same check, also for a danger told in pieces: "a strange smell", then "like gas".
+ * Looks at the last two messages from the past hour, since the last alarm. `said` is what raised it.
+ */
+export function detectHazardIn(messages: Message[], text: string, now: string): { hazard: Hazard; said: string } | null {
+  const alone = detectHazard(text);
+  if (alone) return { hazard: alone, said: text };
+  const before = messages.slice(messages.findLastIndex((m) => m.tone === "danger") + 1)
+    .flatMap((m) => (m.from === "tenant" && typeof m.text === "string" && Date.parse(now) - Date.parse(m.at) < HOUR && !detectHazard(m.text) ? [m.text] : []))
+    .slice(-2);
+  if (!before.length) return null;
+  const said = [...before, text].join(". ");
+  const [earlier, last] = [before.join(". "), text].map((s) => clean(fold(s)));
+  if ((SMELL.test(earlier) && GAS.test(last)) || (GAS.test(earlier) && SMELL.test(last))) return { hazard: hazardOf("gas"), said };
+  const together = detectHazard(said);
+  if (!together || (["electric", "flood"].includes(together.id) && !GOES_ON.test(last))) return null;
+  return { hazard: together, said };
 }
 
 /** The fixed instructions for a hazard. */

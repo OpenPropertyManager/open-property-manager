@@ -152,5 +152,7 @@ export const office = {
   "team.remove": ["Take away access", "Toegang intrekken"],
   "team.removeText": ["{email} is signed out right away and can no longer open anything here.", "{email} wordt direct uitgelogd en kan hier niets meer openen."],
   "team.removed": ["Access taken away", "Toegang ingetrokken"],
+  "model.failed": ["The AI model doesn't answer. Renters get the simpler built-in agent for now. Ask whoever runs the server to check its log and the account at the AI provider.", "Het AI-model antwoordt niet. Huurders krijgen nu de eenvoudigere ingebouwde agent. Vraag degene die de server beheert om het logboek en het account bij de AI-aanbieder te controleren."],
+  "model.limit": ["A limit on AI answers was reached. Renters get the simpler built-in agent for now. Whoever runs the server can raise the limit.", "Een limiet voor AI-antwoorden is bereikt. Huurders krijgen nu de eenvoudigere ingebouwde agent. Degene die de server beheert kan de limiet verhogen."],
   "mail.stuck": ["{n} emails could not be sent. We keep trying for five days. Check the mail settings of the server.", "{n} e-mails konden niet worden verstuurd. We proberen het vijf dagen lang. Controleer de mailinstellingen van de server."],
 } as const satisfies Record<string, readonly [string, string]>;
