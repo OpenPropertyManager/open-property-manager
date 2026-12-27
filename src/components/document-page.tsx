@@ -28,7 +28,7 @@ function DocumentView({ id }: { id: string }) {
     <div className="mx-auto w-full max-w-3xl space-y-6 sheet">
       <div className="flex flex-wrap justify-between gap-2 print:hidden">
         <Button asChild variant="ghost" size="sm" className="-ml-2 lg:hidden"><Link href={list}><ArrowLeft />{t("doc.back")}</Link></Button>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {manager && !doc.signatures?.length && <Button variant="outline" onClick={() => setDialog("edit")}><Pencil />{t("common.edit")}</Button>}
           {body && <PdfButton name={say(doc.name)} make={(m) => m.documentPdf(state, doc, lang)} />}
           {body && <Button variant="outline" size="icon" aria-label={t("stmt.print")} onClick={() => window.print()}><Printer /></Button>}

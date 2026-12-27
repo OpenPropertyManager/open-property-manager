@@ -2,6 +2,32 @@
 
 This project follows [semantic versioning](https://semver.org). Before 1.0, a minor version may contain breaking changes.
 
+## 0.6.1
+
+- The built-in agent understands more everyday reports: lights, no electricity, water pressure, a doorbell, a chirping smoke alarm, appliances and mice
+- A conversation with photos opens at the newest message
+- A request that the renter doesn't send no longer keeps its subject in the office's list
+
+**The agent**
+- Recognises many more descriptions of danger in English and Dutch, with typing mistakes, and also a stuck lift, a break-in or a balcony that gives way
+- When it isn't sure, it offers "It's dangerous". It can still miss a sentence it hasn't seen
+- A problem can be "Somewhere else", such as the stairwell. It asks for the room at most twice
+- Passes questions about rules and money to the office instead of treating them as a repair
+
+**When things go wrong**
+- When the server can't answer, the app says so. Before, it showed the made-up records of the demo
+- A page that fails shows a clear message with a way back, instead of an empty screen
+- The demo works when the browser blocks storage, and survives damaged saved data
+- A message with half an emoji or an invisible character is no longer refused by the database
+- Adding files and rooms, and practice payments, also work on a plain http address in your own network
+
+**Fixed**
+- Demo: a message from the contact page opened a conversation that doesn't exist
+- An owner statement published just after midnight could be refused
+- The move-out date no longer jumps back while you type
+- Closing a window puts the keyboard back on the button that opened it
+- Very long names and addresses stay on the screen of a phone
+
 ## 0.6.0
 
 A new design, with the same pages in a clearer order.

@@ -26,7 +26,7 @@ export function FileDialog({ file, name, onClose }: { file: FileRef; name: strin
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader className="pr-8"><DialogTitle className="break-words">{name}</DialogTitle><DialogDescription>{KIND[file.mime]}{blob && ` · ${sizeOf(blob.size)}`}</DialogDescription></DialogHeader>
+        <DialogHeader className="pr-8"><DialogTitle>{name}</DialogTitle><DialogDescription>{KIND[file.mime]}{blob && ` · ${sizeOf(blob.size)}`}</DialogDescription></DialogHeader>
         {blob && <Button variant="outline" className="justify-self-start" onClick={() => download(blob, `${name}.${(KIND[file.mime] ?? "").toLowerCase()}`)}><Download />{t("file.download")}</Button>}
         <FileBody blob={blob} mime={file.mime} name={name} />
       </DialogContent>
@@ -103,7 +103,7 @@ export function TicketFiles({ ticket, plain }: { ticket: Ticket; /** Inside anot
               <li key={a.id} className="flex items-center gap-2">
                 <button type="button" onClick={() => setOpen(a)} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-md py-2 text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring">
                   <span className={`tile ${a.file.mime === "application/pdf" ? "tint-red" : "tint-blue"}`}><Icon aria-hidden className="size-4.5" /></span>
-                  <span className="min-w-0"><span className="block font-medium break-words">{say(a.name)}</span><span className="block text-xs text-muted-foreground">{[KIND[a.file.mime], a.file.size > 0 && sizeOf(a.file.size), from(a), date(a.at)].filter(Boolean).join(" · ")}{shared(a)}</span></span>
+                  <span className="min-w-0"><span className="block font-medium">{say(a.name)}</span><span className="block text-xs text-muted-foreground">{[KIND[a.file.mime], a.file.size > 0 && sizeOf(a.file.size), from(a), date(a.at)].filter(Boolean).join(" · ")}{shared(a)}</span></span>
                 </button>
                 {mine(a) && <Button size="icon" variant="ghost" aria-label={t("file.remove", { name: say(a.name) })} onClick={() => setRemoving(a)}><X /></Button>}
               </li>

@@ -83,13 +83,42 @@ describe("safety", () => {
 describe("agent", () => {
   it("asks for the room and the severity, and sends nothing by itself", () => {
     let s = run([open("My radiators are cold")]);
-    expect(ticket(s).quickReplies).toHaveLength(5);
+    expect(ticket(s).quickReplies).toHaveLength(6); // five rooms, or somewhere else
     s = run([say("Bedroom"), say("The whole home", "topic.heating.bad")], s);
     expect(ticket(s)).toMatchObject({ status: "intake", draft: { ready: true, roomId: "bedroom", urgency: "urgent", needsGasCertificate: true } });
   });
 
   it("treats an unclear severity answer as urgent", () => {
     expect(ticket(run([open(LEAK), say("hmm not sure")])).draft).toMatchObject({ urgency: "urgent" });
+  });
+
+  it.each([
+    ["The light in the hall doesn't work", "electrical"], ["I have no electricity", "electrical"], ["The smoke detector chirps every minute", "electrical"], ["De deurbel is kapot", "electrical"], ["Het licht in de gang doet het niet", "electrical"],
+    ["The shower has no pressure", "plumbing"], ["The toilet keeps running", "plumbing"], ["Geen water in de keuken", "plumbing"], ["The boiler has no pressure", "heating"], ["De cv maakt lawaai", "heating"],
+    ["The washing machine won't start", "general"], ["There are mice in the kitchen", "general"], ["Er zijn muizen in de keuken", "general"],
+  ])("understands “%s”", (text, trade) => expect(ticket(run([open(text)])).draft).toMatchObject({ trade }));
+
+  it("forgets what a discarded request was about", () => {
+    const s = run([open("The lock of my front door is stuck"), [noor, { type: "ticket.discard", ticketId: "T-105" }]]);
+    expect(ticket(s)).toMatchObject({ title: { k: "ticket.newTitle" }, draft: null, description: "" });
+  });
+
+  it("lets go of the room after asking twice, and passes on what was said", () => {
+    const s = run([open("My radiators are cold"), say("over there"), say("near the shed"), say("Only part of it", "topic.heating.fine"), [noor, { type: "ticket.submit", ticketId: ID }]]);
+    expect(ticket(s)).toMatchObject({ status: "awaiting_approval", roomId: undefined });
+    expect(ticket(s).description).toContain("near the shed");
+  });
+
+  it("keeps what the renter wrote when they tap “Something is broken” or “It's dangerous”", () => {
+    const vague = "The thingy next to the cooker went pop";
+    expect(ticket(run([open("hello"), say(vague), say("Something is broken", "reply.broken")])).draft).toMatchObject({ description: vague });
+    const s = run([open("hello"), say(vague), say("It's dangerous", "reply.danger")]);
+    expect(ticket(s)).toMatchObject({ urgency: "emergency", acknowledged: false, description: vague, title: { k: "hazard.other.title" } });
+  });
+
+  it("passes the question on, not the hello before it", () => {
+    const s = run([open("Hi"), say("Can I get a dog?"), say("Ask my manager", "reply.toManager")]);
+    expect(ticket(s)).toMatchObject({ human: true, status: "awaiting_approval", description: "Can I get a dog?" });
   });
 
   it("asks again when it does not recognise the room", () => {

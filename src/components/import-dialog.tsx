@@ -28,7 +28,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           <Button variant="outline" onClick={() => setText(SAMPLE_CSV)}>{t("imp.sample")}</Button>
         </div>
         <Field id="csv" label={t("imp.content")} help={`${t("imp.columns", { columns: COLUMNS.join(", ") })} ${t("imp.optional", { columns: OPTIONAL.join(", ") })}`}>
-          <Textarea id="csv" rows={5} value={text} onChange={(e) => setText(e.target.value)} className="max-h-48 font-mono text-xs" />
+          <Textarea id="csv" rows={5} value={text} onChange={(e) => setText(e.target.value)} className="max-h-48 font-mono text-xs max-lg:text-base" />
         </Field>
         {preview?.error && <p role="alert" className="text-sm text-destructive">{say(preview.error)}</p>}
         {preview && preview.rows.length > 0 && (

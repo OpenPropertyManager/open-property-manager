@@ -2,12 +2,15 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fakePay } from "../../e2e/fake-pay.mjs";
 import { fakeSmtp } from "../../e2e/fake-smtp.mjs";
+import { dice, next } from "@/core/robot";
 import { initialState } from "@/core/seed";
+import { addDays, dayOf } from "@/core/time";
+import { apply, WorkflowError } from "@/core/workflow";
 import type { Command, State } from "@/core/types";
 import { auth, memberOf, type Member } from "./auth";
 import { CommandSchema } from "./command-schema";
 import { inOrg, pool } from "./db/pool";
-import { readState } from "./db/store";
+import { changeState, readState } from "./db/store";
 import { balanceOf } from "@/core/rent";
 import { typeOf } from "./file-type";
 import { cleanFiles, readFile, storeFile } from "./files";
@@ -118,6 +121,49 @@ describe.runIf(url)("accounts and database", () => {
     const mine = state.requests.filter((r) => String(r.message).startsWith("Message "));
     expect(new Set(mine.map((r) => r.id)).size).toBe(12);
   });
+
+  it("creates the rent of a month once when two people press at the same time", async () => {
+    const month = initialState().invoices[0].month;
+    const next = addDays(`${month}-28`, 10).slice(0, 7);
+    const { state } = await readState(b);
+    const leaseIds = state.leases.map((l) => l.id);
+    await Promise.allSettled([1, 2, 3].map(() => runCommand(otherBoss, { type: "rent.run", month: next, leaseIds })));
+    const made = (await readState(b)).state.invoices.filter((i) => i.month === next && i.leaseId);
+    expect(made.length).toBeGreaterThan(0);
+    expect(new Set(made.map((i) => i.leaseId)).size).toBe(made.length);
+  });
+
+  it("stores any text people send, also half an emoji and invisible characters", async () => {
+    for (const message of ["Null \u0000 in the middle", "Half an emoji \ud83d", `${"x".repeat(999)}😀`, "\u202eabc 👩‍👩‍👧 مرحبا"]) {
+      const { state } = await runCommand(noor, CommandSchema.parse({ type: "request.send", message }));
+      expect(String(state!.requests[0].message).slice(0, 4)).toBe(message.slice(0, 4));
+    }
+  });
+
+  it("keeps exactly what the rules decided, whatever people press", async () => {
+    const c = await createOrg("Robot", mail("robot"), initialState());
+    try {
+      const d = dice(7);
+      let clock = Date.now();
+      let { state } = await readState(c);
+      let saved = 0;
+      for (let step = 0; step < 400; step++) {
+        if (d.chance(0.2)) clock += Math.floor(d.next() * 4 * 864e5);
+        const now = new Date(clock).toISOString();
+        const { actor, command } = next(d, state, dayOf(now, state.settings.timeZone));
+        let after: State;
+        try { after = apply(state, command, { actor, now }); } catch (e) { if (e instanceof WorkflowError) continue; throw e; }
+        await changeState(c, actor, { command: command.type }, () => after);
+        const stored = (await readState(c)).state;
+        expect(stored, `step ${step}: ${command.type}`).toEqual(JSON.parse(JSON.stringify(after)));
+        state = stored;
+        saved++;
+      }
+      expect(saved).toBeGreaterThan(100);
+    } finally {
+      await pool().query("delete from property_manager.orgs where id = $1", [c]);
+    }
+  }, 60_000);
 
   it("sends nothing when nothing changed", async () => {
     const { rev } = await currentState(boss, -1);

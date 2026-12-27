@@ -1,7 +1,7 @@
 /** Interface texts. Order: English, Dutch. */
 export const ui = {
   "app.name": ["Open Property Manager", "Open Property Manager"],
-  "common.cancel": ["Cancel", "Annuleren"], "common.save": ["Save", "Opslaan"], "common.saved": ["Saved", "Opgeslagen"], "common.edit": ["Edit", "Bewerken"], "common.remove": ["Remove", "Verwijderen"], "common.actions": ["Actions", "Acties"], "common.loading": ["Loading...", "Laden..."], "common.name": ["Name", "Naam"], "common.email": ["Email", "E-mail"], "common.phone": ["Phone", "Telefoon"], "common.address": ["Address", "Adres"], "common.status": ["Status", "Status"], "common.optional": ["optional", "optioneel"], "common.noResults": ["Nothing found. Try another search.", "Niets gevonden. Probeer een andere zoekopdracht."],
+  "common.close": ["Close", "Sluiten"], "common.menu": ["Show or hide the menu", "Menu tonen of verbergen"], "common.cancel": ["Cancel", "Annuleren"], "common.save": ["Save", "Opslaan"], "common.saved": ["Saved", "Opgeslagen"], "common.edit": ["Edit", "Bewerken"], "common.remove": ["Remove", "Verwijderen"], "common.actions": ["Actions", "Acties"], "common.loading": ["Loading...", "Laden..."], "common.name": ["Name", "Naam"], "common.email": ["Email", "E-mail"], "common.phone": ["Phone", "Telefoon"], "common.address": ["Address", "Adres"], "common.status": ["Status", "Status"], "common.optional": ["optional", "optioneel"], "common.noResults": ["Nothing found. Try another search.", "Niets gevonden. Probeer een andere zoekopdracht."],
 
   "role.tenant": ["Renter", "Huurder"], "role.manager": ["Manager", "Beheerder"], "role.contractor": ["Contractor", "Vakman"], "role.agent": ["AI agent", "AI-agent"], "role.system": ["System", "Systeem"],
 

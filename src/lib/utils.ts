@@ -13,3 +13,6 @@ export function getInitialsOfString(str: string) {
 }
 
 export const telLink = (phone: string) => `tel:${phone.replace(/[^+\d]/g, "")}`;
+
+/** A random id. `crypto.randomUUID` only exists on https, and people also try the app on a plain address in their own network. */
+export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");

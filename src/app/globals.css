@@ -157,7 +157,11 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* A long name, street or web address continues on the next line instead of pushing the page wide. */
+    overflow-wrap: anywhere;
   }
+  /* A table with room to scroll keeps its words whole. */
+  [data-slot="table-container"] { overflow-wrap: break-word; }
 }
 
 /* Room for the tab bar at the bottom of a phone or an upright tablet. */
@@ -198,7 +202,8 @@ button,
 @media (width < 40rem) {
   .stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 1rem; padding-block: 0.75rem; }
-  .stack td { padding: 0; }
+  .stack { overflow-wrap: anywhere; }
+  .stack td { min-width: 0; padding: 0; }
   .stack td:first-child { flex-basis: 100%; }
 }
 

@@ -4,6 +4,7 @@ import { detectHazard } from "@/core/safety";
 import type { Command, State } from "@/core/types";
 import { apply, WorkflowError } from "@/core/workflow";
 import type { Member } from "./auth";
+import { json } from "./db/json";
 import { changeState, readRev, readState } from "./db/store";
 import { mayAct, mayUseModel } from "./limits";
 import { modelName, modelTurn } from "./model-agent";
@@ -34,7 +35,8 @@ async function askModel({ org, actor }: Member, command: Command): Promise<Agent
 
 const targetOf = (c: Command) => ("ticketId" in c && c.ticketId) || ("invoiceId" in c && c.invoiceId) || ("residentId" in c && c.residentId) || ("billId" in c && c.billId) || ("documentId" in c && c.documentId) || ("inspectionId" in c && c.inspectionId) || ("settlementId" in c && c.settlementId) || ("homeId" in c && c.homeId) || undefined;
 
-export async function runCommand(member: Member, command: Command): Promise<Live> {
+export async function runCommand(member: Member, asked: Command): Promise<Live> {
+  const command = JSON.parse(json(asked)) as Command;
   const { org, actor } = member;
   if (command.type === "settings.save" && !/^[^\s@]+@[^\s@]+$/.test(command.settings.email.trim())) throw new WorkflowError("error.required");
   if (actor.role !== "manager" && !mayAct(`${org}/${actor.role}/${actor.id}`, "photo" in command && Boolean(command.photo))) throw new WorkflowError("error.dayLimit");

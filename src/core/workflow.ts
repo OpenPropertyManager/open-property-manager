@@ -1,5 +1,5 @@
 import { mayRun } from "./access";
-import { estimateFor, scriptedAgent, STARTERS, type HomeAgent } from "./agent";
+import { estimateFor, isSmallTalk, scriptedAgent, STARTERS, type HomeAgent } from "./agent";
 import { checkRow, MAX_ROWS, validDate } from "./csv";
 import { rankContractors, visitsOf } from "./dispatch";
 import { nextDue } from "./overview";
@@ -111,7 +111,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
     };
   }
 
-  const alarm = (h: Hazard, description: string): Partial<Ticket> => ({
+  const alarm = (h: Hazard, description: Text): Partial<Ticket> => ({
     title: h.title, description, trade: h.trade, urgency: "emergency", why: { k: "whyUrgency.rule" }, needsGasCertificate: h.gas, estimate: [120, 350],
     status: "awaiting_approval", acknowledged: false, draft: null, quickReplies: [],
   });
@@ -126,7 +126,9 @@ export function apply(state: State, command: Command, ctx: Context): State {
         from: "agent", tone: "danger", text: { k: "agent.danger", p: { message: hazard.message, id } }, steps: hazard.steps,
       });
       const alerted = [event("system", { k: "event.rule" })];
-      if (t.status === "intake") return withTicket(change(t, alarm(hazard, text), alerted, [from, safety(t.id)]));
+      // The button says that it is dangerous, the words before it say what is.
+      const what: Text = (said.choice === "reply.danger" && t.description) || text;
+      if (t.status === "intake") return withTicket(change(t, alarm(hazard, what), alerted, [from, safety(t.id)]));
       // This conversation is about something else: open a separate emergency, once.
       const open = state.tickets.find((x) => x.residentId === actor.id && x.urgency === "emergency" && x.status !== "closed" && JSON.stringify(x.title) === JSON.stringify(hazard.title));
       const id = open?.id ?? blankTicket().id;
@@ -138,7 +140,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
         return done({ tickets: tickets.map((x) => (x.id === open.id ? change(x, { ...(back && BACK(x)), acknowledged: false }, [event("system", { k: "event.again" })]) : x)), ...(back && { contractors: outcome(open, false) }) });
       }
       if (open) return done({ tickets });
-      return done({ tickets: [change(blankTicket(), alarm(hazard, text), alerted, [from, safety(id)]), ...tickets] });
+      return done({ tickets: [change(blankTicket(), alarm(hazard, what), alerted, [from, safety(id)]), ...tickets] });
     };
     const hazard = detectHazard(text);
     if (hazard) return alarmed(hazard);
@@ -156,6 +158,9 @@ export function apply(state: State, command: Command, ctx: Context): State {
       invoices: invoicesOf(state, t.residentId),
     });
     if (turn.hazard) return alarmed(hazardOf(turn.hazard));
+    // The question that goes to the office is the one the agent had no answer to, not the hello before it.
+    const unanswered = !said.choice && typeof turn.text !== "string" && ["agent.unsure", "agent.forOffice"].includes(turn.text.k);
+    const asked = t.description && !isSmallTalk(t.description) && !unanswered ? t.description : text;
     const raise = turn.worse && t.urgency === "routine";
     const title: Text = turn.draft?.kind === "repair" ? turn.draft.title : turn.invoiceId ? { k: "ticket.invoiceTitle", p: { id: turn.invoiceId } } : t.description ? t.title : { k: "ticket.questionTitle" };
     return withTicket(
@@ -165,7 +170,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
           // A slow answer can arrive after the request was sent.
           quickReplies: t.status === "intake" ? turn.quickReplies : [],
           draft: t.status === "intake" ? turn.draft : null,
-          ...(t.status === "intake" && { title, description: t.description || text, invoiceId: turn.invoiceId ?? t.invoiceId }),
+          ...(t.status === "intake" && { title, description: asked, invoiceId: turn.invoiceId ?? t.invoiceId }),
           ...(raise && { urgency: "urgent" as const, why: { k: "whyUrgency.worse" as const } }),
         },
         raise ? [event("agent", { k: "event.raised" })] : [],
@@ -185,7 +190,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
 
     case "ticket.discard": {
       const t = ticketIn(command.ticketId, ["intake"]);
-      return withTicket(change(t, { draft: null, quickReplies: STARTERS, description: "" }, [], [{ from: "agent", text: { k: "agent.startOver" } }]));
+      return withTicket(change(t, { draft: null, quickReplies: STARTERS, description: "", ...(!t.invoiceId && { title: { k: "ticket.newTitle" } }) }, [], [{ from: "agent", text: { k: "agent.startOver" } }]));
     }
 
     case "ticket.submit": {
@@ -201,7 +206,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
           { invoices: replace(state.invoices, invoice.id, { status: "disputed", dispute: { reason: d.reason, at: now } }) },
         );
       }
-      if (!d.roomId) return refuse("error.notReady");
+      if (!d.roomId && !d.elsewhere) return refuse("error.notReady");
       return withTicket(
         change(
           t,
@@ -638,7 +643,7 @@ export function apply(state: State, command: Command, ctx: Context): State {
     case "statement.publish": {
       find(state.owners, command.ownerId);
       const { ownerId, month } = command;
-      if (!validDate(`${month}-01`) || month > now.slice(0, 7)) return refuse("error.dates");
+      if (!validDate(`${month}-01`) || month > today.slice(0, 7)) return refuse("error.dates");
       if (state.statements.some((s) => s.ownerId === ownerId && s.month >= month)) return refuse("error.statementExists");
       const lines = draftStatement(state, ownerId, month);
       if (!lines.length) return refuse("error.statementEmpty");

@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import type { Notice } from "@/core/notices";
 import type { Lang, Role, Text } from "@/core/types";
 import { say } from "@/i18n/catalog";
+import { json } from "./db/json";
 import { pool, transaction } from "./db/pool";
 
 /**
@@ -41,7 +42,7 @@ export async function queue(db: PoolClient, org: string, notices: Notice[]) {
   await db.query(
     `insert into property_manager.outbox (org_id, role, person_id, notice)
      select $1, r.role, r.person_id, r.notice from jsonb_to_recordset($2::jsonb) as r (role text, person_id text, notice jsonb)`,
-    [org, JSON.stringify(notices.map((n) => ({ role: n.to.role, person_id: n.to.id ?? null, notice: n })))],
+    [org, json(notices.map((n) => ({ role: n.to.role, person_id: n.to.id ?? null, notice: n })))],
   );
 }
 

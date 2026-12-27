@@ -3,6 +3,7 @@ import { mayRun, viewFor } from "./access";
 import { rankContractors } from "./dispatch";
 import { noticesFor } from "./notices";
 import { nextDue, overview } from "./overview";
+import { draftStatement, statementTotal } from "./owners";
 import { fingerprint, settlementDrafts } from "./papers";
 import { balanceOf, invoicesOf, lateFeeFor, matchPayments, openCharges, readBankFile, type BankLine } from "./rent";
 import { initialState } from "./seed";
@@ -301,5 +302,16 @@ describe("payment.online", () => {
     s = run(s, { type: "payment.remove", invoiceId: "F-X", paymentId: of(s).payments![1].id });
     expect(of(s).payments).toEqual([]);
     expect(run(s, online(10000))).toBe(s);
+  });
+});
+
+describe("just after midnight", () => {
+  it("lets the office make the statement of the month that has just begun", () => {
+    // 00:30 on 1 February in Amsterdam, still January in Greenwich.
+    const now = "2027-01-31T23:30:00.000Z";
+    let s = initialState(new Date(now));
+    s = apply(s, { type: "payments.record", rows: [{ invoiceId: "F-2001", cents: 100, on: "2027-02-01", reference: "" }] }, { actor: manager, now });
+    const totalCents = statementTotal({ lines: draftStatement(s, "o1", "2027-02") });
+    expect(apply(s, { type: "statement.publish", ownerId: "o1", month: "2027-02", totalCents }, { actor: manager, now }).statements[0].month).toBe("2027-02");
   });
 });

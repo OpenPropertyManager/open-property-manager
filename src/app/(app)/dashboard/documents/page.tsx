@@ -15,7 +15,7 @@ function Row({ href, icon: Icon, title, sub, children }: { href: string; icon: L
   return (
     <li><Link href={href} className="flex min-h-14 items-center gap-3 py-3 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring">
       <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1"><span className="block font-medium break-words">{title}</span><span className="block text-sm text-muted-foreground">{sub}</span>{children && <span className="mt-1.5 flex flex-wrap gap-1.5">{children}</span>}</span>
+      <span className="min-w-0 flex-1"><span className="block font-medium">{title}</span><span className="block text-sm text-muted-foreground">{sub}</span>{children && <span className="mt-1.5 flex flex-wrap gap-1.5">{children}</span>}</span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     </Link></li>
   );

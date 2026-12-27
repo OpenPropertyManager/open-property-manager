@@ -24,7 +24,7 @@ export default function ContactPage() {
         <p className="mx-auto max-w-2xl text-lg text-muted-foreground">{t("contact.subtitle")}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
-        {tiles.map(({ icon: Icon, label, value }) => <Card key={label} className="items-center gap-2 px-3 text-center"><Icon className="text-primary" /><p className="text-sm text-muted-foreground">{label}</p><p className="font-medium break-words">{value}</p></Card>)}
+        {tiles.map(({ icon: Icon, label, value }) => <Card key={label} className="items-center gap-2 px-3 text-center"><Icon className="text-primary" /><p className="text-sm text-muted-foreground">{label}</p><p className="font-medium">{value}</p></Card>)}
       </div>
       <Card>
         <CardContent>

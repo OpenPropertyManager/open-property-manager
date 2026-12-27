@@ -11,6 +11,8 @@ import { WorkflowError } from "@/core/workflow";
 import { formatAgo, formatDate, formatMoney, formatMonth, formatTime, say, type Key } from "@/i18n/catalog";
 import { STATIC_DEMO } from "@/lib/project";
 import { usePath } from "@/lib/use-path";
+import { newId } from "@/lib/utils";
+import { Problem } from "@/components/problem";
 import { clearDemoFiles } from "./demo-files";
 import { AppError, call, demoStorage, demoView, runDemo, type Session } from "./backends";
 
@@ -66,6 +68,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("en");
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const router = useRouter();
   const pathname = usePath();
   const latest = useRef<State | null>(null);
@@ -104,10 +107,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const demo: Session = { mode: "demo", model: null };
-    const s = STATIC_DEMO ? demo : await call<Session>("/api/session").catch(() => demo);
+    // When the server can't answer, say so. Never show the made-up records of the demo instead.
+    const s = STATIC_DEMO ? demo : await call<Session>("/api/session");
     if (s.mode === "demo") {
-      put(demoStorage.load());
-      setActor(demoStorage.loadActor());
+      const saved = demoStorage.load();
+      put(saved);
+      setActor(demoStorage.loadActor(saved));
     } else if (s.actor) {
       rev.current = -1;
       putLive(await call<Live>("/api/state"));
@@ -117,20 +122,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setActor(NOBODY);
     }
     setSession(s);
+    setFailed(false);
   }, [put, putLive]);
 
   useEffect(() => {
     // English, unless someone chose Dutch before or follows a link from the Dutch website or a Dutch email.
-    const saved = new URLSearchParams(window.location.search).get("lang") ?? localStorage.getItem(LANG);
+    let saved = new URLSearchParams(window.location.search).get("lang");
+    try {
+      saved ??= localStorage.getItem(LANG);
+    } catch {
+      // Blocked storage: English.
+    }
     setLang(isLang(saved) ? saved : "en");
-    refresh().catch(() => toast.error(say({ k: "error.unknown" }, langRef.current)));
+    refresh().catch(() => setFailed(true));
   }, [refresh, setLang]);
 
   // Keep other tabs (demo) and other people's changes (live) visible.
   useEffect(() => {
     if (!session) return;
     if (session.mode === "demo") {
-      const onStorage = (e: StorageEvent) => e.key === demoStorage.key && put(demoStorage.load());
+      const onStorage = (e: StorageEvent) => {
+        if (e.key !== demoStorage.key) return;
+        const saved = demoStorage.load();
+        put(saved);
+        setActor((a) => demoStorage.person(a, saved));
+      };
       window.addEventListener("storage", onStorage);
       return () => window.removeEventListener("storage", onStorage);
     }
@@ -157,7 +173,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         const next = await runDemo(() => latest.current!, as, command, Boolean(session.model));
         put(next);
-        return next;
+        // What this person may see, the same as a server answers.
+        return demoView(next, as);
       } catch (e) {
         const key: Key = e instanceof WorkflowError || e instanceof AppError ? e.key : "error.unknown";
         if (key === "error.unknown") console.error(e);
@@ -184,7 +201,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       payInDemo: !demo ? null : (invoiceId) => {
         const invoice = all.invoices.find((i) => i.id === invoiceId);
         if (!invoice) return Promise.resolve(null);
-        return send({ type: "payment.online", invoiceId, ref: crypto.randomUUID(), cents: balanceOf(invoice), backCents: 0, on: dayOf(new Date().toISOString(), all.settings.timeZone), reference: say({ k: "payo.reference" }, lang) }, { role: "manager", id: "m1" });
+        return send({ type: "payment.online", invoiceId, ref: newId(), cents: balanceOf(invoice), backCents: 0, on: dayOf(new Date().toISOString(), all.settings.timeZone), reference: say({ k: "payo.reference" }, lang) }, { role: "manager", id: "m1" });
       },
       moving,
       switchTo: (next, path) => {
@@ -194,13 +211,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         router.push(path);
       },
       reset: () => {
-        const fresh = initialState();
-        demoStorage.save(fresh);
+        const fresh = demoStorage.reset();
         void clearDemoFiles();
         put(fresh);
-        const first: Actor = { role: "tenant", id: "r1" };
-        setActor(first);
-        demoStorage.saveActor(first);
+        setActor(demoStorage.person(null, fresh));
       },
       t: (k, p) => say({ k, p }, lang),
       say: (text) => (text === undefined ? "" : say(text, lang)),
@@ -212,5 +226,5 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [session, data, actor, lang, busy, moving, pathname, router, setLang, refresh, send, put]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={value}>{failed && !session ? <Problem lang={lang} retry={() => refresh().catch(() => setFailed(true))} /> : children}</Ctx.Provider>;
 }
