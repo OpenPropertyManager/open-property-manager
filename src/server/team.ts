@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { WorkflowError } from "@/core/workflow";
+import { WorkflowError } from "@/core/kit";
 import type { Member } from "./auth";
 import { pool, transaction } from "./db/pool";
 import { cleanEmail } from "./invitations";

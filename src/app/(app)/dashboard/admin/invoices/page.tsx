@@ -24,7 +24,7 @@ import { balanceOf, isOverdue, lateFeeFor, leaseStatus, monthTotals, paidCents, 
 import { invoiceTotal } from "@/core/text";
 import type { Invoice } from "@/core/types";
 import { FileButton } from "@/components/attachments";
-import { billChecks } from "@/core/workflow";
+import { billChecks } from "@/core/bills";
 import { adminInvoicePath, adminResidentPath, adminTicketPath } from "@/lib/paths";
 
 function AnswerDialog({ invoice, onClose }: { invoice: Invoice; onClose: () => void }) {

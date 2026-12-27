@@ -2,7 +2,7 @@ import { viewFor } from "@/core/access";
 import { balanceOf } from "@/core/rent";
 import { dayOf } from "@/core/time";
 import type { Lang } from "@/core/types";
-import { WorkflowError } from "@/core/workflow";
+import { WorkflowError } from "@/core/kit";
 import type { Member } from "./auth";
 import { readState } from "./db/store";
 import { runCommand } from "./service";

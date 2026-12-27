@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { FILE_URL, fileIds, viewFor } from "@/core/access";
 import { MAX_FILE } from "@/core/papers";
 import type { Actor, FileRef } from "@/core/types";
-import { WorkflowError } from "@/core/workflow";
+import { WorkflowError } from "@/core/kit";
 import type { Member } from "./auth";
 import { inOrg } from "./db/pool";
 import { typeOf } from "./file-type";

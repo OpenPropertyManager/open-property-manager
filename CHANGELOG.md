@@ -14,6 +14,10 @@ This project follows [semantic versioning](https://semver.org). Before 1.0, a mi
 **Safety**
 - Recognises a danger told in two or three messages, such as "a strange smell" and then "like gas"
 
+**For contributors**
+- The rules are split into one file per subject in `src/core/rules`. Nothing changes for users
+- The lint check keeps the core, the server, the app and the website apart
+
 ## 0.6.1
 
 - The built-in agent understands more everyday reports: lights, no electricity, water pressure, a doorbell, a chirping smoke alarm, appliances and mice

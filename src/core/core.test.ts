@@ -12,7 +12,9 @@ import { detectHazard } from "./safety";
 import { initialState } from "./seed";
 import { invoiceTotal } from "./text";
 import type { Actor, Command, Lang, State, Text } from "./types";
-import { apply, billChecks, WorkflowError } from "./workflow";
+import { billChecks } from "./bills";
+import { WorkflowError } from "./kit";
+import { apply } from "./workflow";
 
 const NOW = "2027-01-13T10:00:00.000Z";
 const noor: Actor = { role: "tenant", id: "r1" };

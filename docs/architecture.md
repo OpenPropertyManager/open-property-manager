@@ -10,12 +10,13 @@ The demo runs that function in the browser. With a database, the server runs the
 
 | Path | Purpose |
 |---|---|
-| `src/core/workflow.ts` | `apply(state, command, who and when)`: makes every change or refuses it |
+| `src/core/workflow.ts` | `apply(state, command, who and when)`: checks permission and passes the command to its rule |
+| `src/core/rules` | The rules, one file per subject: the conversation (`talk`), `repairs`, `people`, `money`, `papers` and `office` |
 | `src/core/access.ts` | Who may do what, and who may see what |
 | `src/core/safety.ts` | Fixed rules for gas, fire, carbon monoxide, electricity and flooding |
 | `src/core/dispatch.ts` | Contractor matching |
 | `src/core/rent.ts` | Leases, monthly charges, balances and bank matching |
-| `src/core/papers.ts` | Documents, templates, signing, inspections and service costs |
+| `src/core/papers.ts` | Reading documents, templates and inspections, and splitting service costs |
 | `src/core/ledger.ts` | Export for an accountant |
 | `src/core/time.ts` | Days in the time zone of the organisation |
 | `src/core/owners.ts` | Statements for owners |
@@ -33,6 +34,9 @@ The demo runs that function in the browser. With a database, the server runs the
 | `src/app/(app)`, `src/client`, `src/components` | The screens of the app |
 | `src/app/(site)`, `src/site` | The public website, as plain pages without the app's code |
 | `src/i18n` | All texts |
+| `src/testing` | A robot that presses random buttons, for the tests |
+
+`npm run lint` keeps the layers apart: the core doesn't use the server or the screens, the server doesn't use the screens, and the website doesn't use the app.
 
 `src/core` knows nothing about React, databases, cloud providers or AI models, so you can put another interface on top of it.
 

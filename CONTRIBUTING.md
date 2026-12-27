@@ -17,7 +17,7 @@ For a larger change, open an issue first, so nobody builds something that doesn'
 
 Read [How it is built](docs/architecture.md) first. In short:
 
-- **Every change to the data is a command** in `src/core/workflow.ts`. Add its type in `types.ts`, who may use it in `access.ts` and its shape in `src/server/command-schema.ts`. TypeScript tells you what you forgot.
+- **Every change to the data is a command** with a rule in `src/core/rules`, one file per subject. Add its type in `types.ts`, who may use it in `access.ts` and its shape in `src/server/command-schema.ts`. TypeScript tells you what you forgot.
 - **`src/core` stays independent**: no React, database, cloud provider or AI model.
 - **Safety rules never depend on a model.** A model may raise an alarm, never cancel one.
 - **Amounts, permissions and scores come from code**, not from a model.

@@ -1,6 +1,6 @@
-import { dayText, nextVisit, SLOTS } from "./text";
+import { dayText, nextVisit, NOW, SLOTS } from "./text";
 import { dayOf, daysBetween } from "./time";
-import type { Contractor, Point, State, Text, Ticket } from "./types";
+import type { Contractor, Point, Slot, State, Text, Ticket } from "./types";
 
 /**
  * Dispatch in two steps: hard rules decide who MAY do the job, a transparent
@@ -116,4 +116,10 @@ export function rankContractors(job: Job, at: Point | undefined, contractors: Co
 
   candidates.sort((a, b) => b.score - a.score || a.contractor.id.localeCompare(b.contractor.id));
   return { candidates, excluded, used, max };
+}
+
+/** The times a contractor can choose for a job. */
+export function bookableSlots(job: Pick<Ticket, "urgency">, contractor: Contractor): Slot[] {
+  if (job.urgency === "emergency") return contractor.roundTheClock ? [NOW] : [];
+  return SLOTS.filter((s) => contractor.freeSlots.includes(s.id));
 }

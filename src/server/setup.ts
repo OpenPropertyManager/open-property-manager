@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getMigrations } from "better-auth/db/migration";
-import { initialState, NO_RECORDS } from "@/core/seed";
+import { NO_RECORDS } from "@/core/records";
+import { initialState } from "@/core/seed";
 import type { Role, State } from "@/core/types";
 import { authOptions } from "./auth";
 import { pool, transaction } from "./db/pool";
