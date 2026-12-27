@@ -75,7 +75,7 @@ export default function ResidentsPage() {
         <StatCard title={t("res.pending")} value={current.filter((r) => r.status !== "active").length} sub={t("res.pendingSub")} icon={UserPlus} tone="yellow" />
       </div>
       <Card>
-        <CardHeader className="flex flex-wrap items-center gap-3"><SearchInput value={query} onChange={setQuery} label={t("res.search")} />{waiting.length > 1 && (session?.mode === "demo" || session?.mail) && <Button variant="outline" disabled={busy} onClick={inviteAll}><Mail />{t("res.inviteAll")} ({waiting.length})</Button>}</CardHeader>
+        <CardHeader className="flex flex-wrap items-center gap-3"><SearchInput value={query} onChange={setQuery} label={t("res.search")} />{waiting.length > 1 && (session?.mode === "demo" || session?.mail) && <Button variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal max-lg:min-h-11" disabled={busy} onClick={inviteAll}><Mail />{t("res.inviteAll")} ({waiting.length})</Button>}</CardHeader>
         <CardContent className="px-3 md:px-6">
           {list.length === 0 ? <Empty>{t(query ? "common.noResults" : "res.empty")}</Empty> : (
             <Table className="stack">

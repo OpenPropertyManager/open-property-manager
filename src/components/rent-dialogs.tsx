@@ -179,7 +179,7 @@ export function BankDialog({ onClose }: { onClose: () => void }) {
                 <TableBody>
                   {matches.map((m) => (
                     <TableRow key={m.line.bankId}>
-                      <TableCell className="max-w-64 whitespace-normal max-sm:flex-1 max-sm:basis-0!"><span className="font-medium break-words">{m.line.name || "–"}</span><span className="block text-xs break-words text-muted-foreground">{date(m.line.on)}{m.line.text && ` · ${m.line.text}`}</span></TableCell>
+                      <TableCell className="max-w-64 whitespace-normal max-sm:flex-1 max-sm:basis-0!"><span className="font-medium">{m.line.name || "–"}</span><span className="block text-xs text-muted-foreground">{date(m.line.on)}{m.line.text && ` · ${m.line.text}`}</span></TableCell>
                       <TableCell className="tabular-nums max-sm:self-start max-sm:font-medium">{money(m.line.cents)}</TableCell>
                       <TableCell className="whitespace-normal max-sm:w-full">
                         {!m.known && (

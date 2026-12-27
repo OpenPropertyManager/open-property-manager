@@ -62,7 +62,7 @@ export function PdfButton({ name, make }: { name: string; make: (m: typeof impor
 /** Plain text with ## for a heading. Nothing in it is ever treated as HTML. */
 export function Paper({ text }: { text: string }) {
   return (
-    <div className="space-y-3 leading-relaxed break-words">
+    <div className="space-y-3 leading-relaxed">
       {text.split(/\n{2,}/).map((block, n) => {
         const [first, ...rest] = block.split("\n");
         const heading = /^##\s+/.test(first);

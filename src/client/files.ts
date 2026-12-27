@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FILE_TYPES, MAX_FILE } from "@/core/papers";
 import type { FileRef } from "@/core/types";
+import { newId } from "@/lib/utils";
 import { useApp } from "./app";
 import { AppError, call } from "./backends";
 import { store } from "./demo-files";
@@ -11,7 +12,7 @@ import type { State, Lang } from "@/core/types";
 
 async function put(live: boolean, blob: Blob): Promise<FileRef> {
   if (live) return call<FileRef>("/api/files", { method: "POST", body: blob, headers: { "content-type": blob.type } });
-  const id = crypto.randomUUID();
+  const id = newId();
   await store("readwrite", (s) => s.put(blob, id)).catch(() => { throw new AppError("error.storage"); });
   return { id, mime: blob.type, size: blob.size };
 }

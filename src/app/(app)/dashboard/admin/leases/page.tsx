@@ -44,7 +44,7 @@ export default function LeasesPage() {
       {without.length > 0 && (
         <Card className="gap-3 py-5"><CardContent>
           <h2 className="mb-2 font-medium">{t("lease.missing")}</h2>
-          <ul className="flex flex-wrap gap-2">{without.map((r) => <li key={r.id}><Button size="sm" variant="outline" onClick={() => setOpen({ residentId: r.id })}><Plus />{r.name}</Button></li>)}</ul>
+          <ul className="flex flex-wrap gap-2">{without.map((r) => <li key={r.id} className="min-w-0"><Button size="sm" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal" onClick={() => setOpen({ residentId: r.id })}><Plus /><span className="min-w-0">{r.name}</span></Button></li>)}</ul>
         </CardContent></Card>
       )}
       <Card>{leases.length > 0 && <CardHeader><SearchInput value={query} onChange={setQuery} label={t("lease.search")} /></CardHeader>}<CardContent className="px-3 md:px-6">

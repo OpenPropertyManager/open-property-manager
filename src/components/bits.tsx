@@ -34,7 +34,7 @@ export function StatCard({ title, value, sub, icon: Icon, tone = "blue" }: { tit
         <span className="tile max-md:size-7"><Icon aria-hidden className="size-4.5 text-current! max-md:size-4" /></span>
       </CardHeader>
       <CardContent className="max-md:px-3">
-        <div className="text-2xl font-bold tracking-tight tabular-nums max-md:text-xl">{value}</div>
+        <div className="text-2xl font-bold tracking-tight tabular-nums max-md:text-xl max-[22rem]:text-lg">{value}</div>
         <p className="mt-0.5 text-xs text-muted-foreground">{sub}</p>
       </CardContent>
     </Card>
@@ -113,7 +113,7 @@ export function Info({ label, children }: { label: string; children: ReactNode }
   return (
     <div className="min-w-0">
       <p className="mb-1 text-sm text-muted-foreground">{label}</p>
-      <div className="font-medium break-words">{children}</div>
+      <div className="font-medium">{children}</div>
     </div>
   );
 }

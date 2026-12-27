@@ -19,36 +19,61 @@ export class AppError extends Error {
 
 const STORE = "property-manager-demo";
 const ACTOR = "property-manager-actor";
+const FIRST: Actor = { role: "tenant", id: "r1" };
+
+/** The browser's own storage. Null when the browser blocks it: the demo then lasts until the page closes. */
+const box = () => {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+};
+
+/** Saved records have every list the app expects. */
+const whole = (saved: State, fresh: State) =>
+  saved?.version === STATE_VERSION && (Object.keys(fresh) as (keyof State)[]).every((k) => typeof saved[k] === typeof fresh[k] && saved[k] !== null && Array.isArray(saved[k]) === Array.isArray(fresh[k]));
 
 export const demoStorage = {
   load(): State {
+    const fresh = initialState();
     try {
-      const saved = JSON.parse(localStorage.getItem(STORE) ?? "null") as State | null;
-      if (saved?.version === STATE_VERSION) return saved;
+      const saved = JSON.parse(box()?.getItem(STORE) ?? "null") as State | null;
+      if (saved && whole(saved, fresh)) return saved;
     } catch {
       // Unreadable data: start fresh.
     }
-    return initialState();
+    return fresh;
   },
   save(state: State) {
     try {
-      localStorage.setItem(STORE, JSON.stringify(state));
+      box()?.setItem(STORE, JSON.stringify(state));
     } catch {
       throw new AppError("error.storage");
     }
   },
-  loadActor(): Actor {
+  saved: () => Boolean(box()?.getItem(STORE)),
+  /** Forgets everything, so there is always room to start over. */
+  reset(): State {
+    box()?.removeItem(STORE);
+    box()?.removeItem(ACTOR);
+    return initialState();
+  },
+  /** Who this is. Someone who isn't in the records becomes the first renter. */
+  person(actor: Actor | null, state: State): Actor {
+    const people = { tenant: state.residents, contractor: state.contractors, owner: state.owners, manager: [{ id: "m1" }] };
+    return actor && Object.hasOwn(people, actor.role) && people[actor.role].some((p) => p.id === actor.id) ? actor : FIRST;
+  },
+  loadActor(state: State): Actor {
     try {
-      const a = JSON.parse(localStorage.getItem(ACTOR) ?? "null") as Actor | null;
-      if (a?.role && a.id) return a;
+      return demoStorage.person(JSON.parse(box()?.getItem(ACTOR) ?? "null") as Actor | null, state);
     } catch {
-      // fall through
+      return FIRST;
     }
-    return { role: "tenant", id: "r1" };
   },
   saveActor(actor: Actor) {
     try {
-      localStorage.setItem(ACTOR, JSON.stringify(actor));
+      box()?.setItem(ACTOR, JSON.stringify(actor));
     } catch {
       // Not important enough to interrupt anyone.
     }

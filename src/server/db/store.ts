@@ -7,6 +7,7 @@ import type { Message, Settings, State } from "@/core/types";
 import { WorkflowError } from "@/core/workflow";
 import { typeOf } from "../file-type";
 import { queue } from "../mail";
+import { json } from "./json";
 import { inOrg } from "./pool";
 
 const KINDS = Object.keys(NO_RECORDS) as (keyof typeof NO_RECORDS)[];
@@ -45,7 +46,7 @@ export async function save(db: PoolClient, org: string, before: State, after: St
         `insert into property_manager.records (org_id, kind, id, pos, data)
          select $1, $2, r.id, r.pos, r.data from jsonb_to_recordset($3::jsonb) as r (id text, pos bigint, data jsonb)
          on conflict (org_id, kind, id) do update set data = excluded.data`,
-        [org, kind, JSON.stringify(rows)],
+        [org, kind, json(rows)],
       );
     const kept = new Set(after[kind].map((x) => x.id));
     const gone = [...old.keys()].filter((id) => !kept.has(id));
@@ -92,7 +93,7 @@ export const changeState = (org: string, who: { role: string; id: string }, what
     if (changed === state) return { state, rev };
     const next = await storePictures(db, org, changed);
     await save(db, org, state, next, pos);
-    await db.query("update property_manager.orgs set settings = $2, seq = $3, rev = rev + 1 where id = $1", [org, JSON.stringify(next.settings), next.seq]);
+    await db.query("update property_manager.orgs set settings = $2, seq = $3, rev = rev + 1 where id = $1", [org, json(next.settings), next.seq]);
     await db.query("insert into property_manager.audit (org_id, role, person_id, command, target) values ($1, $2, $3, $4, $5)", [org, who.role, who.id, what.command, what.target ?? null]);
     await queue(db, org, noticesFor(state, next));
     return { state: next, rev: rev + 1 };

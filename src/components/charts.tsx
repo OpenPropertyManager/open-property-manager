@@ -48,11 +48,11 @@ export function RentChart({ data }: { data: { month: string; received: number; o
           <div className="mt-2 flex text-xs text-muted-foreground">{data.map((d) => <span key={d.month} className="flex-1 text-center capitalize">{short(d.month)}</span>)}</div>
         </div>
       </div>
-      <table className="sr-only">
+      <div className="sr-only"><table>
         <caption>{t("chart.rent")}</caption>
         <thead><tr><th scope="col">{t("chart.month")}</th><th scope="col">{t("chart.received")}</th><th scope="col">{t("chart.open")}</th></tr></thead>
         <tbody>{data.map((d) => <tr key={d.month}><th scope="row">{month(d.month)}</th><td>{money(d.received)}</td><td>{money(d.open)}</td></tr>)}</tbody>
-      </table>
+      </table></div>
     </figure>
   );
 }

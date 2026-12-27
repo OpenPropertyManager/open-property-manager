@@ -57,7 +57,7 @@ function Results({ onClose }: { onClose: () => void }) {
       <div className="flex items-center gap-3 border-b px-4 pr-12">
         <Search aria-hidden className="size-5 shrink-0 text-muted-foreground" />
         <input
-          autoFocus role="combobox" aria-expanded aria-controls={id} aria-autocomplete="list" aria-activedescendant={all.length ? `${id}-${now}` : undefined} aria-label={t("find.open")} placeholder={t("find.placeholder")} autoComplete="off" maxLength={80}
+          role="combobox" aria-expanded aria-controls={id} aria-autocomplete="list" aria-activedescendant={all.length ? `${id}-${now}` : undefined} aria-label={t("find.open")} placeholder={t("find.placeholder")} autoComplete="off" maxLength={80}
           className="h-14 w-full min-w-0 bg-transparent text-base outline-none placeholder:text-muted-foreground" value={q}
           onChange={(e) => { setQ(e.target.value); setAt(0); }}
           onKeyDown={(e) => {

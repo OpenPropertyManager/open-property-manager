@@ -56,7 +56,7 @@ export function MoveOutDialog({ resident, onClose }: { resident: Resident; onClo
         return saved;
       }}
     >
-      <Field id="on" label={t("out.date")}><Input id="on" type="date" required min={today} value={on} onChange={(e) => setOn(e.target.value || today)} /></Field>
+      <Field id="on" label={t("out.date")}><Input id="on" type="date" required min={today} value={on} onChange={(e) => setOn(e.target.value)} /></Field>
       {notes.length > 0 && <ul className="list-disc space-y-1 rounded-lg bg-accent p-3 pl-7 text-sm text-accent-foreground">{notes.map((n) => <li key={String(n)}>{n}</li>)}</ul>}
     </FormDialog>
   );

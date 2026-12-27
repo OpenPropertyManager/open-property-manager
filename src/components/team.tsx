@@ -28,7 +28,7 @@ export function Team() {
         <ul className="divide-y rounded-lg border">
           {team.map((c) => (
             <li key={c.id} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-              <span className="min-w-0 flex-1 break-words">{c.email}{(c.you || c.waiting) && <span className="text-sm text-muted-foreground"> · {t(c.you ? "team.you" : "team.waiting")}</span>}</span>
+              <span className="min-w-0 flex-1">{c.email}{(c.you || c.waiting) && <span className="text-sm text-muted-foreground"> · {t(c.you ? "team.you" : "team.waiting")}</span>}</span>
               {!c.you && <Button size="sm" variant="outline" aria-label={`${t("team.remove")}: ${c.email}`} onClick={() => setRemoving(c)}>{t("team.remove")}</Button>}
             </li>
           ))}

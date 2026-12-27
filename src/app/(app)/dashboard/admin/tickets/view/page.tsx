@@ -167,8 +167,8 @@ function TicketDetails({ ticketId }: { ticketId: string }) {
           <CardHeader><CardTitle className="flex items-center gap-2"><User className="h-5 w-5" />{t("detail.overview")}</CardTitle></CardHeader>
           <CardContent className="space-y-5">
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              <Info label={t("col.resident")}>{resident ? <Link href={adminResidentPath(resident.id)} className="underline-offset-4 hover:underline">{resident.name}</Link> : t("homes.vacant")}{resident?.phone && <a href={`tel:${resident.phone.replace(/[^+\d]/g, "")}`} className="tap block! text-sm font-normal text-muted-foreground underline-offset-4 hover:underline">{resident.phone}</a>}</Info>
-              <Info label={t("col.home")}><Link href={adminHomePath(home.id)} className="underline-offset-4 hover:underline">{addressOf(home)}</Link><span className="block text-sm font-normal text-muted-foreground">{home.postalCode} {home.city}</span></Info>
+              <Info label={t("col.resident")}>{resident ? <Link href={adminResidentPath(resident.id)} className="tap underline-offset-4 hover:underline">{resident.name}</Link> : t("homes.vacant")}{resident?.phone && <a href={`tel:${resident.phone.replace(/[^+\d]/g, "")}`} className="tap block! text-sm font-normal text-muted-foreground underline-offset-4 hover:underline">{resident.phone}</a>}</Info>
+              <Info label={t("col.home")}><Link href={adminHomePath(home.id)} className="tap underline-offset-4 hover:underline">{addressOf(home)}</Link><span className="block text-sm font-normal text-muted-foreground">{home.postalCode} {home.city}</span></Info>
               {ticket.trade && <Info label={t("detail.issue")}>{t(`trade.${ticket.trade}`)}</Info>}
               {ticket.estimate && <Info label={t("detail.estimate")}>€{ticket.estimate[0]}–{ticket.estimate[1]}</Info>}
               <Info label={t("col.created")}>{ago(ticket.createdAt)}</Info>

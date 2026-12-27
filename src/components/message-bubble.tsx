@@ -25,7 +25,7 @@ export function MessageBubble({ message, mine, name }: { message: Message; mine:
           {name}{danger ? ` · ${t("chat.safety")}` : message.tone === "update" ? ` · ${t("chat.update")}` : ""}
           <span className="font-normal">{time(message.at)}</span>
         </p>
-        <div className="leading-relaxed break-words whitespace-pre-wrap">{say(message.text)}</div>
+        <div className="leading-relaxed whitespace-pre-wrap">{say(message.text)}</div>
         {message.steps && (
           danger ? (
             <ol className="mt-2 list-decimal space-y-1 pl-5 font-medium">{message.steps.map((s, i) => <li key={i}>{say(s)}</li>)}</ol>

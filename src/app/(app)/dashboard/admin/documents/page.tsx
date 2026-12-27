@@ -63,7 +63,7 @@ export default function DocumentsAdminPage() {
               <ul className="divide-y">{shown.map((d) => (
                 <li key={d.id}><Link href={documentPath("manager", d.id)} className="flex min-h-14 items-center gap-3 py-3 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring">
                   <FileText aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1"><span className="block font-medium break-words">{say(d.name)}</span><span className="block text-sm text-muted-foreground">{[about(d), date(d.at)].filter(Boolean).join(" · ")}</span><span className="mt-1.5 flex flex-wrap gap-1.5"><DocTags doc={d} /></span></span>
+                  <span className="min-w-0 flex-1"><span className="block font-medium">{say(d.name)}</span><span className="block text-sm text-muted-foreground">{[about(d), date(d.at)].filter(Boolean).join(" · ")}</span><span className="mt-1.5 flex flex-wrap gap-1.5"><DocTags doc={d} /></span></span>
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 </Link></li>
               ))}</ul>

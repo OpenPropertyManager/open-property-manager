@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { newId } from "@/lib/utils";
 import { useApp } from "@/client/app";
 import { AppError } from "@/client/backends";
 import { shrinkImage } from "@/client/image";
@@ -51,7 +52,7 @@ function RoomsDialog({ home, onClose }: { home: Home; onClose: () => void }) {
           </li>
         ))}
       </ul>
-      {rooms.length < 12 && <Button type="button" size="sm" variant="outline" onClick={() => setRooms([...rooms, { key: crypto.randomUUID(), id: undefined, name: "" }])}><Plus />{t("rooms.add")}</Button>}
+      {rooms.length < 12 && <Button type="button" size="sm" variant="outline" onClick={() => setRooms([...rooms, { key: newId(), id: undefined, name: "" }])}><Plus />{t("rooms.add")}</Button>}
     </FormDialog>
   );
 }
